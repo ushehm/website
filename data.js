@@ -710,6 +710,27 @@ const SITE_DATA = {
       history: 'https://pub-f50c30463ef544feae10f9adc4cc0eee.r2.dev',
       ths: 'https://pub-b6a78c6633e041af881238b0b9a3e6e1.r2.dev'
     },
+    /* 側欄／分頁用的科目分組。
+       groups 裡的每個字串要對到下面 books 的 level（要一字不差）。
+       加新科目就在這裡補一筆，books 用新的 level 值就好。 */
+    subjects: [
+      { key: 'english', name: 'English', icon: '英',
+        groups: ['English · Marking Scheme', 'English · Reading Passage'] },
+      { key: 'math', name: 'Math', icon: '數',
+        groups: ['Math · P1', 'Math · P2'] },
+      { key: 'history', name: 'History', icon: '史',
+        groups: ['History · P1', 'History · P2', 'History · 綜合卷'] },
+      { key: 'ths', name: 'THS', icon: '旅',
+        groups: ['THS · 卷一', 'THS · 卷二', 'THS · 綜合卷', 'THS · 參考答案'] }
+    ],
+    // 搜尋框、年份篩選的文案
+    ui: {
+      searchPlaceholder: '搜尋年份、科目或卷別…例如 2024 / History / 參考答案',
+      yearAll: '全部年份',
+      clearLabel: '清除',
+      emptyText: '沒有符合的試卷。試試別的關鍵字，或按「清除」。',
+      searchNote: '搜尋結果 —— 以下包含所有科目的符合項目'
+    },
     books: [
       /* ── English · Marking Scheme（16 份）── */
       { level: "English · Marking Scheme", title: "2012", note: "", size: "1.7 MB", file: "https://pub-3baf68b3eac4428a8b3bf978848b3a6a.r2.dev/reading ans/MS/2012 MS.pdf" },

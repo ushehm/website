@@ -2067,6 +2067,145 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   .quests { grid-column: 1; }
 }
 
+/* ── DSE 試卷庫：左側科目欄 + 搜尋列 ── */
+.dse {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+.dse__side {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+.dse-tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  text-align: left;
+  font: inherit;
+  font-size: .86rem;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.dse-tab:hover, .dse-tab:focus-visible {
+  background: var(--panel-2);
+  color: var(--text);
+  outline: none;
+}
+.dse-tab:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.dse-tab.is-active {
+  color: var(--bright, #fff);
+  background: linear-gradient(90deg, rgba(102, 192, 244, .18), transparent);
+  border-color: rgba(102, 192, 244, .45);
+}
+.dse-tab__icon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  font-size: .82rem;
+  font-weight: 700;
+  color: #06121c;
+  background: var(--accent);
+}
+.dse-tab.is-active .dse-tab__icon { box-shadow: 0 0 14px -2px var(--accent); }
+.dse-tab__body { display: grid; gap: 1px; min-width: 0; }
+.dse-tab__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dse-tab__count { font-size: .68rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+
+.dse__main { min-width: 0; }
+.dse__tools { display: grid; gap: 6px; margin-bottom: 12px; }
+.dse-search { display: flex; gap: 8px; flex-wrap: wrap; }
+.dse-search__input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 9px 12px;
+  font: inherit;
+  font-size: .86rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  transition: border-color .18s, box-shadow .2s;
+  /* type=search 在深色主題下的預設叉叉很醜，關掉 */
+  -webkit-appearance: none;
+  appearance: none;
+}
+.dse-search__input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
+.dse-search__input::placeholder { color: var(--text-dim); opacity: .75; }
+.dse-search__input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 18px -6px var(--accent);
+}
+.dse-search__year {
+  padding: 9px 12px;
+  font: inherit;
+  font-size: .84rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  cursor: pointer;
+}
+.dse-search__year:focus { border-color: var(--accent); }
+.dse-search__clear {
+  padding: 9px 14px;
+  font: inherit;
+  font-size: .84rem;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: color .18s, border-color .18s;
+}
+.dse-search__clear:hover, .dse-search__clear:focus-visible {
+  color: var(--accent);
+  border-color: var(--accent);
+  outline: none;
+}
+.dse-search__note {
+  margin: 0;
+  font-size: .74rem;
+  color: var(--accent);
+}
+
+@media (max-width: 820px) {
+  .dse { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  /* 手機：左側欄變成上方可橫向滑動的分頁 */
+  .dse__side {
+    position: static;
+    display: flex;
+    gap: 6px;
+    padding: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .dse__side::-webkit-scrollbar { display: none; }
+  .dse-tab { width: auto; flex: 0 0 auto; padding: 7px 12px; }
+  .dse-tab__icon { width: 22px; height: 22px; font-size: .72rem; }
+  .dse-tab__body { display: flex; align-items: baseline; gap: 6px; }
+  .dse-search__input { flex: 1 1 100%; }
+  .dse-search__year, .dse-search__clear { flex: 1 1 auto; }
+}
+
 /* ── 時間表 ── */
 .timetable { margin: 18px 0 10px; display: grid; justify-items: start; gap: 14px; }
 .timetable__link {

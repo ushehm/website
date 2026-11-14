@@ -159,9 +159,11 @@
   }
 
   /* ── 專區頁：書單 ─────────────────────────────────────────────────────── */
-  function renderList() {
+  /* books 可以外部傳進來（DSE 頁用來套用科目／搜尋篩選），不傳就用全部 */
+  function renderList(only) {
     const list = document.getElementById('history-list');
     if (!list) return;
+    list.innerHTML = '';
 
     if (!SUBJECT) {
       list.appendChild(el('p', {
@@ -171,27 +173,27 @@
       return;
     }
 
-    if (!(SUBJECT.books || []).length) {
-      // 專區存在但還沒放清單（例如 DSE 試卷庫還沒填檔案）
+    const books = only || SUBJECT.books || [];
+
+    if (!books.length) {
       list.appendChild(el('p', {
         class: 'reader__hint',
-        text: UI.emptyText || '這個專區的清單還沒加入。'
+        text: (SUBJECT.ui && SUBJECT.ui.emptyText) || UI.emptyText || '這個專區的清單還沒加入。'
       }));
       return;
     }
 
     // 依 level 分組，保持陣列原本的順序
     const groups = [];
-    SUBJECT.books.forEach(function (b, i) {
+    books.forEach(function (b, i) {
       let g = groups.filter(function (x) { return x.level === b.level; })[0];
       if (!g) { g = { level: b.level, items: [] }; groups.push(g); }
       g.items.push({ book: b, index: i });
     });
 
     groups.forEach(function (g) {
-      // 份數很多時（例如 DSE 試卷庫 111 份）改成多欄排列，
-      // 不然一張一張往下排，頁面會長到一萬多 px。
-      const dense = (SUBJECT.books || []).length > 24;
+      // 份數很多時改成多欄排列，不然一張一張往下排，頁面會很長。
+      const dense = books.length > 24;
       const grid = el('div', { class: 'books' + (dense ? ' books--dense' : '') });
 
       g.items.forEach(function (it) {
@@ -469,6 +471,135 @@
     setInterval(tick, 1000);
   }
 
+  /* ── DSE 試卷庫：左側科目欄 + 搜尋／年份篩選 ───────────────────────────── */
+  function renderDse() {
+    const side = document.getElementById('dse-side');
+    const tools = document.getElementById('dse-tools');
+    const cfg = SUBJECT || {};
+    const subjects = cfg.subjects || [];
+    const books = cfg.books || [];
+    const dui = cfg.ui || {};
+
+    /* 沒有科目設定就退回單純一份清單（其他專區也是這樣） */
+    if (!side || !tools || !subjects.length) {
+      renderList();
+      return;
+    }
+
+    const state = { subject: subjects[0].key, q: '', year: 'all' };
+    const searching = function () { return !!(state.q.trim() || state.year !== 'all'); };
+    const booksOf = function (s) {
+      return books.filter(function (b) { return s.groups.indexOf(b.level) >= 0; });
+    };
+
+    /* ── 搜尋框 + 年份 ── */
+    const input = el('input', {
+      class: 'dse-search__input',
+      id: 'dse-search',
+      type: 'search',
+      placeholder: dui.searchPlaceholder || '搜尋…',
+      'aria-label': '搜尋試卷'
+    });
+
+    const years = [];
+    books.forEach(function (b) {
+      const m = /^(20\d\d)/.exec(b.title || '');
+      if (m && years.indexOf(m[1]) < 0) years.push(m[1]);
+    });
+    years.sort();
+
+    const yearSel = el('select', {
+      class: 'dse-search__year', id: 'dse-year', 'aria-label': '依年份篩選'
+    }, [el('option', { value: 'all', text: dui.yearAll || '全部年份' })].concat(
+      years.map(function (y) { return el('option', { value: y, text: y }); })
+    ));
+
+    const clearBtn = el('button', {
+      class: 'dse-search__clear', type: 'button', text: dui.clearLabel || '清除'
+    });
+
+    tools.appendChild(el('div', { class: 'dse-search' }, [input, yearSel, clearBtn]));
+    const note = el('p', { class: 'dse-search__note' });
+    note.hidden = true;
+    tools.appendChild(note);
+
+    /* ── 左側科目欄（手機時是橫向分頁）── */
+    function paintSide() {
+      side.innerHTML = '';
+      const inSearch = searching();
+      side.setAttribute('aria-label', inSearch ? '科目（搜尋中）' : '科目');
+      subjects.forEach(function (s) {
+        const active = !inSearch && s.key === state.subject;
+        const btn = el('button', {
+          class: 'dse-tab' + (active ? ' is-active' : ''),
+          type: 'button',
+          'aria-pressed': active ? 'true' : 'false'
+        }, [
+          el('span', { class: 'dse-tab__icon', 'aria-hidden': 'true', text: s.icon || '卷' }),
+          el('span', { class: 'dse-tab__body' }, [
+            el('span', { class: 'dse-tab__name', text: s.name }),
+            el('span', { class: 'dse-tab__count', text: booksOf(s).length + ' 份' })
+          ])
+        ]);
+        btn.addEventListener('click', function () {
+          state.subject = s.key;
+          state.q = '';
+          state.year = 'all';
+          input.value = '';
+          yearSel.value = 'all';
+          paintSide();
+          paintList();
+        });
+        side.appendChild(btn);
+      });
+    }
+
+    /* ── 清單 ── */
+    function paintList() {
+      const q = state.q.trim().toLowerCase();
+      const inSearch = searching();
+      let list;
+
+      if (!inSearch) {
+        const s = subjects.filter(function (x) { return x.key === state.subject; })[0] || subjects[0];
+        list = booksOf(s);
+      } else {
+        /* 搜尋時跨科目找，不受目前分頁限制 */
+        list = books.filter(function (b) {
+          if (state.year !== 'all' && (b.title || '').indexOf(state.year) < 0) return false;
+          if (!q) return true;
+          const hay = (b.level + ' ' + b.title + ' ' + (b.note || '')).toLowerCase();
+          return hay.indexOf(q) >= 0;
+        });
+      }
+
+      if (inSearch) {
+        note.hidden = false;
+        note.textContent = (dui.searchNote || '') + '（' + list.length + ' 份）';
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
+
+      renderList(list);
+    }
+
+    input.addEventListener('input', function () { state.q = input.value; paintSide(); paintList(); });
+    yearSel.addEventListener('change', function () { state.year = yearSel.value; paintSide(); paintList(); });
+    clearBtn.addEventListener('click', function () {
+      state.q = '';
+      state.year = 'all';
+      input.value = '';
+      yearSel.value = 'all';
+      paintSide();
+      paintList();
+      input.focus();
+    });
+
+    paintSide();
+    paintList();
+  }
+
   /* ── 啟動 ─────────────────────────────────────────────────────────────── */
   function init() {
     if (PAGE === 'hub') {
@@ -482,7 +613,8 @@
         'study.html',
         UI.backLabel || '← 回到溫習'
       );
-      renderList();
+      if (KEY === 'dse') renderDse();
+      else renderList();
 
       // 共用文字
       const open = document.getElementById('reader-open');
