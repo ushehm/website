@@ -53,11 +53,14 @@
       const o = JSON.parse(localStorage.getItem(PROG_STORE) || '{}');
       progress = (o && o.progress && typeof o.progress === 'object') ? o.progress : {};
       pendingQueue = Array.isArray(o.pendingQueue) ? o.pendingQueue : [];
-    } catch (e) { progress = {}; pendingQueue = []; }
+      askedSince = Number(o.askedSince) || 0;
+    } catch (e) { progress = {}; pendingQueue = []; askedSince = 0; }
   }
   function saveCache() {
     try {
-      localStorage.setItem(PROG_STORE, JSON.stringify({ progress: progress, pendingQueue: pendingQueue }));
+      localStorage.setItem(PROG_STORE, JSON.stringify({
+        progress: progress, pendingQueue: pendingQueue, askedSince: askedSince
+      }));
     } catch (e) { /* 忽略 */ }
   }
 
@@ -68,6 +71,7 @@
     if (r && r.ok && r.data) {
       progress = (r.data.progress && typeof r.data.progress === 'object') ? r.data.progress : {};
       pendingQueue = Array.isArray(r.data.pendingQueue) ? r.data.pendingQueue : [];
+      askedSince = Number(r.data.askedSince) || 0;
       saveCache();
       return true;
     }
@@ -76,7 +80,9 @@
   async function saveProgress() {
     saveCache();
     if (!SYNC || !SYNC.isLoggedIn()) return;
-    await SYNC.saveSpecific(PROG_KEY, { progress: progress, pendingQueue: pendingQueue });
+    await SYNC.saveSpecific(PROG_KEY, {
+      progress: progress, pendingQueue: pendingQueue, askedSince: askedSince
+    });
   }
 
   function pOf(id) {
@@ -114,7 +120,6 @@
   /* ── 選題 ───────────────────────────────────────────────────────────── */
   let currentTopic = UI.allTopics || '全部主題';
   let current = null;
-  let hintShown = false;
   let submitted = false;
   let nextReady = false;      // 提交後冷卻完畢，可以 Enter 去下一題
   let goNext = null;          // 當前題的下一題動作
@@ -126,9 +131,13 @@
   }
 
   function pickNext() {
-    /* 先處理到期嘅錯詞 */
-    dueQueue();
-    const due = pendingQueue.filter(function (q) { return q.dueAfter <= askedSince; });
+    /* 先處理到期嘅錯詞 — 但只限「當前主題」，
+       避免揀緊科技卻突然出環境字（跨主題污染）。 */
+    const due = pendingQueue.filter(function (q) {
+      if (q.dueAfter > askedSince) return false;
+      const w = WORDS.filter(function (x) { return x.id === q.id; })[0];
+      return w && (currentTopic === UI.allTopics || w.topic === currentTopic) && !pOf(q.id).mastered;
+    });
     if (due.length) {
       const q = due[0];
       pendingQueue = pendingQueue.filter(function (x) { return x !== q; });
@@ -146,8 +155,6 @@
     });
     return pool[0];
   }
-
-  function dueQueue() { /* 保留，日後可加時間為本嘅重練 */ }
 
   /* ── 發音 ───────────────────────────────────────────────────────────── */
   let rate = 0.95;
@@ -285,8 +292,9 @@
     box.innerHTML = '';
     document.getElementById('eng-review').innerHTML = '';
 
+    /* 清掉已畢業嘅重練項目 */
+    pendingQueue = pendingQueue.filter(function (q) { return !pOf(q.id).mastered; });
     current = pickNext();
-    hintShown = false;
     submitted = false;
     nextReady = false;
     goNext = null;
@@ -363,7 +371,6 @@
     /* 提示 */
     hintBtn.addEventListener('click', function () {
       if (submitted) return;
-      hintShown = true;
       const letter = w.word.charAt(0).toUpperCase();
       hintArea.textContent = (w.hint || (letter + ' · ' + w.word.length + ' 個字母 · ' + (w.pos || '')));
     });
