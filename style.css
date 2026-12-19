@@ -2008,16 +2008,33 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   font-variant-numeric: tabular-nums;
 }
 
-/* ── 每日任務庫（溫習中轉頁）──────────────────────────────────────────
+/* ── 任務庫（溫習中轉頁）──────────────────────────────────────────────
  * 沿用 DSE Quest 的紅色血條 / Steam 深色風格。
+ * 每組（每日／每週／…）是一張獨立卡片，並排顯示。
  * ────────────────────────────────────────────────────────────────────── */
-.daily {
-  margin: 14px 0 20px;
-  padding: 18px 20px;
+.daily { margin: 14px 0 20px; }
+
+.daily__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.daily__group {
+  padding: 16px 18px;
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow);
+}
+
+.daily__group-title {
+  margin: 2px 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.02rem;
 }
 
 .daily__head { margin-bottom: 12px; }
@@ -2203,9 +2220,13 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   background: rgba(245, 197, 66, .08);
 }
 
-.daily.is-complete .daily__fill {
+.daily__group.is-complete .daily__fill {
   background: linear-gradient(90deg, #8a6d11, var(--gold), #ffe9a3);
   box-shadow: 0 0 14px rgba(245, 197, 66, .5);
+}
+
+.daily__group.is-complete {
+  border-color: rgba(245, 197, 66, .4);
 }
 
 @keyframes dailyIn {

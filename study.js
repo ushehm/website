@@ -600,44 +600,83 @@
     paintList();
   }
 
-  /* ── 每日任務庫 ───────────────────────────────────────────────────────
-   * 資料在 data.js 的 dailyTasks。勾選狀態按香港日期分開存 localStorage：
-   *   ciallo:dailyTasks:v1  → { "2026-12-19": ["chinese-1", ...], "streak": {...} }
-   * 每日零點（香港時間）自動換日；舊紀錄不刪，用來算連續天數。
+  /* ── 任務庫（每日 / 每週 / 可擴充週期）──────────────────────────────────
+   * 資料在 data.js 的 dailyTasks.groups。每組有獨立 cycle：
+   *   daily   → key `daily:2026-12-19`，每日香港 00:00 重置
+   *   weekly  → key `weekly:2026-12-14`（該週週一），每週一香港 00:00 重置
+   *   monthly → key `monthly:2026-12`，每月 1 號重置（預留，加 group 即可用）
+   * 全部存在 localStorage 的 ciallo:tasks:v2。
    * ──────────────────────────────────────────────────────────────────── */
-  const TASK_STORE = 'ciallo:dailyTasks:v1';
+  const TASK_STORE = 'ciallo:tasks:v2';
 
-  /* 香港當日日期字串 YYYY-MM-DD。用 en-CA 時區固定，不受使用者所在地影響。 */
-  function hkDate(offsetDays) {
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+
+  /* 香港當日日期（不受使用者所在地影響）。offsetDays 負數=往過去。 */
+  function hkParts(offsetDays) {
     const d = new Date();
     if (offsetDays) d.setDate(d.getDate() + offsetDays);
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
     }).formatToParts(d);
-    const get = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
-    return get('year') + '-' + get('month') + '-' + get('day');
+    const g = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
+    return { y: +g('year'), m: +g('month'), d: +g('day') };
   }
 
-  function readTaskStore() {
-    try {
-      const raw = localStorage.getItem(TASK_STORE);
-      const obj = raw ? JSON.parse(raw) : null;
-      return (obj && typeof obj === 'object') ? obj : {};
-    } catch (e) { return {}; }
+  function ymd(p) { return p.y + '-' + pad2(p.m) + '-' + pad2(p.d); }
+
+  /* 取该日期所属週的週一（UTC 只拿來算星期，不涉及时区）*/
+  function mondayOf(p) {
+    const dow = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay(); // 0=日
+    const back = (dow + 6) % 7; // 距週一幾多日
+    const d = new Date(Date.UTC(p.y, p.m - 1, p.d - back));
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+  }
+
+  /* 某週期的 key。offset = 往前幾個週期（0=本期）。 */
+  function periodKey(cycle, offset) {
+    offset = offset || 0;
+    if (cycle === 'monthly') {
+      const p = hkParts(0);
+      const total = p.y * 12 + (p.m - 1) - offset;
+      return 'monthly:' + Math.floor(total / 12) + '-' + pad2(total % 12 + 1);
+    }
+    const step = (cycle === 'weekly') ? 7 : 1;
+    const p = hkParts(-offset * step);
+    return (cycle === 'weekly' ? 'weekly:' + ymd(mondayOf(p)) : 'daily:' + ymd(p));
   }
 
   function writeTaskStore(obj) {
     try { localStorage.setItem(TASK_STORE, JSON.stringify(obj)); } catch (e) { /* 私密模式忽略 */ }
   }
 
-  /* 連續天數：從今天（未全勾完就由昨天）往前數，每天都要全部完成。 */
-  function calcStreak(store, items, todayDone) {
+  function readTaskStore() {
+    let obj = {};
+    try {
+      const raw = localStorage.getItem(TASK_STORE);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (parsed && typeof parsed === 'object') obj = parsed;
+    } catch (e) { return {}; }
+
+    /* 舊版 v1 係裸日期 key → 搬到 daily: */
+    let migrated = false;
+    Object.keys(obj).forEach(function (k) {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k)) {
+        if (obj['daily:' + k] === undefined) obj['daily:' + k] = obj[k];
+        delete obj[k];
+        migrated = true;
+      }
+    });
+    if (migrated) writeTaskStore(obj);
+    return obj;
+  }
+
+  /* 連續週期：由本期（未全勾就由上一期）往前數，每期都要全部完成。 */
+  function calcStreak(store, cycle, items, currentDone) {
     const total = items.length;
     if (!total) return 0;
     let n = 0;
-    for (let i = 0; i < 3650; i++) {
-      const key = hkDate(-i);
-      const done = (i === 0) ? todayDone : (store[key] || []);
+    for (let i = 0; i < 2000; i++) {
+      const done = (i === 0) ? currentDone : store[periodKey(cycle, i)];
       if (!done || done.length < total) break;
       n++;
     }
@@ -649,113 +688,134 @@
     if (!box || !D || !D.dailyTasks) return;
 
     const cfg = D.dailyTasks;
-    const items = cfg.items || [];
-    if (!items.length) return;
+    /* 向後相容：舊設定得 items 冇 groups 時，當做一個 daily group */
+    const groups = cfg.groups || (cfg.items ? [{
+      id: 'daily', cycle: 'daily', kicker: cfg.kicker, title: cfg.title,
+      icon: cfg.icon, description: cfg.description, doneTitle: cfg.doneTitle,
+      doneText: cfg.doneText, streakLabel: cfg.streakLabel, streakUnit: cfg.streakUnit,
+      resetHint: cfg.resetHint, items: cfg.items
+    }] : []);
+    if (!groups.length) return;
 
     const store = readTaskStore();
-    const today = hkDate();
-    const checked = Array.isArray(store[today]) ? store[today] : [];
-
-    /* ── 外框 ── */
     const wrap = el('div', { class: 'daily' });
 
     const head = el('div', { class: 'daily__head' });
-    head.appendChild(el('p', { class: 'daily__kicker', text: cfg.kicker || 'DAILY QUEST' }));
+    head.appendChild(el('p', { class: 'daily__kicker', text: cfg.kicker || 'QUEST BOARD' }));
     head.appendChild(el('h2', { class: 'daily__title' }, [
       el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: cfg.icon || '📜' }),
-      el('span', { text: cfg.title || '今日任務' })
+      el('span', { text: cfg.title || '溫習任務板' })
     ]));
-    head.appendChild(el('p', { class: 'daily__desc', text: cfg.description || '' }));
+    if (cfg.description) head.appendChild(el('p', { class: 'daily__desc', text: cfg.description }));
     wrap.appendChild(head);
 
-    /* ── 進度條（沿用 Quest 紅色血條風格）── */
-    const pct = el('span', { class: 'daily__pct', text: '0 / ' + items.length });
-    const fill = el('div', { class: 'daily__fill' });
-    const track = el('div', {
-      class: 'daily__track', role: 'progressbar',
-      'aria-label': '今日任務進度', 'aria-valuemin': '0',
-      'aria-valuemax': String(items.length), 'aria-valuenow': '0'
-    }, [fill]);
-    wrap.appendChild(el('div', { class: 'daily__bar' }, [
-      el('div', { class: 'daily__bar-head' }, [
-        el('span', { class: 'daily__bar-label', text: 'TASK PROGRESS' }), pct
-      ]),
-      track
-    ]));
+    const grid = el('div', { class: 'daily__grid' });
 
-    /* ── 任務清單 ── */
-    const list = el('ul', { class: 'daily__list' });
-    const checkboxes = [];
-    items.forEach(function (item) {
-      const input = el('input', {
-        type: 'checkbox', class: 'daily__check',
-        id: 'task-' + item.id, 'data-id': item.id
-      });
-      input.checked = checked.indexOf(item.id) !== -1;
-      checkboxes.push(input);
-      const li = el('li', { class: 'daily__item' }, [
-        el('label', { class: 'daily__label', 'for': 'task-' + item.id }, [
-          input,
-          el('span', { class: 'daily__box', 'aria-hidden': 'true' }),
-          el('span', { class: 'daily__text', text: item.text })
-        ])
-      ]);
-      if (input.checked) li.classList.add('is-done');
-      list.appendChild(li);
-    });
-    wrap.appendChild(list);
+    groups.forEach(function (g) {
+      const cycle = g.cycle || 'daily';
+      const gid = g.id || cycle;
+      const items = g.items || [];
+      if (!items.length) return;
 
-    /* ── 完成提示（預設隱藏）── */
-    const doneBox = el('div', { class: 'daily__done', hidden: true }, [
-      el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
-      el('h3', { class: 'daily__done-title', text: cfg.doneTitle || '今日溫習完成' }),
-      el('p', { class: 'daily__done-text', text: cfg.doneText || '' }),
-      el('p', { class: 'daily__streak' })
-    ]);
-    wrap.appendChild(doneBox);
-    wrap.appendChild(el('p', { class: 'daily__hint', text: cfg.resetHint || '' }));
+      const key = periodKey(cycle, 0);
+      const checked = Array.isArray(store[key]) ? store[key] : [];
+      const card = el('section', { class: 'daily__group', 'data-cycle': cycle });
 
-    /* ⚠ wrap 還沒進文件，全部用 wrap.querySelector，不用 document.getElementById */
-    const pctEl = wrap.querySelector('.daily__pct');
-    const fillEl = wrap.querySelector('.daily__fill');
-    const trackEl = wrap.querySelector('.daily__track');
-    const doneEl = wrap.querySelector('.daily__done');
-    const streakEl = wrap.querySelector('.daily__streak');
-    box.appendChild(wrap);
-
-    function update() {
-      const ids = checkboxes.filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.id; });
-      const n = ids.length;
-      const allDone = n === items.length;
-
-      /* 勾選樣式 */
-      checkboxes.forEach(function (c) {
-        const li = c.closest('.daily__item');
-        if (li) li.classList.toggle('is-done', c.checked);
-      });
+      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || cycle.toUpperCase() }));
+      card.appendChild(el('h3', { class: 'daily__group-title' }, [
+        el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: g.icon || '📜' }),
+        el('span', { text: g.title || g.id || '任務' })
+      ]));
 
       /* 進度條 */
-      pctEl.textContent = n + ' / ' + items.length;
-      const p = items.length ? (n / items.length * 100) : 0;
-      fillEl.style.width = p + '%';
-      trackEl.setAttribute('aria-valuenow', String(n));
+      const pct = el('span', { class: 'daily__pct', text: '0 / ' + items.length });
+      const fill = el('div', { class: 'daily__fill' });
+      const track = el('div', {
+        class: 'daily__track', role: 'progressbar',
+        'aria-label': (g.title || '任務') + '進度', 'aria-valuemin': '0',
+        'aria-valuemax': String(items.length), 'aria-valuenow': '0'
+      }, [fill]);
+      card.appendChild(el('div', { class: 'daily__bar' }, [
+        el('div', { class: 'daily__bar-head' }, [
+          el('span', { class: 'daily__bar-label', text: 'TASK PROGRESS' }), pct
+        ]),
+        track
+      ]));
 
-      /* 存檔 */
-      const s = readTaskStore();
-      s[today] = ids;
-      writeTaskStore(s);
+      /* 清單（id 加 group 前綴，避免跨組撞）*/
+      const list = el('ul', { class: 'daily__list' });
+      const checkboxes = [];
+      items.forEach(function (item) {
+        const domId = 'task-' + gid + '-' + item.id;
+        const input = el('input', {
+          type: 'checkbox', class: 'daily__check',
+          id: domId, 'data-id': item.id
+        });
+        input.checked = checked.indexOf(item.id) !== -1;
+        checkboxes.push(input);
+        const li = el('li', { class: 'daily__item' }, [
+          el('label', { class: 'daily__label', 'for': domId }, [
+            input,
+            el('span', { class: 'daily__box', 'aria-hidden': 'true' }),
+            el('span', { class: 'daily__text', text: item.text })
+          ])
+        ]);
+        if (input.checked) li.classList.add('is-done');
+        list.appendChild(li);
+      });
+      card.appendChild(list);
 
-      /* 連續天數：只有今日全勾完才把今天算進去 */
-      const streak = calcStreak(s, items, allDone);
-      streakEl.textContent = (cfg.streakLabel || '連續達成') + ' ' + streak + ' ' + (cfg.streakUnit || '天');
+      /* 完成提示 + streak（各自獨立）*/
+      const doneBox = el('div', { class: 'daily__done', hidden: true }, [
+        el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
+        el('h4', { class: 'daily__done-title', text: g.doneTitle || '本週期任務完成' }),
+        el('p', { class: 'daily__done-text', text: g.doneText || '' }),
+        el('p', { class: 'daily__streak' })
+      ]);
+      card.appendChild(doneBox);
+      if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
 
-      /* 完成提示：全勾完才出現 */
-      doneEl.hidden = !allDone;
-      wrap.classList.toggle('is-complete', allDone);
-    }
+      /* ⚠ card 未進文件，用 card.querySelector，不用 document.getElementById */
+      const pctEl = card.querySelector('.daily__pct');
+      const fillEl = card.querySelector('.daily__fill');
+      const trackEl = card.querySelector('.daily__track');
+      const doneEl = card.querySelector('.daily__done');
+      const streakEl = card.querySelector('.daily__streak');
+      grid.appendChild(card);
 
-    checkboxes.forEach(function (c) { c.addEventListener('change', update); });
-    update(); /* 初始化（還原今日已勾的）*/
+      function update() {
+        const ids = checkboxes.filter(function (c) { return c.checked; })
+          .map(function (c) { return c.dataset.id; });
+        const n = ids.length;
+        const allDone = n === items.length;
+
+        checkboxes.forEach(function (c) {
+          const li = c.closest('.daily__item');
+          if (li) li.classList.toggle('is-done', c.checked);
+        });
+
+        pctEl.textContent = n + ' / ' + items.length;
+        fillEl.style.width = (items.length ? n / items.length * 100 : 0) + '%';
+        trackEl.setAttribute('aria-valuenow', String(n));
+
+        const s = readTaskStore();
+        s[key] = ids;
+        writeTaskStore(s);
+
+        const streak = calcStreak(s, cycle, items, allDone);
+        streakEl.textContent = (g.streakLabel || cfg.streakLabel || '連續達成') +
+          ' ' + streak + ' ' + (g.streakUnit || cfg.streakUnit || '天');
+
+        doneEl.hidden = !allDone;
+        card.classList.toggle('is-complete', allDone);
+      }
+
+      checkboxes.forEach(function (c) { c.addEventListener('change', update); });
+      update();
+    });
+
+    wrap.appendChild(grid);
+    box.appendChild(wrap);
   }
 
   /* ── 啟動 ─────────────────────────────────────────────────────────────── */

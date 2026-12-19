@@ -631,31 +631,54 @@ const SITE_DATA = {
   },
 
   /* ──────────────────────────────────────────────────────────────────────
-   *  每日任務庫（顯示在溫習中轉頁，DSE 倒計時下面）
+   *  任務庫（顯示在溫習中轉頁，DSE 倒計時下面）
    * ----------------------------------------------------------------------
-   *  ✏️ 要改任務：直接改下面的 items 陣列，存檔重整就生效。
-   *     id 只要唯一、不要改（改了會令舊記錄失效）；文字隨便改。
+   *  ✏️ 改任務：改下面 groups 裡的 items。存檔重整就生效。
+   *     - id 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
+   *     - cycle 決定重置週期：'daily' 每日香港 00:00；'weekly' 每週一香港 00:00。
+   *     - 要加第三種週期（例如每月）就多寫一個 group，cycle 用 'monthly'。
    *
-   *  勾選狀態按「香港日期」分開存在瀏覽器（localStorage），
-   *  每日零點自動換新一天，昨天的勾選不會影響今天。
-   *  全部勾完會出現完成提示，並記錄連續天數（streak）。
+   *  每組各自有進度條、完成提示同連續紀錄（daily 算天、weekly 算週）。
+   *  勾選狀態按週期 key 分開存在瀏覽器（localStorage）。
    * ──────────────────────────────────────────────────────────────────── */
   dailyTasks: {
-    kicker: 'DAILY QUEST',
-    title: '今日溫習任務',
+    kicker: 'QUEST BOARD',
+    title: '溫習任務板',
     icon: '📜',
-    description: '做完一項就 tick 一項。全部完成就收工。',
-    doneTitle: '今日溫習完成',
-    doneText: '全部任務都清掉了。去休息一下。',
+    description: '做完一項就 tick 一項。每組各自計算進度。',
     streakLabel: '連續達成',
-    streakUnit: '天',
-    resetHint: '每日香港時間 00:00 自動重置',
-    // ✏️ 在這裡加／改／刪任務。id 保持唯一且不要改。
-    items: [
-      { id: 'chinese-1', text: '中文：溫習一篇課文' },
-      { id: 'english-1', text: '英文：背 20 個生字' },
-      { id: 'math-1',   text: '數學：做一組練習題' },
-      { id: 'history-1', text: '歷史：睇一節影片' }
+    groups: [
+      {
+        id: 'daily',
+        cycle: 'daily',
+        kicker: 'DAILY QUEST',
+        title: '每日任務',
+        icon: '☀️',
+        doneTitle: '今日溫習完成',
+        doneText: '每日任務都清掉了。去休息一下。',
+        streakUnit: '天',
+        resetHint: '每日香港時間 00:00 自動重置',
+        items: [
+          { id: 'vocab-20',   text: '每日：背單詞 20 分鐘' },
+          { id: 'chinese-1',  text: '中文：溫習一篇課文' },
+          { id: 'math-1',     text: '數學：做一組練習題' },
+          { id: 'history-1',  text: '歷史：睇一節影片' }
+        ]
+      },
+      {
+        id: 'weekly',
+        cycle: 'weekly',
+        kicker: 'WEEKLY QUEST',
+        title: '每週任務',
+        icon: '🗓️',
+        doneTitle: '本週溫習完成',
+        doneText: '這星期的任務都清掉了。',
+        streakUnit: '週',
+        resetHint: '每週一香港時間 00:00 自動重置',
+        items: [
+          { id: 'eng-essay', text: '每週：寫一篇英文 Part A + Part B 作文' }
+        ]
+      }
     ]
   },
 
