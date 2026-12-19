@@ -500,7 +500,7 @@ const SITE_DATA = {
     placeholder: '問我任何問題…',
     sendLabel: '送出',
     thinkingLabel: '{name} 正在思考',
-    emptyHint: '有問題就問吧，GPT-6-Astra 隨時為你服務。',
+    emptyHint: '有問題就問吧，GPT-6.3-Astra 隨時為你服務。',
 
     // 不管你問什麼，都是從這裡隨機抽一句
     replies: [
@@ -660,9 +660,9 @@ const SITE_DATA = {
         resetHint: '每日香港時間 00:00 自動重置',
         items: [
           { id: 'vocab-20',   text: '每日：背單詞 20 分鐘' },
-          { id: 'chinese-1',  text: '中文：溫習一篇課文' },
-          { id: 'math-1',     text: '數學：做一組練習題' },
-          { id: 'history-1',  text: '歷史：睇一節影片' }
+          { id: 'chinese-1',  text: '中文：' },
+          { id: 'math-1',     text: '數學：' },
+          { id: 'history-1',  text: '歷史：' }
         ]
       },
       {
