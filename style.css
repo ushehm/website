@@ -3213,6 +3213,17 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   border-radius: var(--radius);
   cursor: pointer;
 }
+.eng-next:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+  background: var(--bg-2);
+  color: var(--text-dim);
+  border-color: var(--border);
+}
+.eng-input:disabled, .eng-submit:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
 
 .eng-review-grid {
   display: grid;
@@ -3241,6 +3252,14 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   font-size: .84rem;
   color: var(--text);
   line-height: 1.9;
+}
+.eng-review-word {
+  color: var(--text-bright);
+  font-weight: 700;
+}
+.eng-review-zh {
+  color: var(--text-dim);
+  font-size: .8rem;
 }
 
 @media (max-width: 520px) {

@@ -116,6 +116,8 @@
   let current = null;
   let hintShown = false;
   let submitted = false;
+  let nextReady = false;      // 提交後冷卻完畢，可以 Enter 去下一題
+  let goNext = null;          // 當前題的下一題動作
 
   function eligible() {
     return WORDS.filter(function (w) {
@@ -286,6 +288,8 @@
     current = pickNext();
     hintShown = false;
     submitted = false;
+    nextReady = false;
+    goNext = null;
 
     if (!current) {
       box.appendChild(el('div', { class: 'daily' }, [
@@ -402,10 +406,30 @@
       /* 復盤卡 */
       renderReview(w);
 
-      /* 下一題 */
-      const next = el('button', { class: 'eng-next', type: 'button', text: UI.next || '下一題 →' });
-      next.addEventListener('click', function () { renderDrill(); });
+      /* 下一題：冷卻後先可以按（防止誤觸，亦留時間睇復盤）*/
+      input.disabled = true;
+      submitBtn.disabled = true;
+      const next = el('button', { class: 'eng-next', type: 'button', disabled: true });
       feedback.appendChild(next);
+
+      let sec = CFG.nextCooldown || 2;
+      function paintNext() {
+        next.textContent = sec > 0
+          ? (sec + 's 後可繼續 · Enter')
+          : (UI.next || '下一題 →') + ' · Enter';
+        next.disabled = sec > 0;
+      }
+      paintNext();
+      const timer = setInterval(function () {
+        sec--;
+        paintNext();
+        if (sec <= 0) clearInterval(timer);
+      }, 1000);
+
+      nextReady = false;
+      goNext = function () { if (nextReady) renderDrill(); };
+      setTimeout(function () { nextReady = true; paintNext(); }, (CFG.nextCooldown || 2) * 1000);
+      next.addEventListener('click', function () { if (nextReady) renderDrill(); });
 
       await saveProgress();
     }
@@ -413,9 +437,7 @@
     submitBtn.addEventListener('click', doSubmit);
     input.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); doSubmit(); }
-    });
-    /* Tab 重播（唔阻止預設，但可以同時發音）*/
-    input.addEventListener('keydown', function (e) {
+      /* Tab 重播（唔阻止預設，但可以同時發音）*/
       if (e.key === 'Tab') speak(w.word);
     });
 
@@ -439,14 +461,30 @@
       const b = el('div', { class: 'eng-review-block ' + (cls || '') });
       b.appendChild(el('p', { class: 'eng-review-title', text: title }));
       const list = el('ul', { class: 'eng-review-list' });
-      items.forEach(function (x) { list.appendChild(el('li', { text: x })); });
+      items.forEach(function (x) {
+        /* 支援新格式 { w, zh } 同舊字串格式 */
+        if (x && typeof x === 'object' && x.w) {
+          list.appendChild(el('li', {}, [
+            el('strong', { class: 'eng-review-word', text: x.w }),
+            x.zh ? el('span', { class: 'eng-review-zh', text: ' ' + x.zh }) : null
+          ]));
+        } else {
+          list.appendChild(el('li', { text: x }));
+        }
+      });
       b.appendChild(list);
       return b;
     }
 
+    /* ⚠ 易混淆字自動過濾自己（避免「溫 mitigate 卻顯示 mitigate」）*/
+    const confusables = (w.confusable || []).filter(function (c) {
+      const word = (c && typeof c === 'object') ? c.w : c;
+      return word && String(word).toLowerCase() !== String(w.word).toLowerCase();
+    });
+
     const b1 = block(UI.collocations || '地道配搭', w.collocations, 'is-blue');
     const b2 = block(UI.upgrade || '寫作升級', w.upgrade ? [w.upgrade] : [], 'is-gold');
-    const b3 = block(UI.confusable || '易混淆字', w.confusable, 'is-red');
+    const b3 = block(UI.confusable || '易混淆字', confusables, 'is-red');
 
     if (!b1 && !b2 && !b3) {
       wrap.appendChild(el('p', { class: 'reader__hint', text: '呢個字暫時未有復盤資料。' }));
@@ -465,6 +503,13 @@
     await loadProgress();
     renderFilter();
     renderDrill();
+
+    /* 全域 Enter：提交後（input 已 disabled）按 Enter 去下一題。
+       只註冊一次，用 goNext 指向當前題的動作，避免 listener 累積。 */
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      if (nextReady && goNext) { e.preventDefault(); goNext(); }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

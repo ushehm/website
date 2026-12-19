@@ -698,7 +698,7 @@ const SITE_DATA = {
    *       hint: '首字母 d，10 個字母',   // 選填；唔填就自動由 word 產生
    *       collocations: ['rapidly deteriorate', 'deteriorate into'],  // 選填
    *       upgrade: '取代 "get worse"，寫作更高分',                    // 選填
-   *       confusable: ['detour', 'determine']                          // 選填
+   *       confusable: [{ w: 'detour', zh: '繞道；迂迴' }, { w: 'determine', zh: '決定；確定' }]                          // 選填
    *     }
    *
    *  ⚠ example 一定要有 ___，系統會挖空俾你盲打。
@@ -748,6 +748,7 @@ const SITE_DATA = {
     /* 錯詞重練設定 */
     retryAfter: 3,        // 錯字隔幾多題後再考
     masterStreak: 2,      // 連續答啱幾多次先畢業
+    nextCooldown: 2,      // 提交後冷卻幾多秒先可以去下一題（留時間睇復盤）
 
     /* ✏️ 題庫：照上面格式加字 */
     words: [
@@ -756,77 +757,77 @@ const SITE_DATA = {
         example: 'Air quality has ___ rapidly in recent years.',
         collocations: ['rapidly deteriorate', 'deteriorate into a crisis'],
         upgrade: '取代 "get worse"，Paper 2 寫作更高分',
-        confusable: ['detour', 'determine']
+        confusable: [{ w: 'detour', zh: '繞道；迂迴' }, { w: 'determine', zh: '決定；確定' }]
       },
       {
         id: 'mitigate', word: 'mitigate', zh: '減輕；緩和', pos: 'v.', topic: '環境',
         example: 'The government should take steps to ___ the effects of climate change.',
         collocations: ['mitigate the impact', 'mitigate risks'],
         upgrade: '取代 "reduce"，更書面語',
-        confusable: ['migrate', 'mitigate']
+        confusable: [{ w: 'migrate', zh: '遷移；移民' }, { w: 'mitigation', zh: '緩解（名詞）' }]
       },
       {
         id: 'sustainable', word: 'sustainable', zh: '可持續的', pos: 'adj.', topic: '環境',
         example: 'We need to develop ___ energy sources for the future.',
         collocations: ['sustainable development', 'sustainable energy'],
         upgrade: '取代 "good for the environment"',
-        confusable: ['sustain', 'sustainability']
+        confusable: [{ w: 'sustain', zh: '維持（動詞）' }, { w: 'sustainability', zh: '可持續性（名詞）' }]
       },
       {
         id: 'innovation', word: 'innovation', zh: '創新；新方法', pos: 'n.', topic: '科技',
         example: 'Technological ___ has transformed the way we communicate.',
         collocations: ['technological innovation', 'drive innovation'],
         upgrade: '取代 "new idea"',
-        confusable: ['invention', 'innovative']
+        confusable: [{ w: 'invention', zh: '發明（名詞）' }, { w: 'innovative', zh: '創新的（形容詞）' }]
       },
       {
         id: 'obsolete', word: 'obsolete', zh: '過時的；已被淘汰的', pos: 'adj.', topic: '科技',
         example: 'Many traditional skills have become ___ in the digital age.',
         collocations: ['become obsolete', 'obsolete technology'],
         upgrade: '取代 "out of date"',
-        confusable: ['absolute', 'obsolute']
+        confusable: [{ w: 'absolute', zh: '絕對的' }, { w: 'obscure', zh: '模糊的；晦澀的' }]
       },
       {
         id: 'inequality', word: 'inequality', zh: '不平等', pos: 'n.', topic: '社會',
         example: 'The gap between rich and poor reflects social ___.',
         collocations: ['social inequality', 'reduce inequality'],
         upgrade: '取代 "unfairness"',
-        confusable: ['inequity', 'equality']
+        confusable: [{ w: 'inequity', zh: '不公平（名詞）' }, { w: 'equality', zh: '平等（相反詞）' }]
       },
       {
         id: 'marginalised', word: 'marginalised', zh: '被邊緣化的', pos: 'adj.', topic: '社會',
         example: 'Society should support ___ groups in the community.',
         collocations: ['marginalised groups', 'socially marginalised'],
         upgrade: '取代 "ignored people"',
-        confusable: ['marginal', 'marginalize']
+        confusable: [{ w: 'marginal', zh: '邊緣的；次要的' }, { w: 'marginalize', zh: '邊緣化（美式拼法）' }]
       },
       {
         id: 'curriculum', word: 'curriculum', zh: '課程（大綱）', pos: 'n.', topic: '教育',
         example: 'Coding has been added to the school ___.',
         collocations: ['school curriculum', ' broaden the curriculum'],
         upgrade: '取代 "school subjects"',
-        confusable: ['curriculum vitae', 'curricular']
+        confusable: [{ w: 'curriculum vitae', zh: '履歷（CV）' }, { w: 'curricular', zh: '課程的（形容詞）' }]
       },
       {
         id: 'academic', word: 'academic', zh: '學業的；學術的', pos: 'adj.', topic: '教育',
         example: 'Students are under pressure to improve their ___ performance.',
         collocations: ['academic performance', 'academic pressure'],
         upgrade: '取代 "school work"',
-        confusable: ['academical', 'academy']
+        confusable: [{ w: 'academical', zh: '學術的（較少用）' }, { w: 'academy', zh: '學院；研究院' }]
       },
       {
         id: 'inflation', word: 'inflation', zh: '通貨膨脹', pos: 'n.', topic: '經濟',
         example: 'Rising ___ has affected the cost of living.',
         collocations: ['rising inflation', 'control inflation'],
         upgrade: '取代 "prices going up"',
-        confusable: ['inflationary', 'inflate']
+        confusable: [{ w: 'inflationary', zh: '通脹的（形容詞）' }, { w: 'inflate', zh: '使膨脹（動詞）' }]
       },
       {
         id: 'subsidy', word: 'subsidy', zh: '補貼；津貼', pos: 'n.', topic: '經濟',
         example: 'The government provides a ___ for small businesses.',
         collocations: ['government subsidy', 'provide a subsidy'],
         upgrade: '取代 "government money"',
-        confusable: ['subsidise', 'subsidiary']
+        confusable: [{ w: 'subsidise', zh: '補貼（英式動詞）' }, { w: 'subsidiary', zh: '子公司；附屬的' }]
       }
     ]
   },
