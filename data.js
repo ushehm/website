@@ -698,8 +698,13 @@ const SITE_DATA = {
    *       hint: '首字母 d，10 個字母',   // 選填；唔填就自動由 word 產生
    *       collocations: ['rapidly deteriorate', 'deteriorate into'],  // 選填
    *       upgrade: '取代 "get worse"，寫作更高分',                    // 選填
-   *       confusable: [{ w: 'detour', zh: '繞道；迂迴' }, { w: 'determine', zh: '決定；確定' }]                          // 選填
+   *       confusable: [{ w: 'detour', zh: '繞道；迂迴' }, { w: 'determine', zh: '決定；確定' }],  // 選填
+   *       accept: ['marginalized']      // 選填：其他都當啱嘅拼法（英美變體）
    *     }
+   *
+   *  ⚠ 英式/美式拼法（-ise/-ize）系統會自動互通，唔使寫 accept；
+   *    其他特別變體（例如 -our/-or、-re/-er）就自己加落 accept 陣列。
+   *    （marginalised → marginalized 已自動認得，下面 accept 係示範。）
    *
    *  ⚠ example 一定要有 ___，系統會挖空俾你盲打。
    *     topic 一定要對應 topics[].name，否則篩選唔到。
@@ -799,7 +804,8 @@ const SITE_DATA = {
         example: 'Society should support ___ groups in the community.',
         collocations: ['marginalised groups', 'socially marginalised'],
         upgrade: '取代 "ignored people"',
-        confusable: [{ w: 'marginal', zh: '邊緣的；次要的' }, { w: 'marginalize', zh: '邊緣化（美式拼法）' }]
+        confusable: [{ w: 'marginal', zh: '邊緣的；次要的' }, { w: 'marginalize', zh: '邊緣化（美式拼法）' }],
+        accept: ['marginalized']
       },
       {
         id: 'curriculum', word: 'curriculum', zh: '課程（大綱）', pos: 'n.', topic: '教育',

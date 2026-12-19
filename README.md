@@ -1147,12 +1147,17 @@ study-room-sync bucket → study-room/logs.json
   id: 'unique-id', word: 'deteriorate', zh: '惡化', pos: 'v.', topic: '環境',
   example: 'Air quality has ___ rapidly.',
   collocations: ['rapidly deteriorate'], upgrade: '取代 "get worse"',
-  confusable: ['detour', 'determine']
+  confusable: ['detour', 'determine'],
+  accept: ['marginalized']   // 選填：其他都當啱嘅拼法
 }
 ```
 
 ⚠️ `example` 一定要有 `___`；`topic` 要對應 `english.topics[].name`。
 `id` 定了不要改（改咗進度會失效）。
+
+**英美拼法**：`-ise` / `-ize` 系列系統會自動互通（例如 `marginalised` 打
+`marginalized` 都算啱，並會提示你英式寫法）。其他變體（`-our/-or`、`-re/-er` 等）
+就在該字加 `accept: ['...']` 陣列。
 
 #### 進度同步
 

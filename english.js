@@ -90,6 +90,31 @@
     return progress[id];
   }
 
+  /* ── 答案比對（支援英美拼法變體）─────────────────────────────────────
+   * 1. 精確比對（大小寫不敏感）
+   * 2. word.accept[] 逐個比對（人手指定變體）
+   * 3. -ise/-ize 自動互通：marginalised ↔ marginalized
+   * ─────────────────────────────────────────────────────────────────── */
+  function normalizeSpelling(s) {
+    return String(s).toLowerCase().trim()
+      .replace(/isations$/, 'izations')
+      .replace(/isation$/, 'ization')
+      .replace(/ised$/, 'ized')
+      .replace(/ising$/, 'izing')
+      .replace(/ises$/, 'izes')
+      .replace(/ise$/, 'ize');
+  }
+
+  function isCorrectAnswer(w, val) {
+    const v = normalizeSpelling(val);
+    if (!v) return false;
+    const forms = [w.word].concat(Array.isArray(w.accept) ? w.accept : []);
+    for (let i = 0; i < forms.length; i++) {
+      if (normalizeSpelling(forms[i]) === v) return true;
+    }
+    return false;
+  }
+
   /* ── 逐字母 diff（LCS）────────────────────────────────────────────────
    * 回傳 [{ ch, state }]，state = 'ok' | 'wrong' | 'missing' | 'extra'
    * ──────────────────────────────────────────────────────────────────── */
@@ -383,13 +408,18 @@
       const val = input.value.trim();
       if (!val) return;
       submitted = true;
-      const correct = val.toLowerCase() === w.word.toLowerCase();
+      const isExact = val.toLowerCase() === w.word.toLowerCase();
+      const correct = isCorrectAnswer(w, val);
 
       feedback.hidden = false;
       feedback.className = 'eng-feedback ' + (correct ? 'is-correct' : 'is-wrong');
 
       if (correct) {
         feedback.appendChild(el('p', { class: 'eng-feedback__title', text: '✓ ' + (UI.correct || '正確！') }));
+        if (!isExact) {
+          /* 用咗美式／變體拼法都算啱，順便話佢知英式寫法 */
+          feedback.appendChild(el('p', { class: 'eng-feedback__sub', text: '（變體拼法都算正確；英式：' + w.word + '）' }));
+        }
         p.correct++; p.streak++;
         if (p.streak >= (CFG.masterStreak || 2)) {
           p.mastered = true;
