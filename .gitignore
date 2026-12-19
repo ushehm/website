@@ -26,3 +26,7 @@ desktop.ini
 .DS_Store
 .vscode/
 .idea/
+
+# wrangler 本機登入快取（含帳號資訊，不入 git）
+.wrangler/
+api/.wrangler/

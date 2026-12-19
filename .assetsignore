@@ -65,3 +65,7 @@ desktop.ini
 *.log
 *.pack
 *.idx
+
+# wrangler 本機快取
+.wrangler/
+api/.wrangler/
