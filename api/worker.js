@@ -174,6 +174,30 @@ export default {
       return json({ ok: true, count: body.logs.length }, 200, cors);
     }
 
+    /* 通用 /store：只允許白名單 key（比英文專區存進度）*/
+    const ALLOWED_KEYS = ['english/progress.json'];
+    if (url.pathname === '/store') {
+      const key = url.searchParams.get('key') || '';
+      if (ALLOWED_KEYS.indexOf(key) === -1) {
+        return json({ error: 'Invalid key' }, 400, cors);
+      }
+      if (request.method === 'GET') {
+        const obj = await env.STUDY_DATA.get(key);
+        if (!obj) return json({ ok: true, data: null }, 200, cors);
+        let data = null;
+        try { data = JSON.parse(await obj.text()); } catch (e) { data = null; }
+        return json({ ok: true, data: data }, 200, cors);
+      }
+      if (request.method === 'PUT') {
+        let body;
+        try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, cors); }
+        const text = JSON.stringify(body);
+        if (text.length > 1000000) return json({ error: 'Too large' }, 413, cors);
+        await env.STUDY_DATA.put(key, text, { httpMetadata: { contentType: 'application/json' } });
+        return json({ ok: true }, 200, cors);
+      }
+    }
+
     return json({ error: 'Not found' }, 404, cors);
   }
 };

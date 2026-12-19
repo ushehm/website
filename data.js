@@ -683,6 +683,155 @@ const SITE_DATA = {
   },
 
   /* ──────────────────────────────────────────────────────────────────────
+   *  英文專區（獨立分頁 english.html）
+   * ----------------------------------------------------------------------
+   *  主動拼寫特訓 + 發音 + 寫作升級復盤。
+   *
+   *  ✏️ 加單字：喺下面 words[] 加一筆，格式：
+   *     {
+   *       id: 'unique-id',              // 唯一，定了不要改
+   *       word: 'deteriorate',          // 目標英文生字（會被挖空）
+   *       zh: '惡化；變壞',              // 繁體中文解釋
+   *       pos: 'v.',                    // 詞性
+   *       topic: '環境',                // 要對應 topics[] 的 name
+   *       example: 'The situation has ___ rapidly.',  // 例句，用 ___ 代表目標字
+   *       hint: '首字母 d，10 個字母',   // 選填；唔填就自動由 word 產生
+   *       collocations: ['rapidly deteriorate', 'deteriorate into'],  // 選填
+   *       upgrade: '取代 "get worse"，寫作更高分',                    // 選填
+   *       confusable: ['detour', 'determine']                          // 選填
+   *     }
+   *
+   *  ⚠ example 一定要有 ___，系統會挖空俾你盲打。
+   *     topic 一定要對應 topics[].name，否則篩選唔到。
+   * ──────────────────────────────────────────────────────────────────── */
+  english: {
+    title: '英文專區',
+    subtitle: 'Active Recall',
+    description: '睇中文同挖空例句，盲打英文生字。串錯會逐字母指出。',
+    icon: '🔤',
+    kicker: 'VOCAB QUEST',
+
+    /* 主題分類（按 DSE Paper 2 常考議題）*/
+    topics: [
+      { name: '環境', icon: '🌱' },
+      { name: '科技', icon: '💻' },
+      { name: '社會', icon: '🏙' },
+      { name: '教育', icon: '📚' },
+      { name: '經濟', icon: '📈' }
+    ],
+
+    /* UI 文字（改這裡就全部跟著變）*/
+    ui: {
+      allTopics: '全部主題',
+      answerLabel: '打出英文生字…',
+      submit: '提交答案 ↗',
+      hint: '提示',
+      reveal: '揭曉答案',
+      replay: '重播發音 🔊',
+      slow: '慢速 0.75x',
+      normal: '正常 0.95x',
+      correct: '正確！',
+      wrong: '串錯咗 — 紅色係出錯嘅字母',
+      next: '下一題 →',
+      retryLater: '呢個字會喺 3 題後再考你',
+      streakDone: '連續答啱 2 次，呢個字畢業了',
+      collocations: '地道配搭',
+      upgrade: '寫作升級',
+      confusable: '易混淆字',
+      progress: '進度',
+      mastered: '已掌握',
+      learning: '學習中',
+      empty: '呢個主題仲未有單字。',
+      keyboardHint: '快捷鍵：Tab 重播發音 · Enter 提交'
+    },
+
+    /* 錯詞重練設定 */
+    retryAfter: 3,        // 錯字隔幾多題後再考
+    masterStreak: 2,      // 連續答啱幾多次先畢業
+
+    /* ✏️ 題庫：照上面格式加字 */
+    words: [
+      {
+        id: 'deteriorate', word: 'deteriorate', zh: '惡化；變壞', pos: 'v.', topic: '環境',
+        example: 'Air quality has ___ rapidly in recent years.',
+        collocations: ['rapidly deteriorate', 'deteriorate into a crisis'],
+        upgrade: '取代 "get worse"，Paper 2 寫作更高分',
+        confusable: ['detour', 'determine']
+      },
+      {
+        id: 'mitigate', word: 'mitigate', zh: '減輕；緩和', pos: 'v.', topic: '環境',
+        example: 'The government should take steps to ___ the effects of climate change.',
+        collocations: ['mitigate the impact', 'mitigate risks'],
+        upgrade: '取代 "reduce"，更書面語',
+        confusable: ['migrate', 'mitigate']
+      },
+      {
+        id: 'sustainable', word: 'sustainable', zh: '可持續的', pos: 'adj.', topic: '環境',
+        example: 'We need to develop ___ energy sources for the future.',
+        collocations: ['sustainable development', 'sustainable energy'],
+        upgrade: '取代 "good for the environment"',
+        confusable: ['sustain', 'sustainability']
+      },
+      {
+        id: 'innovation', word: 'innovation', zh: '創新；新方法', pos: 'n.', topic: '科技',
+        example: 'Technological ___ has transformed the way we communicate.',
+        collocations: ['technological innovation', 'drive innovation'],
+        upgrade: '取代 "new idea"',
+        confusable: ['invention', 'innovative']
+      },
+      {
+        id: 'obsolete', word: 'obsolete', zh: '過時的；已被淘汰的', pos: 'adj.', topic: '科技',
+        example: 'Many traditional skills have become ___ in the digital age.',
+        collocations: ['become obsolete', 'obsolete technology'],
+        upgrade: '取代 "out of date"',
+        confusable: ['absolute', 'obsolute']
+      },
+      {
+        id: 'inequality', word: 'inequality', zh: '不平等', pos: 'n.', topic: '社會',
+        example: 'The gap between rich and poor reflects social ___.',
+        collocations: ['social inequality', 'reduce inequality'],
+        upgrade: '取代 "unfairness"',
+        confusable: ['inequity', 'equality']
+      },
+      {
+        id: 'marginalised', word: 'marginalised', zh: '被邊緣化的', pos: 'adj.', topic: '社會',
+        example: 'Society should support ___ groups in the community.',
+        collocations: ['marginalised groups', 'socially marginalised'],
+        upgrade: '取代 "ignored people"',
+        confusable: ['marginal', 'marginalize']
+      },
+      {
+        id: 'curriculum', word: 'curriculum', zh: '課程（大綱）', pos: 'n.', topic: '教育',
+        example: 'Coding has been added to the school ___.',
+        collocations: ['school curriculum', ' broaden the curriculum'],
+        upgrade: '取代 "school subjects"',
+        confusable: ['curriculum vitae', 'curricular']
+      },
+      {
+        id: 'academic', word: 'academic', zh: '學業的；學術的', pos: 'adj.', topic: '教育',
+        example: 'Students are under pressure to improve their ___ performance.',
+        collocations: ['academic performance', 'academic pressure'],
+        upgrade: '取代 "school work"',
+        confusable: ['academical', 'academy']
+      },
+      {
+        id: 'inflation', word: 'inflation', zh: '通貨膨脹', pos: 'n.', topic: '經濟',
+        example: 'Rising ___ has affected the cost of living.',
+        collocations: ['rising inflation', 'control inflation'],
+        upgrade: '取代 "prices going up"',
+        confusable: ['inflationary', 'inflate']
+      },
+      {
+        id: 'subsidy', word: 'subsidy', zh: '補貼；津貼', pos: 'n.', topic: '經濟',
+        example: 'The government provides a ___ for small businesses.',
+        collocations: ['government subsidy', 'provide a subsidy'],
+        upgrade: '取代 "government money"',
+        confusable: ['subsidise', 'subsidiary']
+      }
+    ]
+  },
+
+  /* ──────────────────────────────────────────────────────────────────────
    *  溫習專區
    * ----------------------------------------------------------------------
    *  主頁導覽列最右邊那一項「溫習」，點下去會開 study.html ——
@@ -741,6 +890,14 @@ const SITE_DATA = {
         page: 'study-room.html',
         description: '讀書計時、每日任務、打卡紀錄。',
         unit: '個功能'
+      },
+      {
+        key: 'english',
+        name: '英文專區',
+        icon: 'A',
+        page: 'english.html',
+        description: 'DSE 主動拼寫特訓、發音、寫作升級復盤。',
+        unit: '個單字'
       }
     ]
   },

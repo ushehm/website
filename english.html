@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>英文專區 — ciallo</title>
+<meta name="description" content="DSE 英文主動拼寫特訓、發音同寫作升級復盤。">
+<meta name="theme-color" content="#171a21">
+<meta name="color-scheme" content="dark">
+
+<!--
+  英文專區（獨立分頁）
+  ----------------------------------------------------------------------------
+  由 english.js 處理四大模組：
+    1. 主動拼寫特訓（盲打 + 逐字母糾錯 + 提示 + 錯詞重練）
+    2. 雙語速發音（Web Speech API，en-GB）
+    3. 寫作升級復盤卡（配搭 / 升級 / 易混淆）
+    4. 主題篩選 + Steam 風格進度
+  題庫同文字喺 data.js 的 english。
+  進度用 sync-client.js 上傳雲端（同 Study Room 共用 API）。
+-->
+
+<link rel="icon" href="images/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="page">
+
+  <header class="subhead">
+    <div class="subhead__top">
+      <a class="subhead__back" id="eng-back" href="study.html">← 回到溫習</a>
+      <a class="subhead__action" href="study-room.html">
+        <span aria-hidden="true">⏱️</span> Study Room <span class="subhead__action-arrow" aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <h1 class="subhead__title" id="eng-title"></h1>
+    <p class="subhead__sub" id="eng-sub"></p>
+    <p class="subhead__desc" id="eng-desc"></p>
+  </header>
+
+  <main>
+    <!-- 同步狀態列（由 english.js 產生）-->
+    <div id="eng-sync"></div>
+
+    <!-- 主題篩選 + 進度（由 english.js 產生）-->
+    <section id="eng-filter" aria-label="主題篩選與進度"></section>
+
+    <!-- 主動拼寫特訓（由 english.js 產生）-->
+    <section id="eng-drill" aria-label="主動拼寫特訓"></section>
+
+    <!-- 復盤卡（由 english.js 產生，提交後顯示）-->
+    <section id="eng-review" aria-label="寫作升級復盤"></section>
+
+    <noscript>
+      <p class="reader__hint">呢個頁面需要 JavaScript。請開啟後重新整理。</p>
+    </noscript>
+  </main>
+
+  <footer class="footer" id="eng-footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script src="sync-client.js"></script>
+<script src="english.js"></script>
+</body>
+</html>

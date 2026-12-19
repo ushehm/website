@@ -1106,7 +1106,61 @@ study-room-sync bucket → study-room/logs.json
 - 未登入：完全用本機快取，唔會上傳任何嘢。
 - 兩個裝置同時開住：後寫入嘅會覆蓋先寫入嘅（以最新為準）。
 
-### 部署到 Cloudflare（`.assetsignore` 很重要）
+### 英文專區（`english.html`）
+
+從溫習中轉頁「**A 英文專區**」卡片進入。四大模組：
+
+### 1. 主動拼寫特訓
+
+- 畫面只顯示**繁體中文解釋、詞性、挖空例題**，你要親手打出英文生字。
+- 串錯會用**逐字母紅字**標出問題（漏字、多字、字母調轉都用唔同標記）。
+- **提示**按鈕／快捷鍵：先畀首字母＋字數＋詞性，真係唔記得先揭曉。
+- **錯詞強制重練**：串錯嘅字標為高危，隔 3 題強制再考，
+  直到**連續答啱 2 次**先畢業（唔會再出）。
+
+### 2. 雙語速發音
+
+- Web Speech API，固定 `en-GB`（貼近 HKDSE Paper 3 聽感）。
+- 可分開朗讀**單字**同**成條例句**。
+- 0.95x（正常）／0.75x（慢速拆音節）切換。
+- **快捷鍵**：`Tab` 重播發音、`Enter` 提交答案，唔使郁滑鼠。
+
+### 3. 寫作升級復盤卡
+
+每題提交後（啱定錯都彈）顯示三格：
+
+- **地道配搭**：例如 `rapidly deteriorate`
+- **寫作升級**：明確話你知取代邊個平庸字（例如 `get worse`）
+- **易混淆字**：例如 `deteriorate` vs `detour`
+
+### 4. 主題篩選 + Steam 進度
+
+- 按 DSE Paper 2 五大議題篩選：環境／科技／社會／教育／經濟。
+- 頂部綠色進度條顯示「已掌握／總數」，色調沿用 Steam 綠。
+
+#### 加單字
+
+只改 `data.js` 的 `english.words`，格式：
+
+```js
+{
+  id: 'unique-id', word: 'deteriorate', zh: '惡化', pos: 'v.', topic: '環境',
+  example: 'Air quality has ___ rapidly.',
+  collocations: ['rapidly deteriorate'], upgrade: '取代 "get worse"',
+  confusable: ['detour', 'determine']
+}
+```
+
+⚠️ `example` 一定要有 `___`；`topic` 要對應 `english.topics[].name`。
+`id` 定了不要改（改咗進度會失效）。
+
+#### 進度同步
+
+用返 Study Room 嘅登入（同一密碼）。進度存在雲端 R2 嘅
+`english/progress.json`，**電腦同 iPad 同步**。Worker 有 `/store` 端點，
+用白名單 key 限制，防止路徑遍歷。
+
+## 部署到 Cloudflare（`.assetsignore` 很重要）
 
 這個專案的 Cloudflare 設定是「**輸出目錄 = `.`**」（倉庫根目錄）。
 也就是說 wrangler 會把**整個根目錄**都當成要上傳的靜態資產。

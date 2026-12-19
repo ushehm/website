@@ -80,6 +80,19 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ logs: logs })
       });
+    },
+
+    /* 通用 key-value 存取（白名單 key）*/
+    fetchSpecific: async function (key) {
+      return req('/store?key=' + encodeURIComponent(key), { method: 'GET' });
+    },
+
+    saveSpecific: async function (key, data) {
+      return req('/store?key=' + encodeURIComponent(key), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+      });
     }
   };
 
