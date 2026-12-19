@@ -326,12 +326,18 @@
     speakWord.addEventListener('click', function () { speak(w.word); });
     const speakEx = el('button', { class: 'eng-speak', type: 'button', text: '🔊 讀例句' });
     speakEx.addEventListener('click', function () { speak(example.replace('___', w.word)); });
-    const rateBtn = el('button', { class: 'eng-rate', type: 'button', text: rate === 0.95 ? UI.slow || '慢速 0.75x' : UI.normal || '正常 0.95x' });
-    rateBtn.addEventListener('click', function () {
-      rate = rate === 0.95 ? 0.75 : 0.95;
-      rateBtn.textContent = rate === 0.95 ? (UI.slow || '慢速 0.75x') : (UI.normal || '正常 0.95x');
-    });
-    card.appendChild(el('div', { class: 'eng-speak-row' }, [speakWord, speakEx, rateBtn]));
+    /* 兩個速率按鈕：邊個高亮就係當前速率（所見即所得）。
+       ⚠ 之前用單一 toggle 顯示「下一檔」，搞到顯示同實際相反。 */
+    const rateNormal = el('button', { class: 'eng-rate', type: 'button', text: UI.normal || '正常 0.95x' });
+    const rateSlow = el('button', { class: 'eng-rate', type: 'button', text: UI.slow || '慢速 0.75x' });
+    function paintRate() {
+      rateNormal.classList.toggle('is-active', rate === 0.95);
+      rateSlow.classList.toggle('is-active', rate === 0.75);
+    }
+    rateNormal.addEventListener('click', function () { rate = 0.95; paintRate(); });
+    rateSlow.addEventListener('click', function () { rate = 0.75; paintRate(); });
+    paintRate();
+    card.appendChild(el('div', { class: 'eng-speak-row' }, [speakWord, speakEx, rateNormal, rateSlow]));
 
     /* 輸入框 */
     const input = el('input', {

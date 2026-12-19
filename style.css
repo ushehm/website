@@ -3083,7 +3083,13 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   cursor: pointer;
 }
 .eng-speak:hover, .eng-rate:hover { border-color: var(--accent); }
-.eng-rate { color: var(--gold); }
+.eng-rate { color: var(--text-dim); }
+.eng-rate.is-active {
+  color: #0e1621;
+  background: var(--gold);
+  border-color: var(--gold);
+  font-weight: 700;
+}
 
 .eng-answer-row {
   display: flex;
