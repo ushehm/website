@@ -1,0 +1,18 @@
+name = "study-room-sync"
+main = "worker.js"
+compatibility_date = "2026-12-19"
+workers_dev = true
+
+# R2 bucket：專門存讀書紀錄，同 DSE 試卷分開
+[[r2_buckets]]
+binding = "STUDY_DATA"
+bucket_name = "study-room-sync"
+
+# 只允許你嘅網站 domain call 呢個 API（逗號分隔）
+# 若果你用其他 domain，喺下面加落去
+[vars]
+ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"
+
+# 以下兩個用 wrangler secret 設定，唔好寫喺呢度：
+#   npx wrangler secret put STUDY_PASSWORD
+#   npx wrangler secret put TOKEN_SECRET

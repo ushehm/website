@@ -49,6 +49,9 @@ update-website.ps1
 README.md
 tools/
 
+# API Worker 原始碼（獨立部署，不屬靜態網站）
+api/
+
 # ── 作業系統與編輯器雜項 ───────────────────────────────────────────────────
 
 Thumbs.db

@@ -1,7 +1,7 @@
 /* ============================================================================
  *  study-room.js — 讀書計時 + 打卡紀錄
  * ----------------------------------------------------------------------------
- *  只喺 study-room.html 載入。所有紀錄存 localStorage，不上傳。
+ *  只喺 study-room.html 載入。紀錄以雲端 (R2) 為主，localStorage 只做快取。
  *  study.js 已處理頁首、任務庫、頁尾；這裡只處理 #focus-timer 同 #study-log。
  *
  *  計時用「累計毫秒」而唔係每秒 +1，避免背景分頁計錯：
@@ -61,15 +61,60 @@
     return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
   }
 
-  function readLog() {
+  /* 快取：只做即時顯示 / 離線 fallback，真正來源係雲端 */
+  function readCache() {
     try {
       const raw = localStorage.getItem(LOG_STORE);
       const a = raw ? JSON.parse(raw) : null;
       return Array.isArray(a) ? a : [];
     } catch (e) { return []; }
   }
-  function writeLog(a) {
-    try { localStorage.setItem(LOG_STORE, JSON.stringify(a)); } catch (e) { /* 私密模式忽略 */ }
+  function writeCache(a) {
+    try { localStorage.setItem(LOG_STORE, JSON.stringify(a)); } catch (e) { /* 忽略 */ }
+  }
+
+  let cloudLog = null;          /* 雲端權威資料；null = 未載入 */
+  const SYNC = (typeof window !== 'undefined' && window.StudySync) ? window.StudySync : null;
+  let syncStatusEl = null;
+
+  function setSyncStatus(text, kind) {
+    if (!syncStatusEl) return;
+    syncStatusEl.textContent = text;
+    syncStatusEl.className = 'sync__status' + (kind ? ' is-' + kind : '');
+  }
+
+  /* 由雲端載入；失敗就用快取 */
+  async function loadLog() {
+    if (!SYNC || !SYNC.isLoggedIn()) return readCache();
+    setSyncStatus('同步中…', 'loading');
+    const r = await SYNC.fetchLog();
+    if (r.ok) {
+      cloudLog = r.logs;
+      writeCache(r.logs);
+      setSyncStatus('已同步 · ' + new Date().toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' }), 'ok');
+      return r.logs;
+    }
+    setSyncStatus('雲端連不上，顯示本機快取', 'warn');
+    return readCache();
+  }
+
+  /* 寫入：先寫快取即時顯示，再推雲端 */
+  async function saveLog(a) {
+    writeCache(a);
+    cloudLog = a;
+    if (!SYNC || !SYNC.isLoggedIn()) return { ok: true, local: true };
+    setSyncStatus('上傳中…', 'loading');
+    const r = await SYNC.saveLog(a);
+    if (r.ok) {
+      setSyncStatus('已同步 · ' + new Date().toLocaleTimeString('zh-HK', { hour: '2-digit', minute: '2-digit' }), 'ok');
+    } else {
+      setSyncStatus('上傳失敗：' + r.error, 'error');
+    }
+    return r;
+  }
+
+  function currentLog() {
+    return cloudLog || readCache();
   }
 
   function fmtDuration(ms) {
@@ -179,18 +224,19 @@
       paint();
     });
 
-    finishBtn.addEventListener('click', function () {
+    finishBtn.addEventListener('click', async function () {
       if (running) { accumulated += Date.now() - startedAt; running = false; clearInterval(ticker); }
       const ms = accumulated;
       if (ms < 1000) return;
-      const log = readLog();
+      const log = currentLog().slice();
       log.push({ ts: Date.now(), subject: subject, ms: ms });
-      writeLog(log);
       accumulated = 0;
       startedAt = 0;
+      renderLog(log); /* 即用新資料更新畫面 */
       statusEl.textContent = '打卡成功 — ' + subject + ' ' + fmtMinutes(ms) + '。';
       paint();
-      renderLog(); /* 更新紀錄同統計 */
+      const r = await saveLog(log);
+      if (!r.ok) statusEl.textContent = '打卡已記錄，但上傳失敗：' + r.error;
     });
 
     resetBtn.addEventListener('click', function () {
@@ -313,10 +359,10 @@
     return box;
   }
 
-  function renderLog() {
+  function renderLog(logOverride) {
     const box = document.getElementById('study-log');
     if (!box) return;
-    const log = readLog();
+    const log = logOverride || currentLog();
     box.innerHTML = '';
 
     const wrap = el('div', { class: 'daily' });
@@ -372,10 +418,11 @@
       const clearBtn = el('button', {
         class: 'focus__clear', type: 'button', text: CFG.clearLabel || '清除紀錄'
       });
-      clearBtn.addEventListener('click', function () {
+      clearBtn.addEventListener('click', async function () {
         if (!window.confirm(CFG.clearConfirm || '確定清除所有紀錄？')) return;
-        writeLog([]);
-        renderLog();
+        renderLog([]);
+        const r = await saveLog([]);
+        if (!r.ok) setSyncStatus('清除失敗：' + r.error, 'error');
       });
       wrap.appendChild(clearBtn);
     }
@@ -384,9 +431,63 @@
     logSection = wrap;
   }
 
-  function init() {
+  /* ── 同步狀態列 / 登入 ─────────────────────────────────────────────── */
+  function renderSyncBar() {
+    const sub = document.querySelector('.subhead');
+    if (!sub) return;
+
+    const bar = el('div', { class: 'sync' });
+    syncStatusEl = el('span', { class: 'sync__status', text: '' });
+    bar.appendChild(syncStatusEl);
+
+    if (!SYNC) {
+      syncStatusEl.textContent = '同步模組未載入';
+      syncStatusEl.className = 'sync__status is-error';
+      sub.after(bar);
+      return;
+    }
+
+    if (SYNC.isLoggedIn()) {
+      const outBtn = el('button', { class: 'sync__btn', type: 'button', text: '登出' });
+      outBtn.addEventListener('click', function () {
+        SYNC.logout();
+        cloudLog = null;
+        renderSyncBar();
+        renderLog();
+      });
+      bar.appendChild(outBtn);
+    } else {
+      const pwd = el('input', { class: 'sync__input', type: 'password', placeholder: '同步密碼', 'aria-label': '同步密碼' });
+      const inBtn = el('button', { class: 'sync__btn', type: 'button', text: '登入同步' });
+      const doLogin = async function () {
+        if (!pwd.value) return;
+        inBtn.disabled = true;
+        setSyncStatus('登入中…', 'loading');
+        const r = await SYNC.login(pwd.value);
+        inBtn.disabled = false;
+        if (!r.ok) {
+          setSyncStatus('登入失敗：' + r.error, 'error');
+          return;
+        }
+        pwd.value = '';
+        renderSyncBar();
+        const logs = await loadLog();
+        renderLog(logs);
+      };
+      inBtn.addEventListener('click', doLogin);
+      pwd.addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+      bar.appendChild(pwd);
+      bar.appendChild(inBtn);
+    }
+
+    sub.after(bar);
+  }
+
+  async function init() {
+    renderSyncBar();
     renderTimer();
-    renderLog();
+    const logs = await loadLog();
+    renderLog(logs);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

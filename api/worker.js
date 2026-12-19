@@ -1,0 +1,138 @@
+/* ============================================================================
+ *  study-room-sync Worker
+ * ----------------------------------------------------------------------------
+ *  提供三個端點：
+ *    POST /login  { password }        → 成功回傳 token（有效期 30 日）
+ *    GET  /data   Authorization: Bearer <token>  → 回傳 { logs: [...] }
+ *    PUT  /data   Authorization: Bearer <token>, body { logs: [...] }
+ *                                     → 寫入 R2
+ *
+ *  保安：
+ *    - 密碼同 token  signing key 用 wrangler secret 存，唔入 repo
+ *    - token 用 HMAC-SHA256 簽署，含到期日，validate 時比對
+ *    - CORS 只允許你自己嘅 domain
+ *    - 常數時間比對密碼同簽名（避免 timing attack）
+ * ========================================================================== */
+
+const TOKEN_DAYS = 30;
+const R2_KEY = 'study-room/logs.json';
+
+/* 常數時間字串比對 */
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function b64url(bytes) {
+  const s = String.fromCharCode.apply(null, new Uint8Array(bytes));
+  return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function hmac(key, text) {
+  const enc = new TextEncoder();
+  const k = await crypto.subtle.importKey('raw', enc.encode(key),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64url(await crypto.subtle.sign('HMAC', k, enc.encode(text)));
+}
+
+/* token = base64url(expiryMs).signature */
+async function makeToken(secret) {
+  const exp = Date.now() + TOKEN_DAYS * 86400000;
+  const payload = b64url(new TextEncoder().encode(String(exp)));
+  const sig = await hmac(secret, payload);
+  return payload + '.' + sig;
+}
+
+async function verifyToken(secret, token) {
+  if (!token || typeof token !== 'string') return false;
+  const dot = token.indexOf('.');
+  if (dot <= 0) return false;
+  const payload = token.slice(0, dot);
+  const sig = token.slice(dot + 1);
+  const expected = await hmac(secret, payload);
+  if (!safeEqual(sig, expected)) return false;
+  let exp;
+  try {
+    const raw = Uint8Array.from(atob(payload.replace(/-/g, '+').replace(/_/g, '/')),
+      c => c.charCodeAt(0));
+    exp = Number(new TextDecoder().decode(raw));
+  } catch (e) { return false; }
+  return Number.isFinite(exp) && exp > Date.now();
+}
+
+function json(data, status, headers) {
+  return new Response(JSON.stringify(data), {
+    status: status || 200,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8' }, headers || {})
+  });
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const origin = request.headers.get('Origin') || '';
+
+    /* CORS：只允許設定嘅 origin（逗號分隔）；未設定就容許所有（部署初期方便） */
+    const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+    const allowOrigin = allowed.length === 0 ? '*' : (allowed.indexOf(origin) !== -1 ? origin : '');
+    const cors = {
+      'Access-Control-Allow-Origin': allowOrigin,
+      'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+      'Access-Control-Max-Age': '86400',
+      'Vary': 'Origin'
+    };
+
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+
+    if (allowOrigin === '' && allowed.length > 0) {
+      return json({ error: 'Origin not allowed' }, 403, cors);
+    }
+
+    /* POST /login */
+    if (url.pathname === '/login' && request.method === 'POST') {
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, cors); }
+      if (!env.STUDY_PASSWORD) return json({ error: 'Server not configured' }, 500, cors);
+      if (!safeEqual(String(body.password || ''), env.STUDY_PASSWORD)) {
+        return json({ error: '密碼不正確' }, 401, cors);
+      }
+      const secret = env.TOKEN_SECRET || env.STUDY_PASSWORD;
+      return json({ token: await makeToken(secret), expiresInDays: TOKEN_DAYS }, 200, cors);
+    }
+
+    /* 以下都要 token */
+    const auth = request.headers.get('Authorization') || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    const secret = env.TOKEN_SECRET || env.STUDY_PASSWORD;
+    if (!(await verifyToken(secret, token))) {
+      return json({ error: '未授權或登入已過期' }, 401, cors);
+    }
+
+    /* GET /data */
+    if (url.pathname === '/data' && request.method === 'GET') {
+      const obj = await env.STUDY_DATA.get(R2_KEY);
+      if (!obj) return json({ logs: [], updatedAt: null }, 200, cors);
+      let logs = [];
+      try { logs = JSON.parse(await obj.text()); } catch (e) { logs = []; }
+      return json({ logs: Array.isArray(logs) ? logs : [], updatedAt: obj.uploaded?.toISOString() || null }, 200, cors);
+    }
+
+    /* PUT /data */
+    if (url.pathname === '/data' && request.method === 'PUT') {
+      let body;
+      try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, cors); }
+      if (!Array.isArray(body.logs)) return json({ error: 'logs must be an array' }, 400, cors);
+      if (body.logs.length > 10000) return json({ error: 'Too many records' }, 413, cors);
+      await env.STUDY_DATA.put(R2_KEY, JSON.stringify(body.logs), {
+        httpMetadata: { contentType: 'application/json' }
+      });
+      return json({ ok: true, count: body.logs.length }, 200, cors);
+    }
+
+    return json({ error: 'Not found' }, 404, cors);
+  }
+};

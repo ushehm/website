@@ -1036,7 +1036,74 @@ assets/
 - 尊重 `prefers-reduced-motion`：關掉脈衝動畫與所有過場
 
 
-## 部署到 Cloudflare（`.assetsignore` 很重要）
+## Study Room 雲端同步（Worker + R2）
+
+讀書紀錄**以雲端為主**，本機 `localStorage` 只是快取／離線備份。
+登入一次（30 日有效），就可以喺電腦同 iPad 之間同步。
+
+### 架構
+
+```
+study-room.html
+  ├─ study.js       頁首、任務庫、頁尾
+  ├─ sync-client.js 登入 / 讀取 / 上傳（call API）
+  └─ study-room.js  計時器、圖表、打卡
+          ↓ HTTPS
+study-room-sync Worker   ← api/worker.js
+          ↓ R2 binding
+study-room-sync bucket → study-room/logs.json
+```
+
+### 一次性設定（要喺本機做，唔係上網頁）
+
+1. **裝 wrangler + 登入**（只需一次）：
+   ```bash
+   cd "D:\My website\api"
+   npx wrangler login
+   ```
+   會開瀏覽器叫你授權 Cloudflare。
+
+2. **開 R2 bucket**（名已經寫喺 `wrangler.toml`）：
+   ```bash
+   npx wrangler r2 bucket create study-room-sync
+   ```
+
+3. **設密碼同 token key**（自己揀兩個唔同嘅隨機字串）：
+   ```bash
+   npx wrangler secret put STUDY_PASSWORD
+   npx wrangler secret put TOKEN_SECRET
+   ```
+   呢兩個值只存在 Cloudflare，唔會入 git（已經用 secret）。
+
+4. **部署 Worker**：
+   ```bash
+   npx wrangler deploy
+   ```
+   完成後會顯示一個網址，例如
+   `https://study-room-sync.xxxx.workers.dev` — 複製佢。
+
+5. **貼返網址入 `data.js`**：
+   改 `studyRoom.syncApiUrl` 做嗰個網址，然後用「更新網站」快捷方式 push 上 GitHub。
+
+6. **如果 domain 唔止一個**：改 `api/wrangler.toml` 嘅 `ALLOWED_ORIGINS`，
+   加入其他domain（逗號分隔），再 `npx wrangler deploy`。
+
+### 保安說明
+
+- 密碼唔會存入瀏覽器 — 只存 HMAC 簽署嘅 token（30 日到期）。
+- Token 每次 API call 用 `Authorization: Bearer` 帶上。
+- Worker 用常數時間比對密碼同簽名。
+- CORS 只允許 `ALLOWED_ORIGINS` 列嘅 domain。
+- R2 物件 key 固定 `study-room/logs.json`，每次寫入覆蓋（以最新修改為準）。
+
+### 同步行為
+
+- 開啟頁面：如果已登入，先由雲端拉取；失敗就用本機快取並顯示警告。
+- 打卡／清除：先更新畫面同快取，再非同步上傳；失敗會喺狀態列顯示。
+- 未登入：完全用本機快取，唔會上傳任何嘢。
+- 兩個裝置同時開住：後寫入嘅會覆蓋先寫入嘅（以最新為準）。
+
+### 部署到 Cloudflare（`.assetsignore` 很重要）
 
 這個專案的 Cloudflare 設定是「**輸出目錄 = `.`**」（倉庫根目錄）。
 也就是說 wrangler 會把**整個根目錄**都當成要上傳的靜態資產。

@@ -1,0 +1,87 @@
+/* ============================================================================
+ *  sync-client.js — Study Room 雲端同步（Cloudflare Worker + R2）
+ * ----------------------------------------------------------------------------
+ *  在全域提供 window.StudySync：
+ *    isLoggedIn()       是否有未過期 token
+ *    login(password)    → { ok, error }
+ *    logout()
+ *    fetchLog()         → { ok, logs, error, updatedAt }
+ *    saveLog(logs)      → { ok, error }
+ *
+ *  token 存 localStorage（只存 token，唔存密碼）。
+ *  API base URL 由 data.js 的 studyRoom.syncApiUrl 設定。
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  const D = (typeof SITE_DATA !== 'undefined') ? SITE_DATA : null;
+  const CFG = (D && D.studyRoom) || {};
+  const API = (CFG.syncApiUrl || '').replace(/\/$/, '');
+  const TOKEN_KEY = 'ciallo:studySync:token';
+
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+  function setToken(t) {
+    try { localStorage.setItem(TOKEN_KEY, t); } catch (e) { /* 忽略 */ }
+  }
+  function clearToken() {
+    try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 忽略 */ }
+  }
+
+  async function req(path, options) {
+    if (!API) return { ok: false, error: '未設定同步 API 網址' };
+    const opts = Object.assign({}, options || {});
+    opts.headers = Object.assign({}, opts.headers || {});
+    const token = getToken();
+    if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+
+    let res;
+    try {
+      res = await fetch(API + path, opts);
+    } catch (e) {
+      return { ok: false, error: '連唔到雲端（網絡或用緊 file:// 開啟？）' };
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* 忽略 */ }
+    if (!res.ok) {
+      return { ok: false, error: (data && data.error) || ('HTTP ' + res.status) };
+    }
+    return Object.assign({ ok: true }, data || {});
+  }
+
+  const StudySync = {
+    isLoggedIn: function () { return !!getToken(); },
+
+    login: async function (password) {
+      clearToken();
+      const r = await req('/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: password })
+      });
+      if (!r.ok) return r;
+      if (!r.token) return { ok: false, error: '伺服器沒有回傳 token' };
+      setToken(r.token);
+      return { ok: true };
+    },
+
+    logout: function () { clearToken(); },
+
+    fetchLog: async function () {
+      const r = await req('/data', { method: 'GET' });
+      if (!r.ok) return r;
+      return { ok: true, logs: Array.isArray(r.logs) ? r.logs : [], updatedAt: r.updatedAt || null };
+    },
+
+    saveLog: async function (logs) {
+      return req('/data', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ logs: logs })
+      });
+    }
+  };
+
+  window.StudySync = StudySync;
+})();

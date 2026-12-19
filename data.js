@@ -754,7 +754,11 @@ const SITE_DATA = {
   studyRoom: {
     title: 'Study Room',
     subtitle: 'Focus & Track',
-    description: '揀科、計時、完成後打卡。記錄只存放在這部裝置。',
+    description: '揀科、計時、完成後打卡。登入後紀錄會同步到雲端。',
+    // ✏️ 部署 api/worker.js 之後，把輸出的 workers.dev 網址貼在這裡
+    //    例如 'https://study-room-sync.YOUR-SUBDOMAIN.workers.dev'
+    //    留空就只用本機紀錄（唔同步）
+    syncApiUrl: '',
     icon: '⏱️',
     kicker: 'FOCUS SESSION',
     subjects: ['中文', '英文', '數學', '歷史', '公民與社會發展', '旅遊與款待', '其他'],

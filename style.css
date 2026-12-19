@@ -2234,6 +2234,50 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* ── Study Room 同步列 ───────────────────────────────────────────────── */
+.sync {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 4px;
+}
+
+.sync__status {
+  font-size: .74rem;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.sync__status.is-ok { color: var(--green-2); }
+.sync__status.is-warn { color: var(--gold); }
+.sync__status.is-error { color: var(--danger); }
+.sync__status.is-loading { color: var(--accent); }
+
+.sync__input {
+  font: inherit;
+  font-size: .8rem;
+  padding: 5px 9px;
+  width: 130px;
+  color: var(--text-bright);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.sync__btn {
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  color: #0e1621;
+  background: var(--accent);
+  border: 1px solid var(--accent-2);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.sync__btn:disabled { opacity: .5; cursor: not-allowed; }
+
 /* ── Study Room 計時器 + 紀錄 ────────────────────────────────────────── */
 #focus-timer { margin: 14px 0 20px; }
 
