@@ -1094,6 +1094,9 @@ study-room-sync bucket → study-room/logs.json
 - Token 每次 API call 用 `Authorization: Bearer` 帶上。
 - Worker 用常數時間比對密碼同簽名。
 - CORS 只允許 `ALLOWED_ORIGINS` 列嘅 domain。
+- **暴力破解防護**：同一 IP 連續試錯 5 次密碼，鎖 15 分鐘（回 429）。
+  失敗紀錄以 IP 的 SHA-256 hash 存喺 R2，唔存明文 IP。
+- CORS 未設定 `ALLOWED_ORIGINS` 時會**全部拒絕**，唔會寬鬆放行。
 - R2 物件 key 固定 `study-room/logs.json`，每次寫入覆蓋（以最新修改為準）。
 
 ### 同步行為
