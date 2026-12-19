@@ -45,6 +45,15 @@
     return { y: +g('year'), m: +g('month'), d: +g('day') };
   }
   function ymd(p) { return p.y + '-' + pad2(p.m) + '-' + pad2(p.d); }
+
+  /* 任一 timestamp 的香港日期 key */
+  function hkDayKey(ts) {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(new Date(ts));
+    const g = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
+    return g('year') + '-' + g('month') + '-' + g('day');
+  }
   function mondayOf(p) {
     const dow = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
     const back = (dow + 6) % 7;
@@ -201,8 +210,108 @@
     paint();
   }
 
-  /* ── 紀錄 + 統計 ────────────────────────────────────────────────────── */
+  /* ── 紀錄 + 統計 + 圖表 ─────────────────────────────────────────────── */
   let logSection = null;
+
+  /* 按香港日期聚合每日總毫秒 */
+  function dailyTotals(log) {
+    const map = {};
+    log.forEach(function (r) {
+      const day = hkDayKey(r.ts);
+      map[day] = (map[day] || 0) + (r.ms || 0);
+    });
+    return map;
+  }
+
+  /* 連續天數：今天有記錄就由今天算，否則由昨天算 */
+  function streakDays(totals) {
+    let n = 0;
+    for (let i = 0; i < 3650; i++) {
+      const day = ymd(hkParts(-i));
+      if (!totals[day]) break;
+      n++;
+    }
+    return n;
+  }
+
+  /* 山峰圖：最近 days 日，每日一根柱 */
+  function buildMountain(totals, days) {
+    const chart = el('div', { class: 'mtn' });
+    const bars = el('div', { class: 'mtn__bars' });
+    const labels = el('div', { class: 'mtn__labels' });
+
+    const values = [];
+    for (let i = days - 1; i >= 0; i--) {
+      const p = hkParts(-i);
+      const key = ymd(p);
+      const ms = totals[key] || 0;
+      values.push({ key: key, ms: ms, label: (p.m) + '/' + (p.d) });
+    }
+    const max = Math.max.apply(null, values.map(function (v) { return v.ms; }).concat([1]));
+
+    values.forEach(function (v, idx) {
+      const pct = v.ms ? Math.max(6, Math.round(v.ms / max * 100)) : 0;
+      const bar = el('div', {
+        class: 'mtn__bar' + (v.ms ? '' : ' is-empty'),
+        title: v.label + ' · ' + (v.ms ? fmtMinutes(v.ms) : '沒有紀錄')
+      });
+      bar.style.setProperty('--h', pct + '%');
+      if (v.ms) bar.appendChild(el('span', { class: 'mtn__cap', text: String(Math.round(v.ms / 60000)) }));
+      bars.appendChild(bar);
+
+      if (idx % 6 === 0 || idx === values.length - 1) {
+        labels.appendChild(el('span', { class: 'mtn__label', text: v.label }));
+      }
+    });
+
+    const peak = Math.round(max / 60000);
+    chart.appendChild(el('div', { class: 'mtn__head' }, [
+      el('span', { class: 'daily__kicker', text: '最近 ' + days + ' 日 · 每日分鐘' }),
+      el('span', { class: 'mtn__peak', text: '峰值 ' + peak + ' 分' })
+    ]));
+    chart.appendChild(bars);
+    chart.appendChild(labels);
+    return chart;
+  }
+
+  /* 連續環：SVG circle + dasharray */
+  function buildStreakRing(streak, goal) {
+    const box = el('div', { class: 'streak' });
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 120 120');
+    svg.setAttribute('class', 'streak__svg');
+    svg.setAttribute('role', 'img');
+    svg.setAttribute('aria-label', '連續 ' + streak + ' 日，目標 ' + goal + ' 日');
+
+    function mk(tag, attrs) {
+      const n = document.createElementNS(ns, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    }
+    const R = 48, C = 2 * Math.PI * R;
+    const ratio = Math.min(1, streak / goal);
+    svg.appendChild(mk('circle', {
+      cx: 60, cy: 60, r: R, class: 'streak__track', fill: 'none', 'stroke-width': 9
+    }));
+    svg.appendChild(mk('circle', {
+      cx: 60, cy: 60, r: R, class: 'streak__fill', fill: 'none', 'stroke-width': 9,
+      'stroke-linecap': 'round',
+      'stroke-dasharray': Math.max(0.1, C * ratio) + ' ' + C,
+      transform: 'rotate(-90 60 60)'
+    }));
+    const txt1 = mk('text', { x: 60, y: 58, class: 'streak__num', 'text-anchor': 'middle' });
+    txt1.textContent = String(streak);
+    const txt2 = mk('text', { x: 60, y: 78, class: 'streak__unit', 'text-anchor': 'middle' });
+    txt2.textContent = '日連續';
+    svg.appendChild(txt1);
+    svg.appendChild(txt2);
+
+    box.appendChild(svg);
+    box.appendChild(el('p', { class: 'streak__label', text: CFG.streakLabel || '連續達成' }));
+    box.appendChild(el('p', { class: 'streak__goal', text: '目標 ' + goal + ' 日' }));
+    return box;
+  }
 
   function renderLog() {
     const box = document.getElementById('study-log');
@@ -217,19 +326,15 @@
       el('span', { text: CFG.recordTitle || '打卡紀錄' })
     ]));
 
+    const totals = dailyTotals(log);
     const today = ymd(hkParts());
     const weekStart = ymd(mondayOf(hkParts()));
     let todayMs = 0, weekMs = 0, totalMs = 0;
     log.forEach(function (r) {
-      const d = new Date(r.ts);
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
-      }).formatToParts(d);
-      const g = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
-      const day = g('year') + '-' + g('month') + '-' + g('day');
-      totalMs += r.ms;
-      if (day === today) todayMs += r.ms;
-      if (day >= weekStart) weekMs += r.ms;
+      totalMs += r.ms || 0;
+      const day = hkDayKey(r.ts);
+      if (day === today) todayMs += r.ms || 0;
+      if (day >= weekStart) weekMs += r.ms || 0;
     });
 
     const stats = el('div', { class: 'focus__stats' });
@@ -245,17 +350,22 @@
     });
     wrap.appendChild(stats);
 
+    /* 山峰圖 + 連續環 並排 */
+    const visual = el('div', { class: 'focus__visual' });
+    visual.appendChild(buildMountain(totals, CFG.chartDays || 30));
+    visual.appendChild(buildStreakRing(streakDays(totals), CFG.streakGoal || 30));
+    wrap.appendChild(visual);
+
     if (!log.length) {
       wrap.appendChild(el('p', { class: 'reader__hint', text: CFG.emptyRecordText || '還沒有紀錄。' }));
     } else {
       const list = el('ul', { class: 'focus__log' });
-      log.slice().reverse().slice(0, 50).forEach(function (r, i) {
-        const item = el('li', { class: 'focus__log-item' }, [
+      log.slice().reverse().slice(0, 50).forEach(function (r) {
+        list.appendChild(el('li', { class: 'focus__log-item' }, [
           el('span', { class: 'focus__log-time', text: fmtDate(r.ts) }),
           el('span', { class: 'focus__log-subject', text: r.subject || '其他' }),
           el('strong', { class: 'focus__log-dur', text: fmtMinutes(r.ms) })
-        ]);
-        list.appendChild(item);
+        ]));
       });
       wrap.appendChild(list);
 

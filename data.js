@@ -763,6 +763,9 @@ const SITE_DATA = {
     totalLabel: '累計',
     recordTitle: '打卡紀錄',
     emptyRecordText: '還沒有紀錄。完成一節讀書就會出現在這裡。',
+    // 打卡紀錄圖表設定
+    chartDays: 30,        // 山峰圖顯示最近幾多日
+    streakGoal: 30,       // 連續環的目標日數（環填滿 = 達成）
     clearLabel: '清除紀錄',
     clearConfirm: '確定要清除所有讀書紀錄嗎？此動作不能復原。'
   },

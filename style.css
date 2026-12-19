@@ -2318,6 +2318,127 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   color: var(--text-dim);
 }
 
+/* 圖表區：山峰圖 + 連續環 */
+.focus__visual {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px;
+  gap: 16px;
+  align-items: stretch;
+  margin: 16px 0;
+}
+
+.mtn {
+  min-width: 0;
+  padding: 12px 14px;
+  background: rgba(13, 20, 32, .55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.mtn__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.mtn__head .daily__kicker { margin: 0; }
+
+.mtn__peak {
+  font-size: .7rem;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mtn__bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 92px;
+  border-bottom: 1px solid var(--border);
+}
+
+.mtn__bar {
+  position: relative;
+  flex: 1;
+  min-width: 3px;
+  height: var(--h);
+  border-radius: 3px 3px 0 0;
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
+  animation: mtnRise .6s ease both;
+  transform-origin: bottom;
+}
+
+.mtn__bar.is-empty {
+  height: 2px;
+  background: var(--border);
+  animation: none;
+}
+
+.mtn__cap {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 9px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.mtn__labels {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+}
+
+.mtn__label { font-size: 9px; color: var(--text-dim); }
+
+@keyframes mtnRise {
+  from { transform: scaleY(0); opacity: 0; }
+  to   { transform: scaleY(1); opacity: 1; }
+}
+
+.streak {
+  padding: 12px 8px;
+  text-align: center;
+  background: rgba(13, 20, 32, .55);
+  border: 1px solid rgba(245, 197, 66, .3);
+  border-radius: var(--radius);
+}
+
+.streak__svg { width: 104px; height: 104px; display: block; margin: 0 auto; }
+
+.streak__track { stroke: rgba(255, 255, 255, .08); }
+
+.streak__fill {
+  stroke: var(--gold);
+  filter: drop-shadow(0 0 5px rgba(245, 197, 66, .45));
+  transition: stroke-dasharray .6s ease;
+}
+
+.streak__num {
+  fill: var(--text-bright);
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.streak__unit { fill: var(--text-dim); font-size: 10px; }
+
+.streak__label {
+  margin: 4px 0 0;
+  font-size: .72rem;
+  color: var(--gold);
+}
+
+.streak__goal {
+  margin: 2px 0 0;
+  font-size: .66rem;
+  color: var(--text-dim);
+}
+
 .focus__stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -2384,9 +2505,20 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 
 .focus__clear:hover { background: rgba(224, 92, 92, .12); }
 
+@media (max-width: 640px) {
+  .focus__visual { grid-template-columns: 1fr; }
+  .streak__svg { width: 92px; height: 92px; }
+}
+
 @media (max-width: 520px) {
   .focus__stats { grid-template-columns: 1fr; }
   .focus__log-item { flex-wrap: wrap; gap: 4px 10px; }
+  .mtn__cap { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mtn__bar { animation: none; }
+  .streak__fill { transition: none; }
 }
 
 /* 任務清單 */
