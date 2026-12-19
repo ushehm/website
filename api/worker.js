@@ -17,6 +17,11 @@
 const TOKEN_DAYS = 30;
 const R2_KEY = 'study-room/logs.json';
 
+/* 暴力破解防護：同一 IP 連續錯 5 次 → 鎖 15 分鐘 */
+const MAX_FAILS = 5;
+const LOCK_MS = 15 * 60 * 1000;
+const FAIL_PREFIX = 'study-room/_fails/';
+
 /* 常數時間字串比對 */
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -70,14 +75,31 @@ function json(data, status, headers) {
   });
 }
 
+/* 用 CF-Connecting-IP（真實客戶端 IP），hash 後做 key，唔存明文 IP */
+async function ipKey(request) {
+  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ip));
+  return FAIL_PREFIX + b64url(digest);
+}
+
+async function readFails(env, key) {
+  const obj = await env.STUDY_DATA.get(key);
+  if (!obj) return { n: 0, until: 0 };
+  try { return JSON.parse(await obj.text()); } catch (e) { return { n: 0, until: 0 }; }
+}
+
+async function writeFails(env, key, data) {
+  await env.STUDY_DATA.put(key, JSON.stringify(data));
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') || '';
 
-    /* CORS：只允許設定嘅 origin（逗號分隔）；未設定就容許所有（部署初期方便） */
+    /* CORS：只允許設定嘅 origin（逗號分隔）；未設定就全部拒絕 */
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
-    const allowOrigin = allowed.length === 0 ? '*' : (allowed.indexOf(origin) !== -1 ? origin : '');
+    const allowOrigin = allowed.indexOf(origin) !== -1 ? origin : '';
     const cors = {
       'Access-Control-Allow-Origin': allowOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, OPTIONS',
@@ -94,12 +116,31 @@ export default {
 
     /* POST /login */
     if (url.pathname === '/login' && request.method === 'POST') {
+      const fkey = await ipKey(request);
+      const fails = await readFails(env, fkey);
+
+      /* 鎖定中？ */
+      if (fails.until && fails.until > Date.now()) {
+        const sec = Math.ceil((fails.until - Date.now()) / 1000);
+        return json({ error: '試太多次，請 ' + sec + ' 秒後再試' }, 429,
+          Object.assign({}, cors, { 'Retry-After': String(sec) }));
+      }
+
       let body;
       try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, cors); }
       if (!env.STUDY_PASSWORD) return json({ error: 'Server not configured' }, 500, cors);
+
       if (!safeEqual(String(body.password || ''), env.STUDY_PASSWORD)) {
+        const n = (fails.until && fails.until <= Date.now()) ? 1 : (fails.n || 0) + 1;
+        const until = n >= MAX_FAILS ? Date.now() + LOCK_MS : 0;
+        await writeFails(env, fkey, { n: n, until: until });
+        if (until) return json({ error: '試太多次，15 分鐘後再試' }, 429,
+          Object.assign({}, cors, { 'Retry-After': String(LOCK_MS / 1000) }));
         return json({ error: '密碼不正確' }, 401, cors);
       }
+
+      /* 成功：清除失敗紀錄 */
+      await writeFails(env, fkey, { n: 0, until: 0 });
       const secret = env.TOKEN_SECRET || env.STUDY_PASSWORD;
       return json({ token: await makeToken(secret), expiresInDays: TOKEN_DAYS }, 200, cors);
     }
