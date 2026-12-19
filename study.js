@@ -600,12 +600,171 @@
     paintList();
   }
 
+  /* ── 每日任務庫 ───────────────────────────────────────────────────────
+   * 資料在 data.js 的 dailyTasks。勾選狀態按香港日期分開存 localStorage：
+   *   ciallo:dailyTasks:v1  → { "2026-12-19": ["chinese-1", ...], "streak": {...} }
+   * 每日零點（香港時間）自動換日；舊紀錄不刪，用來算連續天數。
+   * ──────────────────────────────────────────────────────────────────── */
+  const TASK_STORE = 'ciallo:dailyTasks:v1';
+
+  /* 香港當日日期字串 YYYY-MM-DD。用 en-CA 時區固定，不受使用者所在地影響。 */
+  function hkDate(offsetDays) {
+    const d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(d);
+    const get = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
+    return get('year') + '-' + get('month') + '-' + get('day');
+  }
+
+  function readTaskStore() {
+    try {
+      const raw = localStorage.getItem(TASK_STORE);
+      const obj = raw ? JSON.parse(raw) : null;
+      return (obj && typeof obj === 'object') ? obj : {};
+    } catch (e) { return {}; }
+  }
+
+  function writeTaskStore(obj) {
+    try { localStorage.setItem(TASK_STORE, JSON.stringify(obj)); } catch (e) { /* 私密模式忽略 */ }
+  }
+
+  /* 連續天數：從今天（未全勾完就由昨天）往前數，每天都要全部完成。 */
+  function calcStreak(store, items, todayDone) {
+    const total = items.length;
+    if (!total) return 0;
+    let n = 0;
+    for (let i = 0; i < 3650; i++) {
+      const key = hkDate(-i);
+      const done = (i === 0) ? todayDone : (store[key] || []);
+      if (!done || done.length < total) break;
+      n++;
+    }
+    return n;
+  }
+
+  function renderDailyTasks() {
+    const box = document.getElementById('daily-tasks');
+    if (!box || !D || !D.dailyTasks) return;
+
+    const cfg = D.dailyTasks;
+    const items = cfg.items || [];
+    if (!items.length) return;
+
+    const store = readTaskStore();
+    const today = hkDate();
+    const checked = Array.isArray(store[today]) ? store[today] : [];
+
+    /* ── 外框 ── */
+    const wrap = el('div', { class: 'daily' });
+
+    const head = el('div', { class: 'daily__head' });
+    head.appendChild(el('p', { class: 'daily__kicker', text: cfg.kicker || 'DAILY QUEST' }));
+    head.appendChild(el('h2', { class: 'daily__title' }, [
+      el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: cfg.icon || '📜' }),
+      el('span', { text: cfg.title || '今日任務' })
+    ]));
+    head.appendChild(el('p', { class: 'daily__desc', text: cfg.description || '' }));
+    wrap.appendChild(head);
+
+    /* ── 進度條（沿用 Quest 紅色血條風格）── */
+    const pct = el('span', { class: 'daily__pct', text: '0 / ' + items.length });
+    const fill = el('div', { class: 'daily__fill' });
+    const track = el('div', {
+      class: 'daily__track', role: 'progressbar',
+      'aria-label': '今日任務進度', 'aria-valuemin': '0',
+      'aria-valuemax': String(items.length), 'aria-valuenow': '0'
+    }, [fill]);
+    wrap.appendChild(el('div', { class: 'daily__bar' }, [
+      el('div', { class: 'daily__bar-head' }, [
+        el('span', { class: 'daily__bar-label', text: 'TASK PROGRESS' }), pct
+      ]),
+      track
+    ]));
+
+    /* ── 任務清單 ── */
+    const list = el('ul', { class: 'daily__list' });
+    const checkboxes = [];
+    items.forEach(function (item) {
+      const input = el('input', {
+        type: 'checkbox', class: 'daily__check',
+        id: 'task-' + item.id, 'data-id': item.id
+      });
+      input.checked = checked.indexOf(item.id) !== -1;
+      checkboxes.push(input);
+      const li = el('li', { class: 'daily__item' }, [
+        el('label', { class: 'daily__label', 'for': 'task-' + item.id }, [
+          input,
+          el('span', { class: 'daily__box', 'aria-hidden': 'true' }),
+          el('span', { class: 'daily__text', text: item.text })
+        ])
+      ]);
+      if (input.checked) li.classList.add('is-done');
+      list.appendChild(li);
+    });
+    wrap.appendChild(list);
+
+    /* ── 完成提示（預設隱藏）── */
+    const doneBox = el('div', { class: 'daily__done', hidden: true }, [
+      el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
+      el('h3', { class: 'daily__done-title', text: cfg.doneTitle || '今日溫習完成' }),
+      el('p', { class: 'daily__done-text', text: cfg.doneText || '' }),
+      el('p', { class: 'daily__streak' })
+    ]);
+    wrap.appendChild(doneBox);
+    wrap.appendChild(el('p', { class: 'daily__hint', text: cfg.resetHint || '' }));
+
+    /* ⚠ wrap 還沒進文件，全部用 wrap.querySelector，不用 document.getElementById */
+    const pctEl = wrap.querySelector('.daily__pct');
+    const fillEl = wrap.querySelector('.daily__fill');
+    const trackEl = wrap.querySelector('.daily__track');
+    const doneEl = wrap.querySelector('.daily__done');
+    const streakEl = wrap.querySelector('.daily__streak');
+    box.appendChild(wrap);
+
+    function update() {
+      const ids = checkboxes.filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.id; });
+      const n = ids.length;
+      const allDone = n === items.length;
+
+      /* 勾選樣式 */
+      checkboxes.forEach(function (c) {
+        const li = c.closest('.daily__item');
+        if (li) li.classList.toggle('is-done', c.checked);
+      });
+
+      /* 進度條 */
+      pctEl.textContent = n + ' / ' + items.length;
+      const p = items.length ? (n / items.length * 100) : 0;
+      fillEl.style.width = p + '%';
+      trackEl.setAttribute('aria-valuenow', String(n));
+
+      /* 存檔 */
+      const s = readTaskStore();
+      s[today] = ids;
+      writeTaskStore(s);
+
+      /* 連續天數：只有今日全勾完才把今天算進去 */
+      const streak = calcStreak(s, items, allDone);
+      streakEl.textContent = (cfg.streakLabel || '連續達成') + ' ' + streak + ' ' + (cfg.streakUnit || '天');
+
+      /* 完成提示：全勾完才出現 */
+      doneEl.hidden = !allDone;
+      wrap.classList.toggle('is-complete', allDone);
+    }
+
+    checkboxes.forEach(function (c) { c.addEventListener('change', update); });
+    update(); /* 初始化（還原今日已勾的）*/
+  }
+
   /* ── 啟動 ─────────────────────────────────────────────────────────────── */
   function init() {
     if (PAGE === 'hub') {
       const cfg = (D && D.study) || { title: '溫習' };
       renderHeader(cfg, 'index.html', '← 回到主頁');
       renderCountdown();
+      renderDailyTasks();
       renderHub();
     } else {
       renderHeader(
