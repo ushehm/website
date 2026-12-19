@@ -123,6 +123,7 @@
   let submitted = false;
   let nextReady = false;      // 提交後冷卻完畢，可以 Enter 去下一題
   let goNext = null;          // 當前題的下一題動作
+  let drillGen = 0;           // 每次 renderDrill +1，舊題 timer 見 gen 唔啱就唔准生效
 
   function eligible() {
     return WORDS.filter(function (w) {
@@ -141,7 +142,7 @@
     if (due.length) {
       const q = due[0];
       pendingQueue = pendingQueue.filter(function (x) { return x !== q; });
-      askedSince = 0;
+      /* ⚠ 唔好 reset askedSince：佢係絕對計數器，其他 pending 項嘅 dueAfter 靠佢 */
       const w = WORDS.filter(function (x) { return x.id === q.id; })[0];
       if (w) return w;
     }
@@ -294,6 +295,7 @@
 
     /* 清掉已畢業嘅重練項目 */
     pendingQueue = pendingQueue.filter(function (q) { return !pOf(q.id).mastered; });
+    drillGen++;  /* 令上一題嘅 timer 全部失效 */
     current = pickNext();
     submitted = false;
     nextReady = false;
@@ -404,11 +406,15 @@
         feedback.appendChild(el('p', { class: 'eng-feedback__sub', text: '答案：' + w.word }));
         feedback.appendChild(el('p', { class: 'eng-feedback__sub', text: UI.retryLater || '呢個字會喺 3 題後再考你' }));
         p.wrong++; p.streak = 0;
-        pendingQueue.push({ id: w.id, dueAfter: askedSince + (CFG.retryAfter || 3) });
+        /* 隔 N 題之後再考：askedSince 喺下面先 ++，所以要 +1 補返，否則少一題 */
+        pendingQueue.push({ id: w.id, dueAfter: askedSince + (CFG.retryAfter || 3) + 1 });
       }
 
       askedSince++;
       saveCache();
+
+      /* 進度條即時更新（之前冇更新，要切主題先見到）*/
+      renderFilter();
 
       /* 復盤卡 */
       renderReview(w);
@@ -419,6 +425,7 @@
       const next = el('button', { class: 'eng-next', type: 'button', disabled: true });
       feedback.appendChild(next);
 
+      const myGen = drillGen;
       let sec = CFG.nextCooldown || 2;
       function paintNext() {
         next.textContent = sec > 0
@@ -428,15 +435,22 @@
       }
       paintNext();
       const timer = setInterval(function () {
+        if (myGen !== drillGen) { clearInterval(timer); return; }  /* 舊題 timer 失效 */
         sec--;
         paintNext();
         if (sec <= 0) clearInterval(timer);
       }, 1000);
 
       nextReady = false;
-      goNext = function () { if (nextReady) renderDrill(); };
-      setTimeout(function () { nextReady = true; paintNext(); }, (CFG.nextCooldown || 2) * 1000);
-      next.addEventListener('click', function () { if (nextReady) renderDrill(); });
+      goNext = function () { if (nextReady && myGen === drillGen) renderDrill(); };
+      setTimeout(function () {
+        if (myGen !== drillGen) return;   /* 舊題 timer 唔准解鎖新題 */
+        nextReady = true;
+        paintNext();
+      }, (CFG.nextCooldown || 2) * 1000);
+      next.addEventListener('click', function () {
+        if (nextReady && myGen === drillGen) renderDrill();
+      });
 
       await saveProgress();
     }
