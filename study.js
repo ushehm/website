@@ -239,6 +239,8 @@
     if (PAGE === 'hub') {
       const n = (D && D.study && D.study.subjects) ? D.study.subjects.length : 0;
       f.appendChild(el('p', { class: 'footer__credits', text: '目前有 ' + n + ' 個專區。' }));
+    } else if (PAGE === 'room') {
+      f.appendChild(el('p', { class: 'footer__credits', text: '讀書紀錄只存放在這部裝置的瀏覽器。' }));
     } else if (SUBJECT) {
       f.appendChild(el('p', {
         class: 'footer__credits',
@@ -246,7 +248,8 @@
       }));
     }
     f.appendChild(el('p', { class: 'footer__row' }, [
-      el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' })
+      el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
+      el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
     ]));
   }
 
@@ -824,8 +827,11 @@
       const cfg = (D && D.study) || { title: '溫習' };
       renderHeader(cfg, 'index.html', '← 回到主頁');
       renderCountdown();
-      renderDailyTasks();
       renderHub();
+    } else if (PAGE === 'room') {
+      const cfg = (D && D.studyRoom) || { title: 'Study Room' };
+      renderHeader(cfg, 'study.html', '← 回到溫習');
+      renderDailyTasks();
     } else {
       renderHeader(
         SUBJECT || { title: '找不到專區' },

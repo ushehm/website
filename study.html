@@ -29,9 +29,12 @@
   <header class="subhead">
     <div class="subhead__top">
       <a class="subhead__back" id="sub-back" href="index.html">← 回到主頁</a>
-      <!-- 時間表（獨立分頁，所以帶一個離開本頁的箭頭）-->
+      <!-- 時間表 / Study Room（獨立分頁，帶離開本頁的箭頭）-->
       <a class="subhead__action" href="timetable.html">
         <span aria-hidden="true">📅</span> 時間表 <span class="subhead__action-arrow" aria-hidden="true">↗</span>
+      </a>
+      <a class="subhead__action" href="study-room.html">
+        <span aria-hidden="true">⏱️</span> Study Room <span class="subhead__action-arrow" aria-hidden="true">↗</span>
       </a>
     </div>
     <h1 class="subhead__title" id="sub-title"></h1>
@@ -43,9 +46,6 @@
 
     <!-- DSE 倒計時（內容由 study.js 從 data.js 的 dseCountdown 產生）-->
     <section id="dse-countdown" aria-label="DSE 倒計時"></section>
-
-    <!-- 每日任務庫（內容由 study.js 從 data.js 的 dailyTasks 產生）-->
-    <section id="daily-tasks" aria-label="今日溫習任務"></section>
 
     <div id="study-list"></div>
 

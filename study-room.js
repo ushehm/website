@@ -1,0 +1,284 @@
+/* ============================================================================
+ *  study-room.js — 讀書計時 + 打卡紀錄
+ * ----------------------------------------------------------------------------
+ *  只喺 study-room.html 載入。所有紀錄存 localStorage，不上傳。
+ *  study.js 已處理頁首、任務庫、頁尾；這裡只處理 #focus-timer 同 #study-log。
+ *
+ *  計時用「累計毫秒」而唔係每秒 +1，避免背景分頁計錯：
+ *    elapsed = accumulated + (running ? Date.now() - startedAt : 0)
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  const D = (typeof SITE_DATA !== 'undefined') ? SITE_DATA : null;
+  const CFG = (D && D.studyRoom) || {};
+  const LOG_STORE = 'ciallo:studyRoom:v1';
+
+  function el(tag, attrs, kids) {
+    const n = document.createElement(tag);
+    if (attrs) {
+      for (const k in attrs) {
+        const v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k === 'dataset') { for (const d in v) n.dataset[d] = v[d]; }
+        else n.setAttribute(k, v);
+      }
+    }
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+
+  function hkParts(offsetDays) {
+    const d = new Date();
+    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).formatToParts(d);
+    const g = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
+    return { y: +g('year'), m: +g('month'), d: +g('day') };
+  }
+  function ymd(p) { return p.y + '-' + pad2(p.m) + '-' + pad2(p.d); }
+  function mondayOf(p) {
+    const dow = new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
+    const back = (dow + 6) % 7;
+    const d = new Date(Date.UTC(p.y, p.m - 1, p.d - back));
+    return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: d.getUTCDate() };
+  }
+
+  function readLog() {
+    try {
+      const raw = localStorage.getItem(LOG_STORE);
+      const a = raw ? JSON.parse(raw) : null;
+      return Array.isArray(a) ? a : [];
+    } catch (e) { return []; }
+  }
+  function writeLog(a) {
+    try { localStorage.setItem(LOG_STORE, JSON.stringify(a)); } catch (e) { /* 私密模式忽略 */ }
+  }
+
+  function fmtDuration(ms) {
+    const totalSec = Math.floor(ms / 1000);
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    return (h > 0 ? pad2(h) + ':' : '') + pad2(m) + ':' + pad2(s);
+  }
+  function fmtMinutes(ms) {
+    const sec = Math.floor(ms / 1000);
+    const min = Math.floor(sec / 60);
+    if (min < 1) return sec + ' 秒';
+    if (min < 60) return min + ' 分' + (sec % 60 ? ' ' + (sec % 60) + ' 秒' : '');
+    const h = Math.floor(min / 60), m = min % 60;
+    return h + ' 小時' + (m ? ' ' + m + ' 分' : '');
+  }
+
+  /* ── 計時器 ─────────────────────────────────────────────────────────── */
+  let accumulated = 0;   // 已暫停累計的毫秒
+  let startedAt = 0;     // 目前这一段開始時間
+  let running = false;
+  let ticker = null;
+  let subject = '';
+
+  function elapsed() { return accumulated + (running ? Date.now() - startedAt : 0); }
+  function fmtDate(ts) {
+    const d = new Date(ts);
+    const p = hkParts();
+    // 用 en-GB + HK 時區保证日期時間都是香港
+    const s = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Hong_Kong', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(d);
+    return s;
+  }
+
+  function renderTimer() {
+    const box = document.getElementById('focus-timer');
+    if (!box) return;
+
+    const subjects = CFG.subjects || ['其他'];
+    subject = subjects[0];
+
+    const wrap = el('div', { class: 'focus' });
+    wrap.appendChild(el('p', { class: 'daily__kicker', text: CFG.kicker || 'FOCUS SESSION' }));
+    wrap.appendChild(el('h2', { class: 'daily__title' }, [
+      el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: CFG.icon || '⏱️' }),
+      el('span', { text: (CFG.title || 'Study Room') + ' · 讀書計時' })
+    ]));
+
+    /* 科目選擇 */
+    const select = el('select', { class: 'focus__select', 'aria-label': '選擇科目' });
+    subjects.forEach(function (s) {
+      select.appendChild(el('option', { value: s, text: s }));
+    });
+    select.addEventListener('change', function () { subject = select.value; });
+    wrap.appendChild(el('div', { class: 'focus__row' }, [
+      el('span', { class: 'focus__label', text: '科目' }), select
+    ]));
+
+    /* 時間顯示 */
+    const clock = el('div', { class: 'focus__clock', role: 'timer', 'aria-live': 'off', text: '00:00' });
+    wrap.appendChild(clock);
+
+    /* 按鈕 */
+    const startBtn = el('button', { class: 'focus__btn focus__btn--start', type: 'button', text: '▶ 開始' });
+    const pauseBtn = el('button', { class: 'focus__btn focus__btn--pause', type: 'button', text: '⏸ 暫停', disabled: true });
+    const finishBtn = el('button', { class: 'focus__btn focus__btn--finish', type: 'button', text: '✓ 完成打卡', disabled: true });
+    const resetBtn = el('button', { class: 'focus__btn focus__btn--reset', type: 'button', text: '↺ 重置' });
+    const status = el('p', { class: 'focus__status', 'aria-live': 'polite', text: '預備好了。' });
+    wrap.appendChild(el('div', { class: 'focus__actions' }, [startBtn, pauseBtn, finishBtn, resetBtn]));
+    wrap.appendChild(status);
+
+    /* card 未進文件，用 wrap.querySelector */
+    const clockEl = wrap.querySelector('.focus__clock');
+    const statusEl = wrap.querySelector('.focus__status');
+    box.appendChild(wrap);
+
+    function paint() {
+      clockEl.textContent = fmtDuration(elapsed());
+      wrap.classList.toggle('is-running', running);
+      startBtn.disabled = running;
+      pauseBtn.disabled = !running;
+      finishBtn.disabled = elapsed() < 1000;
+      resetBtn.disabled = running || elapsed() === 0;
+      select.disabled = running || elapsed() >= 1000;
+    }
+
+    function tick() { clockEl.textContent = fmtDuration(elapsed()); }
+
+    startBtn.addEventListener('click', function () {
+      if (running) return;
+      running = true;
+      startedAt = Date.now();
+      statusEl.textContent = '計時中 — ' + subject + '。全力以赴。';
+      ticker = setInterval(tick, 250);
+      paint();
+    });
+
+    pauseBtn.addEventListener('click', function () {
+      if (!running) return;
+      accumulated += Date.now() - startedAt;
+      running = false;
+      clearInterval(ticker);
+      statusEl.textContent = '已暫停。休息一下再繼續。';
+      paint();
+    });
+
+    finishBtn.addEventListener('click', function () {
+      if (running) { accumulated += Date.now() - startedAt; running = false; clearInterval(ticker); }
+      const ms = accumulated;
+      if (ms < 1000) return;
+      const log = readLog();
+      log.push({ ts: Date.now(), subject: subject, ms: ms });
+      writeLog(log);
+      accumulated = 0;
+      startedAt = 0;
+      statusEl.textContent = '打卡成功 — ' + subject + ' ' + fmtMinutes(ms) + '。';
+      paint();
+      renderLog(); /* 更新紀錄同統計 */
+    });
+
+    resetBtn.addEventListener('click', function () {
+      if (running) return;
+      accumulated = 0;
+      statusEl.textContent = '已重置。';
+      paint();
+    });
+
+    /* 離開頁面前如果仲計緊，提示（避免唔小心走咗）*/
+    window.addEventListener('beforeunload', function (e) {
+      if (!running) return;
+      e.preventDefault();
+      e.returnValue = '';
+    });
+
+    paint();
+  }
+
+  /* ── 紀錄 + 統計 ────────────────────────────────────────────────────── */
+  let logSection = null;
+
+  function renderLog() {
+    const box = document.getElementById('study-log');
+    if (!box) return;
+    const log = readLog();
+    box.innerHTML = '';
+
+    const wrap = el('div', { class: 'daily' });
+    wrap.appendChild(el('p', { class: 'daily__kicker', text: 'SESSION LOG' }));
+    wrap.appendChild(el('h2', { class: 'daily__title' }, [
+      el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: '📖' }),
+      el('span', { text: CFG.recordTitle || '打卡紀錄' })
+    ]));
+
+    const today = ymd(hkParts());
+    const weekStart = ymd(mondayOf(hkParts()));
+    let todayMs = 0, weekMs = 0, totalMs = 0;
+    log.forEach(function (r) {
+      const d = new Date(r.ts);
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).formatToParts(d);
+      const g = function (t) { return parts.find(function (p) { return p.type === t; }).value; };
+      const day = g('year') + '-' + g('month') + '-' + g('day');
+      totalMs += r.ms;
+      if (day === today) todayMs += r.ms;
+      if (day >= weekStart) weekMs += r.ms;
+    });
+
+    const stats = el('div', { class: 'focus__stats' });
+    [
+      [CFG.todayLabel || '今日', fmtMinutes(todayMs)],
+      [CFG.weekLabel || '本週', fmtMinutes(weekMs)],
+      [CFG.totalLabel || '累計', fmtMinutes(totalMs)]
+    ].forEach(function (pair) {
+      stats.appendChild(el('div', { class: 'focus__stat' }, [
+        el('span', { class: 'focus__stat-label', text: pair[0] }),
+        el('strong', { class: 'focus__stat-value', text: pair[1] })
+      ]));
+    });
+    wrap.appendChild(stats);
+
+    if (!log.length) {
+      wrap.appendChild(el('p', { class: 'reader__hint', text: CFG.emptyRecordText || '還沒有紀錄。' }));
+    } else {
+      const list = el('ul', { class: 'focus__log' });
+      log.slice().reverse().slice(0, 50).forEach(function (r, i) {
+        const item = el('li', { class: 'focus__log-item' }, [
+          el('span', { class: 'focus__log-time', text: fmtDate(r.ts) }),
+          el('span', { class: 'focus__log-subject', text: r.subject || '其他' }),
+          el('strong', { class: 'focus__log-dur', text: fmtMinutes(r.ms) })
+        ]);
+        list.appendChild(item);
+      });
+      wrap.appendChild(list);
+
+      const clearBtn = el('button', {
+        class: 'focus__clear', type: 'button', text: CFG.clearLabel || '清除紀錄'
+      });
+      clearBtn.addEventListener('click', function () {
+        if (!window.confirm(CFG.clearConfirm || '確定清除所有紀錄？')) return;
+        writeLog([]);
+        renderLog();
+      });
+      wrap.appendChild(clearBtn);
+    }
+
+    box.appendChild(wrap);
+    logSection = wrap;
+  }
+
+  function init() {
+    renderTimer();
+    renderLog();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();

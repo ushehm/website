@@ -733,8 +733,38 @@ const SITE_DATA = {
         page: 'dse.html',
         description: 'English、Math、History、THS 四科的歷屆試卷。',
         unit: '份試卷'
+      },
+      {
+        key: 'studyroom',
+        name: 'Study Room',
+        icon: '⏱',
+        page: 'study-room.html',
+        description: '讀書計時、每日任務、打卡紀錄。',
+        unit: '個功能'
       }
     ]
+  },
+
+  /* ──────────────────────────────────────────────────────────────────────
+   *  Study Room（獨立分頁 study-room.html）
+   * ----------------------------------------------------------------------
+   *  讀書計時 + 打卡紀錄。全部存在瀏覽器 localStorage，不會上傳。
+   *  ✏️ 想加／改科目就改下面的 subjects 陣列。
+   * ──────────────────────────────────────────────────────────────────── */
+  studyRoom: {
+    title: 'Study Room',
+    subtitle: 'Focus & Track',
+    description: '揀科、計時、完成後打卡。記錄只存放在這部裝置。',
+    icon: '⏱️',
+    kicker: 'FOCUS SESSION',
+    subjects: ['中文', '英文', '數學', '歷史', '公民與社會發展', '旅遊與款待', '其他'],
+    todayLabel: '今日',
+    weekLabel: '本週',
+    totalLabel: '累計',
+    recordTitle: '打卡紀錄',
+    emptyRecordText: '還沒有紀錄。完成一節讀書就會出現在這裡。',
+    clearLabel: '清除紀錄',
+    clearConfirm: '確定要清除所有讀書紀錄嗎？此動作不能復原。'
   },
 
   /* ──────────────────────────────────────────────────────────────────────

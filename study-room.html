@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Study Room — ciallo</title>
+<meta name="description" content="讀書計時、每日溫習任務、打卡紀錄。">
+<meta name="theme-color" content="#171a21">
+<meta name="color-scheme" content="dark">
+
+<!--
+  Study Room
+  ----------------------------------------------------------------------------
+  讀書計時 + 每日任務 + 打卡紀錄。
+  任務庫由 study.js 產生（data-study-page="room" 分支），
+  計時器同紀錄由 study-room.js 處理。
+  所有紀錄只存 localStorage，不會上傳。
+-->
+
+<link rel="icon" href="images/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-study-page="room">
+
+<div class="page">
+
+  <header class="subhead">
+    <div class="subhead__top">
+      <a class="subhead__back" id="sub-back" href="study.html">← 回到溫習</a>
+      <a class="subhead__action" href="timetable.html">
+        <span aria-hidden="true">📅</span> 時間表 <span class="subhead__action-arrow" aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <h1 class="subhead__title" id="sub-title"></h1>
+    <p class="subhead__sub" id="sub-sub"></p>
+    <p class="subhead__desc" id="sub-desc"></p>
+  </header>
+
+  <main>
+
+    <!-- 計時器（由 study-room.js 產生）-->
+    <section id="focus-timer" aria-label="讀書計時器"></section>
+
+    <!-- 每日／每週任務（由 study.js 產生）-->
+    <section id="daily-tasks" aria-label="溫習任務板"></section>
+
+    <!-- 打卡紀錄（由 study-room.js 產生）-->
+    <section id="study-log" aria-label="打卡紀錄"></section>
+
+    <noscript>
+      <p class="reader__hint">這個頁面需要 JavaScript 才能使用計時器同任務。請開啟 JavaScript 後重新整理。</p>
+    </noscript>
+  </main>
+
+  <footer class="footer" id="sub-footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script src="study.js"></script>
+<script src="study-room.js"></script>
+</body>
+</html>

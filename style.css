@@ -2234,6 +2234,161 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* ── Study Room 計時器 + 紀錄 ────────────────────────────────────────── */
+#focus-timer { margin: 14px 0 20px; }
+
+.focus {
+  padding: 18px 20px;
+  background: linear-gradient(180deg, var(--panel-2), var(--panel));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.focus.is-running { border-color: var(--green); }
+
+.focus__row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px 0 4px;
+}
+
+.focus__label { font-size: .82rem; color: var(--text-dim); }
+
+.focus__select {
+  font: inherit;
+  font-size: .9rem;
+  padding: 6px 10px;
+  color: var(--text-bright);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.focus__clock {
+  margin: 14px 0;
+  font-size: clamp(3rem, 11vw, 5.2rem);
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text-bright);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .04em;
+  text-shadow: 0 0 26px rgba(102, 192, 244, .18);
+}
+
+.focus.is-running .focus__clock {
+  color: var(--green-2);
+  text-shadow: 0 0 26px rgba(164, 208, 7, .3);
+}
+
+.focus__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.focus__btn {
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--bg-2);
+  color: var(--text);
+  cursor: pointer;
+  transition: filter .15s ease, transform .15s ease;
+}
+
+.focus__btn:hover:not(:disabled) { filter: brightness(1.2); }
+.focus__btn:active:not(:disabled) { transform: translateY(1px); }
+.focus__btn:disabled { opacity: .38; cursor: not-allowed; }
+
+.focus__btn--start { background: var(--green-2); border-color: var(--green); color: #0e1621; }
+.focus__btn--pause { background: var(--gold); border-color: var(--gold); color: #0e1621; }
+.focus__btn--finish { background: var(--accent); border-color: var(--accent-2); color: #0e1621; }
+
+.focus__status {
+  margin: 12px 0 0;
+  font-size: .82rem;
+  color: var(--text-dim);
+}
+
+.focus__stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+
+.focus__stat {
+  padding: 10px 6px;
+  text-align: center;
+  background: rgba(13, 20, 32, .55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.focus__stat-label {
+  display: block;
+  font-size: .68rem;
+  color: var(--text-dim);
+  margin-bottom: 3px;
+}
+
+.focus__stat-value {
+  display: block;
+  font-size: .95rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.focus__log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.focus__log-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  background: rgba(13, 20, 32, .55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: .86rem;
+}
+
+.focus__log-time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.focus__log-subject { flex: 1; color: var(--text); }
+.focus__log-dur { color: var(--green-2); font-variant-numeric: tabular-nums; }
+
+.focus__clear {
+  margin-top: 12px;
+  font: inherit;
+  font-size: .76rem;
+  padding: 6px 12px;
+  color: var(--danger);
+  background: transparent;
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.focus__clear:hover { background: rgba(224, 92, 92, .12); }
+
+@media (max-width: 520px) {
+  .focus__stats { grid-template-columns: 1fr; }
+  .focus__log-item { flex-wrap: wrap; gap: 4px 10px; }
+}
+
 /* 任務清單 */
 .quests {
   grid-column: 1 / -1;
