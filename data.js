@@ -869,6 +869,14 @@ const SITE_DATA = {
         description: '中文科的溫習資料。'
       },
       {
+        key: 'english',
+        name: '英文專區',
+        icon: 'A',
+        page: 'english.html',
+        description: 'DSE 主動拼寫特訓、發音、寫作升級復盤。',
+        unit: '個單字'
+      },
+      {
         key: 'history',
         name: '歷史專區',
         icon: '史',
@@ -890,14 +898,6 @@ const SITE_DATA = {
         page: 'study-room.html',
         description: '讀書計時、每日任務、打卡紀錄。',
         unit: '個功能'
-      },
-      {
-        key: 'english',
-        name: '英文專區',
-        icon: 'A',
-        page: 'english.html',
-        description: 'DSE 主動拼寫特訓、發音、寫作升級復盤。',
-        unit: '個單字'
       }
     ]
   },
