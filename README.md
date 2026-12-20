@@ -1231,6 +1231,9 @@ study-room-sync bucket → study-room/logs.json
   文字在 `data.js` → `rest`（`title` / `subtitle` / `description` / `hint`）。
 - **改內容**：只改 `data.js` 的 `music`（同主頁共用），
   `rest` 只係呢一頁的標題同提示字。
+- **休息區冇貪饕侵蝕**：`rest.html` 刻意唔載入 `erosion.js`，
+  入到休息區唔會有暗角／墨漬／閃電／解除侵蝕按鈕；
+  其他頁面的侵蝕狀態照舊（冇被清除嘅話返去其他頁會繼續）。
 - 主頁 `script.js` 順手修咗一個小 bug：切去第二張專輯後撳第一首，
   以前會誤當成「再撳同一首」而暫停舊歌，而家會正確播放新專輯第一首。
 
