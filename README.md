@@ -751,28 +751,41 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
 
 - **純視覺、絕不阻擋操作**：圖層 `#erosion-root` 全部 `pointer-events: none`，`z-index: 35`
   （高過一般內容、低過 sticky 導覽列 40 與 modal 100）。唯一可點擊的是右下角浮動按鈕
-  `#erosion-purge`「解除侵蝕 / PURGE」。
+  `#erosion-purge`「解除侵蝕 / PURGE」。入面分四層：`.erosion__vignette`（暗角）、
+  `.erosion__ink`（墨漬 Canvas）、`.erosion__pulse`（暗紅脈動）、`.erosion__bolt`（閃電 Canvas）。
 - **進度跟住 DSE 進度條**（讀 `data.js` → `dseCountdown` 的 `startISO` → `targetISO`）：
   `ratio = (現在 − 開學) / (開考 − 開學)`、`erosionLevel = ratio × 50%`（封頂）。
   - `ratio` 50%–75%（level 25%–37.5%）**潛伏期**：四角暗紫／深黑漸層暗角＋慢呼吸
     （7.5 秒一輪）；每 5–8 秒 1–2 個 `.quest__kicker` / `.daily__kicker` 裝飾文字短暫
-    RGB 色差偏移（0.28 秒），正文完全唔郁。
-  - `ratio` 75%–100%（level 37.5%–50%）**蔓延期**：暗角略為放大（scale 1.16）＋ Canvas
+    RGB 色差偏移（0.28 秒），正文完全唔郁；**每 8–14 秒**邊框劈出一次紅色閃電（弱）。
+  - `ratio` 75%–100%（level 37.5%–50%）**蔓延期**：暗角放大（scale 1.18）＋ Canvas
     墨漬邊界（約 16fps、緩慢蠕動、只貼邊框四周，中心閱讀區保持乾淨）＋游標經過
     `.quest`／`.daily`／`.eng-card`／`.subject`／`.book`／按鈕等元素時，35% 機會泛暗紫光暈
-    約 1.1 秒。到 2027-04-08 後封頂維持 50%。
+    約 1.1 秒；**紅色閃電每 4–8 秒一次（密而強）**。到 2027-04-08 後封頂維持 50%。
   - 2026-12-20 約 `ratio 50.6%` → 剛踏入潛伏期；2027-02-12 左右踏入蔓延期。
+- **紅色閃電＋暗紅脈動**：由 `#erosion-root > canvas.erosion__bolt` 畫出，沿四邊其中 1–2 條
+  邊鋸齒狀劈落（45% 機會一次兩道），有主電芯＋分支，筆觸永遠留在邊框帶內（橫向最多 120px、
+  直向最多 120px），**絕對唔會入中心閱讀區**。擊中時 root 加 `.is-striking`，`.erosion__pulse`
+  在四角／邊緣泛起暗紅脈動（潛伏期強度 0.62、蔓延期 0.95）。每次約 0.48 秒，單一拍急升
+  再衰減，唔會快速閃爍（每 4–14 秒先一次，遠低於 3Hz）。手機窄屏閃電線再加粗 1.25 倍。
+- **手機加強**：`innerWidth ≤ 520` 時暗角再推高 0.08；墨漬邊框帶唔再用 `min(闊,高)`
+  做單一基準，改為**橫向用高度、直向用寬度分開計**（上下最少 60px、左右最少 48px），
+  手機唔會再變成一條好幼嘅線。
 - **只出現一次**：狀態存 `localStorage` key `ciallo:erosion:v1`（`firstSeenAt` / `purgedAt`）。
   未清除前，轉頁或重新整理都係延續同一條進度（唔會重播或重新開始）；一按「解除侵蝕」
-  就 1 秒淡出、寫入 `purgedAt`，之後**任何分頁都唔會再出現**（其他已開住嘅分頁會經
-  `storage` event 即時跟住淡出）。想重新體驗：喺 console 執行
+  就 1 秒淡出（同時即時中止閃電、清走所有 timer）、寫入 `purgedAt`，之後**任何分頁都唔會
+  再出現**（其他已開住嘅分頁會經 `storage` event 即時跟住淡出）。想重新體驗：喺 console 執行
   `localStorage.removeItem('ciallo:erosion:v1'); location.reload();`
-- **設定**：全部在 `data.js` 的 `erosion` 區塊（`glitchMinMs`、`glitchMaxMs`、`hoverChance`、
-  `hoverGlowMs`、`fadeMs`、目標 selector、按鈕文字等）；`maxLevel`／`stage1At`／`stage2At`
-  可調上限與階段門檻。
-- **減少動態**：`prefers-reduced-motion: reduce` 時停用呼吸、RGB 偏移、hover 紫光，
-  墨漬只畫一次靜態。
-- **唔支援 Canvas 嘅環境**：自動只保留暗角圖層，其餘照常運作，唔會報錯。
+- **設定**：全部在 `data.js` 的 `erosion` 區塊：
+  - 閃電：`boltStage1MinMs` / `boltStage1MaxMs`（潛伏期 8000–14000）、
+    `boltStage2MinMs` / `boltStage2MaxMs`（蔓延期 4000–8000）、`boltDurationMs`（480）、
+    `boltChanceTwo`（0.45）
+  - 其他：`glitchMinMs` / `glitchMaxMs` / `hoverChance` / `hoverGlowMs` / `fadeMs` /
+    目標 selector / 按鈕文字；`maxLevel` / `stage1At` / `stage2At` 可調上限與階段門檻。
+- **減少動態**：`prefers-reduced-motion: reduce` 時停用呼吸、RGB 偏移、hover 紫光、
+  **所有閃電與暗紅脈動**，墨漬只畫一次靜態。
+- **唔支援 Canvas 嘅環境**：閃電與墨漬自動跳過，只保留暗角＋脈動，其餘照常運作，唔會報錯。
+- **除錯**：console 執行 `VoracityErosion._strike()` 可以即刻試劈一下閃電。
 - **注意**：`data.js` 的 `erosion.storageKey` 改名或者手動清 localStorage 都會當成新一次。
 
 ## DSE 試卷庫（子頁面 `dse.html`）

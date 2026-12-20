@@ -3270,11 +3270,13 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 
 /* ── 貪饕侵蝕（Voracity Erosion）氛圍特效 ──────────────────────────────
  *  純視覺圖層：pointer-events: none，永遠唔會阻擋點擊／滾動／閱讀／選字。
- *  erosion.js 控制三個自訂屬性同 data-stage：
- *    --erosion-v    暗角整體強度（0.18 → 0.90）
- *    --erosion-ink  Canvas 墨漬濃度（0 → 1）
- *    data-stage     0 靜默 / 1 潛伏期 / 2 蔓延期
- *  配色沿用 Steam 深色底，加上暗紫／深黑。
+ *  erosion.js 控制：
+ *    --erosion-v      暗角整體強度（0.26 → 1；手機窄屏再高少少）
+ *    --erosion-ink    Canvas 墨漬濃度（0.5 → 1）
+ *    --erosion-pulse  閃電擊中時暗紅脈動強度（0.62 → 0.95）
+ *    data-stage       0 靜默 / 1 潛伏期 / 2 蔓延期
+ *    .is-striking     紅色閃電擊中嗰刻（暗紅脈動亮起、閃電畫出）
+ *  配色沿用 Steam 深色底，加上暗紫／深黑／暗紅閃電。
  * ────────────────────────────────────────────────────────────────────── */
 .erosion {
   position: fixed;
@@ -3296,33 +3298,56 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   transform-origin: 50% 50%;
   transition: transform 3s ease, opacity 2s linear;
 }
-.erosion[data-stage="2"] .erosion__vignette { transform: scale(1.16); }
+.erosion[data-stage="2"] .erosion__vignette { transform: scale(1.18); }
 
 .erosion__vignette-inner {
   position: absolute;
   inset: -1px;
   background:
-    radial-gradient(ellipse 42% 46% at 0% 0%,     rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
-    radial-gradient(ellipse 42% 46% at 100% 0%,   rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
-    radial-gradient(ellipse 42% 46% at 0% 100%,   rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
-    radial-gradient(ellipse 42% 46% at 100% 100%, rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
-    radial-gradient(ellipse 115% 115% at 50% 50%, rgba(6, 1, 12, 0) 62%, rgba(8, 2, 15, .30) 100%);
+    radial-gradient(ellipse 48% 52% at 0% 0%,     rgba(40, 11, 64, .72) 0%, rgba(17, 5, 32, .36) 40%, rgba(6, 1, 12, 0) 78%),
+    radial-gradient(ellipse 48% 52% at 100% 0%,   rgba(40, 11, 64, .72) 0%, rgba(17, 5, 32, .36) 40%, rgba(6, 1, 12, 0) 78%),
+    radial-gradient(ellipse 48% 52% at 0% 100%,   rgba(40, 11, 64, .72) 0%, rgba(17, 5, 32, .36) 40%, rgba(6, 1, 12, 0) 78%),
+    radial-gradient(ellipse 48% 52% at 100% 100%, rgba(40, 11, 64, .72) 0%, rgba(17, 5, 32, .36) 40%, rgba(6, 1, 12, 0) 78%),
+    radial-gradient(ellipse 120% 120% at 50% 50%, rgba(6, 1, 12, 0) 58%, rgba(8, 2, 15, .40) 100%);
   animation: erosionBreath 7.5s ease-in-out infinite;
 }
 @keyframes erosionBreath {
-  0%, 100% { opacity: .74; }
+  0%, 100% { opacity: .78; }
   50%      { opacity: 1; }
 }
 
-.erosion__ink {
+/* 暗紅脈動：只在紅色閃電擊中嗰刻亮起（平時 opacity 0） */
+.erosion__pulse {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(ellipse 48% 52% at 0% 0%,     rgba(255, 52, 44, .60) 0%, rgba(176, 16, 26, .26) 42%, rgba(120, 0, 10, 0) 78%),
+    radial-gradient(ellipse 48% 52% at 100% 0%,   rgba(255, 52, 44, .60) 0%, rgba(176, 16, 26, .26) 42%, rgba(120, 0, 10, 0) 78%),
+    radial-gradient(ellipse 48% 52% at 0% 100%,   rgba(255, 52, 44, .60) 0%, rgba(176, 16, 26, .26) 42%, rgba(120, 0, 10, 0) 78%),
+    radial-gradient(ellipse 48% 52% at 100% 100%, rgba(255, 52, 44, .60) 0%, rgba(176, 16, 26, .26) 42%, rgba(120, 0, 10, 0) 78%),
+    radial-gradient(ellipse 120% 120% at 50% 50%, rgba(150, 0, 14, 0) 62%, rgba(196, 20, 28, .42) 100%);
+  transition: opacity .6s ease;
+}
+.erosion.is-striking .erosion__pulse {
+  opacity: var(--erosion-pulse, .7);
+  transition: opacity .07s ease-out;
+}
+
+.erosion__ink,
+.erosion__bolt {
   position: absolute;
   inset: 0;
   display: block;
   width: 100%;
   height: 100%;
+  pointer-events: none;
+}
+.erosion__ink {
   opacity: var(--erosion-ink, 0);
   transition: opacity 2.5s linear;
 }
+/* .erosion__bolt 平時透明空白，只喺閃電嗰 0.48 秒有紅色筆觸 */
 
 /* RGB 色差偏移：只套喺非關鍵裝飾文字（kicker），唔影響正文閱讀 */
 .is-erosion-glitch { animation: erosionGlitch .28s steps(2, end) 1; }
@@ -3413,6 +3438,7 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 
 @media (prefers-reduced-motion: reduce) {
   .erosion__vignette-inner { animation: none; opacity: .9; }
+  .erosion__pulse { transition: none; }
   .is-erosion-glitch { animation: none; }
   .erosion-hover { transition: none !important; }
   .erosion__purge { transition: opacity .2s linear; transform: none; }
