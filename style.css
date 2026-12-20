@@ -3267,3 +3267,153 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   .eng-answer-row { flex-direction: column; }
   .eng-zh { font-size: 1.15rem; }
 }
+
+/* ── 貪饕侵蝕（Voracity Erosion）氛圍特效 ──────────────────────────────
+ *  純視覺圖層：pointer-events: none，永遠唔會阻擋點擊／滾動／閱讀／選字。
+ *  erosion.js 控制三個自訂屬性同 data-stage：
+ *    --erosion-v    暗角整體強度（0.18 → 0.90）
+ *    --erosion-ink  Canvas 墨漬濃度（0 → 1）
+ *    data-stage     0 靜默 / 1 潛伏期 / 2 蔓延期
+ *  配色沿用 Steam 深色底，加上暗紫／深黑。
+ * ────────────────────────────────────────────────────────────────────── */
+.erosion {
+  position: fixed;
+  inset: 0;
+  z-index: 35;                  /* 高過一般內容、低過 sticky 導覽列（40）同 modal（100） */
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 1s ease;  /* 解除侵蝕時淡出 */
+}
+.erosion.is-purging { opacity: 0; }
+.erosion * { pointer-events: none !important; }
+
+.erosion__vignette {
+  position: absolute;
+  inset: 0;
+  opacity: var(--erosion-v, 0);
+  transform: scale(1);
+  transform-origin: 50% 50%;
+  transition: transform 3s ease, opacity 2s linear;
+}
+.erosion[data-stage="2"] .erosion__vignette { transform: scale(1.16); }
+
+.erosion__vignette-inner {
+  position: absolute;
+  inset: -1px;
+  background:
+    radial-gradient(ellipse 42% 46% at 0% 0%,     rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
+    radial-gradient(ellipse 42% 46% at 100% 0%,   rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
+    radial-gradient(ellipse 42% 46% at 0% 100%,   rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
+    radial-gradient(ellipse 42% 46% at 100% 100%, rgba(34, 9, 54, .60) 0%, rgba(14, 4, 26, .27) 38%, rgba(6, 1, 12, 0) 76%),
+    radial-gradient(ellipse 115% 115% at 50% 50%, rgba(6, 1, 12, 0) 62%, rgba(8, 2, 15, .30) 100%);
+  animation: erosionBreath 7.5s ease-in-out infinite;
+}
+@keyframes erosionBreath {
+  0%, 100% { opacity: .74; }
+  50%      { opacity: 1; }
+}
+
+.erosion__ink {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: var(--erosion-ink, 0);
+  transition: opacity 2.5s linear;
+}
+
+/* RGB 色差偏移：只套喺非關鍵裝飾文字（kicker），唔影響正文閱讀 */
+.is-erosion-glitch { animation: erosionGlitch .28s steps(2, end) 1; }
+@keyframes erosionGlitch {
+  0%   { text-shadow: 1.4px 0 rgba(255, 70, 120, .42), -1.4px 0 rgba(80, 190, 255, .38); }
+  50%  { text-shadow: -1.1px 0 rgba(255, 70, 120, .32), 1.1px 0 rgba(80, 190, 255, .30); }
+  100% { text-shadow: none; }
+}
+
+/* 蔓延期：游標經過嘅元素偶爾泛起微弱暗紫光暈 */
+.erosion-hover {
+  box-shadow: 0 0 0 1px rgba(168, 85, 247, .28), 0 0 16px rgba(120, 40, 190, .22) !important;
+  transition: box-shadow .5s ease !important;
+}
+
+/* 解除侵蝕按鈕：唯一可點擊嘅元素 */
+.erosion__purge {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 60;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 9px 17px 9px 13px;
+  font: inherit;
+  color: #ecdcff;
+  background: linear-gradient(180deg, rgba(38, 15, 58, .94), rgba(14, 6, 24, .94));
+  border: 1px solid rgba(168, 85, 247, .55);
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .55), 0 0 20px -6px rgba(147, 51, 234, .55),
+              inset 0 1px 0 rgba(255, 255, 255, .08);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(10px) scale(.96);
+  transition: opacity .7s ease, transform .7s cubic-bezier(.2, .8, .3, 1),
+              border-color .2s ease, box-shadow .2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.erosion__purge.is-visible { opacity: 1; transform: none; }
+.erosion__purge:hover {
+  border-color: rgba(200, 140, 255, .95);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, .6), 0 0 26px -4px rgba(168, 85, 247, .8),
+              inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.erosion__purge:focus-visible { outline: 2px solid #c084fc; outline-offset: 3px; }
+.erosion__purge:active { transform: scale(.97); }
+.erosion__purge.is-purging {
+  opacity: 0 !important;
+  transform: translateY(6px) scale(.96) !important;
+  pointer-events: none;
+  transition: opacity 1s ease, transform 1s ease;
+}
+.erosion__purge-icon {
+  display: inline-flex;
+  color: #c79bff;
+  filter: drop-shadow(0 0 6px rgba(168, 85, 247, .55));
+}
+.erosion__purge-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+.erosion__purge-label {
+  font-size: .86rem;
+  font-weight: 700;
+  letter-spacing: .08em;
+  color: #ecdcff;
+}
+.erosion__purge-sub {
+  margin-top: 2px;
+  font-size: .56rem;
+  letter-spacing: .22em;
+  color: rgba(196, 160, 255, .72);
+}
+
+@media (max-width: 520px) {
+  .erosion__purge {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 8px 14px 8px 11px;
+  }
+  .erosion__purge-label { font-size: .8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .erosion__vignette-inner { animation: none; opacity: .9; }
+  .is-erosion-glitch { animation: none; }
+  .erosion-hover { transition: none !important; }
+  .erosion__purge { transition: opacity .2s linear; transform: none; }
+}

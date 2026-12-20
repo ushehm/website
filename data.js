@@ -631,6 +631,47 @@ const SITE_DATA = {
   },
 
   /* ──────────────────────────────────────────────────────────────────────
+   *  貪饕侵蝕（Voracity Erosion）氛圍特效
+   * ----------------------------------------------------------------------
+   *  純視覺點綴：所有圖層 pointer-events: none，永遠唔會阻擋點擊／滾動／閱讀。
+   *
+   *  進度唔係用固定秒數，而係跟住上面 dseCountdown 的進度條（同一條時間線）：
+   *    ratio        = (現在 - startISO) / (targetISO - startISO)   0 → 1
+   *    erosionLevel = ratio × maxLevel                             0% → 50%（封頂）
+   *    潛伏期：ratio 50%–75%（erosionLevel 25%–37.5%）
+   *           四角暗紫漸層暗角＋呼吸、每 5–8 秒 1–2 個裝飾文字短暫 RGB 偏移
+   *    蔓延期：ratio 75%–100%（erosionLevel 37.5%–50%）
+   *           暗角略為擴大＋ Canvas 墨漬邊界（中心保持乾淨）＋游標 hover 暗紫光暈
+   *  （2026-12-20 約為 ratio 50.6% → 剛踏入潛伏期；2027-04-08 到 50% 上限並維持。）
+   *
+   *  全站只出現一次：第一次開任何一頁就會自動開始；狀態存 localStorage，
+   *  轉頁／重新整理會延續同一次（唔會重新開始），按「解除侵蝕」後永久唔再出現。
+   *  想重新體驗：喺瀏覽器 console 執行
+   *      localStorage.removeItem('ciallo:erosion:v1'); location.reload();
+   * ──────────────────────────────────────────────────────────────────── */
+  erosion: {
+    storageKey: 'ciallo:erosion:v1',
+    maxLevel: 50,           // 侵蝕上限（%）；ratio × maxLevel
+    stage1At: 50,           // ratio 幾多 % 入「潛伏期」
+    stage2At: 75,           // ratio 幾多 % 入「蔓延期」
+    fadeMs: 1000,           // 按「解除侵蝕」後淡出時間（毫秒）
+    revealDelayMs: 650,     // 按鈕浮現延遲（毫秒）
+    glitchMinMs: 5000,      // 裝飾文字 RGB 偏移：最短間隔
+    glitchMaxMs: 8000,      // 裝飾文字 RGB 偏移：最長間隔
+    glitchDurationMs: 280,  // 每次偏移持續時間
+    hoverChance: 0.35,      // 蔓延期：游標經過元素時觸發紫光嘅機率
+    hoverGlowMs: 1100,      // 紫光維持時間
+    // 只揀非關鍵裝飾文字（kicker），唔會揀正文
+    glitchTargets: ['.quest__kicker', '.daily__kicker'],
+    // 蔓延期 hover 紫光嘅目標容器
+    hoverTargets: ['.quest', '.daily', '.eng-card', '.subject', '.book', '.subhead',
+                   '.quest-item', '.daily__item', '.btn', '.section-nav a', 'button'],
+    buttonLabel: '解除侵蝕',
+    buttonSub: 'PURGE',
+    ariaLabel: '解除侵蝕特效，淨化系統'
+  },
+
+  /* ──────────────────────────────────────────────────────────────────────
    *  任務庫（顯示在溫習中轉頁，DSE 倒計時下面）
    * ----------------------------------------------------------------------
    *  ✏️ 改任務：改下面 groups 裡的 items。存檔重整就生效。

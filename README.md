@@ -16,6 +16,7 @@ D:\My website\
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
 ├─ study.js                ← 溫習相關三頁共用的程式
 ├─ novels.js               ← 小說內文（很長，所以從 data.js 拆出來）
+├─ erosion.js              ← 貪饕侵蝕氛圍特效（全站一次；設定在 data.js 的 erosion）
 ├─ style.css               ← 樣式，顏色集中在最上面的 :root；全部頁面共用
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
@@ -743,6 +744,36 @@ targetISO: '2027-04-08T00:00:00+08:00'
 Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**（免費）。
 目前最大的一個是 18.45 MiB，全部合格。整站現在約 184.6 MB。
 
+
+## 貪饕侵蝕（Voracity Erosion）氛圍特效
+
+`erosion.js` ＋ `style.css` 最尾那段。**全站 8 頁都有載入，但整個網站只會出現一次。**
+
+- **純視覺、絕不阻擋操作**：圖層 `#erosion-root` 全部 `pointer-events: none`，`z-index: 35`
+  （高過一般內容、低過 sticky 導覽列 40 與 modal 100）。唯一可點擊的是右下角浮動按鈕
+  `#erosion-purge`「解除侵蝕 / PURGE」。
+- **進度跟住 DSE 進度條**（讀 `data.js` → `dseCountdown` 的 `startISO` → `targetISO`）：
+  `ratio = (現在 − 開學) / (開考 − 開學)`、`erosionLevel = ratio × 50%`（封頂）。
+  - `ratio` 50%–75%（level 25%–37.5%）**潛伏期**：四角暗紫／深黑漸層暗角＋慢呼吸
+    （7.5 秒一輪）；每 5–8 秒 1–2 個 `.quest__kicker` / `.daily__kicker` 裝飾文字短暫
+    RGB 色差偏移（0.28 秒），正文完全唔郁。
+  - `ratio` 75%–100%（level 37.5%–50%）**蔓延期**：暗角略為放大（scale 1.16）＋ Canvas
+    墨漬邊界（約 16fps、緩慢蠕動、只貼邊框四周，中心閱讀區保持乾淨）＋游標經過
+    `.quest`／`.daily`／`.eng-card`／`.subject`／`.book`／按鈕等元素時，35% 機會泛暗紫光暈
+    約 1.1 秒。到 2027-04-08 後封頂維持 50%。
+  - 2026-12-20 約 `ratio 50.6%` → 剛踏入潛伏期；2027-02-12 左右踏入蔓延期。
+- **只出現一次**：狀態存 `localStorage` key `ciallo:erosion:v1`（`firstSeenAt` / `purgedAt`）。
+  未清除前，轉頁或重新整理都係延續同一條進度（唔會重播或重新開始）；一按「解除侵蝕」
+  就 1 秒淡出、寫入 `purgedAt`，之後**任何分頁都唔會再出現**（其他已開住嘅分頁會經
+  `storage` event 即時跟住淡出）。想重新體驗：喺 console 執行
+  `localStorage.removeItem('ciallo:erosion:v1'); location.reload();`
+- **設定**：全部在 `data.js` 的 `erosion` 區塊（`glitchMinMs`、`glitchMaxMs`、`hoverChance`、
+  `hoverGlowMs`、`fadeMs`、目標 selector、按鈕文字等）；`maxLevel`／`stage1At`／`stage2At`
+  可調上限與階段門檻。
+- **減少動態**：`prefers-reduced-motion: reduce` 時停用呼吸、RGB 偏移、hover 紫光，
+  墨漬只畫一次靜態。
+- **唔支援 Canvas 嘅環境**：自動只保留暗角圖層，其餘照常運作，唔會報錯。
+- **注意**：`data.js` 的 `erosion.storageKey` 改名或者手動清 localStorage 都會當成新一次。
 
 ## DSE 試卷庫（子頁面 `dse.html`）
 
