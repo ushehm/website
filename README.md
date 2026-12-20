@@ -10,6 +10,8 @@ Steam 風格的個人遊戲主頁。純靜態網站 —— 沒有框架、沒有
 D:\My website\
 ├─ index.html              ← 主頁骨架（不含內容，通常不需要改）
 ├─ study.html              ← ★ 溫習中轉頁（列出有哪些專區）
+├─ rest.html               ← ★ 休息區（聽主頁 My Favorite Music）
+├─ rest.js                 ← 休息區的音樂播放器（功能同主頁一樣）
 ├─ chinese.html            ← ★ 中文專區
 ├─ history.html            ← ★ 歷史專區
 ├─ data.js                 ← ★ 所有內容都在這裡，你只需要改這個檔案
@@ -1208,6 +1210,29 @@ study-room-sync bucket → study-room/logs.json
 用返 Study Room 嘅登入（同一密碼）。進度存在雲端 R2 嘅
 `english/progress.json`，**電腦同 iPad 同步**。Worker 有 `/store` 端點，
 用白名單 key 限制，防止路徑遍歷。
+
+## 休息區（`rest.html`）
+
+溫習中轉頁 `study.html` 的專區卡片最尾多咗一張「**♪ 休息區**」，
+點入去就係一個安靜嘅音樂播放器，播嘅就係主頁的 **My Favorite Music**
+（同一個 `data.js` → `music` 資料，加歌、改歌名都係改嗰度）。
+
+- **功能同主頁一樣**：左右箭頭換專輯、曲目列表、播放／暫停、進度條拖曳跳秒、
+  音量、播完自動接下一首（專輯最後一首播完就停）、專輯主題色跟住換。
+- **額外細節**：
+  - 記住上次揀的專輯、曲目、音量（`localStorage` key `ciallo:rest:v1`）。
+    下次入嚟會停返上次嗰首（唔自動播，撳播放就續），音量都保留。
+  - 鍵盤：`←` `→` 換專輯；`空白鍵` 播放／暫停（游標喺按鈕、拉桿、輸入框時唔會搶）。
+  - 支援系統媒體控制（iPad 鎖屏、耳機線控）：顯示歌名／專輯／封面，
+    可播放、暫停、上一首／下一首（同專輯內循環）、前後跳 10 秒。
+  - 播放中分頁標題會變成 `♪ 歌名 — 休息區 — ciallo`。
+  - 背景有一層好淡的專輯主題色柔光（`--rest-accent`），跟住換專輯變色。
+- **頁首／頁尾**：由 `study.js` 的 `data-study-page="rest"` 分支產生，
+  文字在 `data.js` → `rest`（`title` / `subtitle` / `description` / `hint`）。
+- **改內容**：只改 `data.js` 的 `music`（同主頁共用），
+  `rest` 只係呢一頁的標題同提示字。
+- 主頁 `script.js` 順手修咗一個小 bug：切去第二張專輯後撳第一首，
+  以前會誤當成「再撳同一首」而暫停舊歌，而家會正確播放新專輯第一首。
 
 ## 部署到 Cloudflare（`.assetsignore` 很重要）
 

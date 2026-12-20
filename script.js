@@ -576,7 +576,9 @@
   }
 
   function onTrackClick(i) {
-    if (music.trackIndex === i) { togglePlay(); return; }
+    // 只有「顯示中的專輯」就係播放中嗰張，同一個 index 先當成撳同一首；
+    // 否則切去其他專輯後撳第一首，會變成開返上一張專輯嘅歌。
+    if (music.trackIndex === i && music.playingAlbum === music.albumIndex) { togglePlay(); return; }
     loadTrack(i, true);
   }
 

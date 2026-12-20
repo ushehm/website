@@ -3443,3 +3443,40 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   .erosion-hover { transition: none !important; }
   .erosion__purge { transition: opacity .2s linear; transform: none; }
 }
+
+/* ── 休息區（rest.html）──────────────────────────────────────────────────
+ *  聽主頁 My Favorite Music。播放器本身沿用上面 .music / .track 樣式，
+ *  呢度只加休息區專屬的背景柔光同底部快捷鍵提示。
+ *  --rest-accent 由 rest.js 跟住專輯主題色寫入（body）。
+ * ────────────────────────────────────────────────────────────────────── */
+body[data-study-page="rest"]::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 44% at 50% 0%, var(--rest-accent, #66c0f4), transparent 72%),
+    radial-gradient(52% 42% at 50% 100%, var(--rest-accent, #66c0f4), transparent 74%);
+  opacity: .14;
+  transition: background .55s ease;
+}
+body[data-study-page="rest"] .page { position: relative; z-index: 1; }
+
+#rest-music { margin: 14px 0 20px; }
+
+.rest__hint {
+  margin: 12px 2px 0;
+  font-size: .78rem;
+  letter-spacing: .03em;
+  color: var(--text-dim);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .rest__hint { font-size: .74rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-study-page="rest"]::before { transition: none; }
+}

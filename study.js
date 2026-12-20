@@ -138,7 +138,13 @@
     const grid = el('div', { class: 'subjects' });
     subjects.forEach(function (s) {
       const conf = D[s.key];
-      const count = (conf && conf.books) ? conf.books.length : 0;
+      let count = (conf && conf.books) ? conf.books.length : 0;
+      /* 休息區冇 books，數量直接數 music 的曲目 */
+      if (s.key === 'rest' && D.music && D.music.albums) {
+        count = D.music.albums.reduce(function (sum, a) {
+          return sum + ((a.tracks || []).length);
+        }, 0);
+      }
       // 單位詞可以各自設定（筆記 / 試卷…），沒設定就用「份筆記」
       const unit = s.unit || '份筆記';
       const meta = count > 0 ? (count + ' ' + unit) : (s.emptyMeta || '尚未加入');
@@ -241,6 +247,8 @@
       f.appendChild(el('p', { class: 'footer__credits', text: '目前有 ' + n + ' 個專區。' }));
     } else if (PAGE === 'room') {
       f.appendChild(el('p', { class: 'footer__credits', text: '讀書紀錄只存放在這部裝置的瀏覽器。' }));
+    } else if (PAGE === 'rest') {
+      f.appendChild(el('p', { class: 'footer__credits', text: '聽下歌，休息夠再返去溫習。' }));
     } else if (SUBJECT) {
       f.appendChild(el('p', {
         class: 'footer__credits',
@@ -832,6 +840,9 @@
       const cfg = (D && D.studyRoom) || { title: 'Study Room' };
       renderHeader(cfg, 'study.html', '← 回到溫習');
       renderDailyTasks();
+    } else if (PAGE === 'rest') {
+      const cfg = (D && D.rest) || { title: '休息區' };
+      renderHeader(cfg, 'study.html', '← 回到溫習');
     } else {
       renderHeader(
         SUBJECT || { title: '找不到專區' },

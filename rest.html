@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>休息區 — ciallo</title>
+<meta name="description" content="休息區：聽下 My Favorite Music，放鬆一下再繼續溫習。">
+<meta name="theme-color" content="#171a21">
+<meta name="color-scheme" content="dark">
+
+<!--
+  休息區
+  ----------------------------------------------------------------------------
+  聽主頁的 My Favorite Music（data.js → music），播放器功能同主頁一樣。
+  頁首／頁尾由 study.js（data-study-page="rest" 分支）產生，
+  播放器由 rest.js 產生；所有音樂資料都嚟自 data.js，唔使改呢個檔。
+-->
+
+<link rel="icon" href="images/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-study-page="rest">
+
+<div class="page">
+
+  <header class="subhead">
+    <div class="subhead__top">
+      <a class="subhead__back" id="sub-back" href="study.html">← 回到溫習</a>
+    </div>
+    <h1 class="subhead__title" id="sub-title"></h1>
+    <p class="subhead__sub" id="sub-sub"></p>
+    <p class="subhead__desc" id="sub-desc"></p>
+  </header>
+
+  <main>
+
+    <!-- 音樂播放器（由 rest.js 從 data.js 的 music 產生，樣式同主頁一樣）-->
+    <section id="rest-music" aria-label="休息區音樂播放器">
+      <div id="music-content"></div>
+      <p class="rest__hint" id="rest-hint"></p>
+    </section>
+
+    <noscript>
+      <p class="reader__hint">這個頁面需要 JavaScript 才能播放音樂。請開啟 JavaScript 後重新整理。</p>
+    </noscript>
+  </main>
+
+  <footer class="footer" id="sub-footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script src="study.js"></script>
+<script src="rest.js"></script>
+<script src="erosion.js"></script>
+</body>
+</html>
