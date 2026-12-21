@@ -92,10 +92,115 @@ async function writeFails(env, key, data) {
   await env.STUDY_DATA.put(key, JSON.stringify(data));
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+ *  公開媒體：/media/<album>/<file>  ← R2 key: music/<album>/<file>
+ *  只讀、公開、支援 HTTP Range（206）—— <audio> 拖進度條跳秒必須有 206，
+ *  否則瀏覽器會將 seekable 夾成 [0,0]，拖完會彈返去開頭。
+ *  只准讀 music/ 前綴，其他 key（Study 紀錄等）永遠唔會經呢條路徑露出。
+ * ────────────────────────────────────────────────────────────────────────── */
+const MEDIA_PREFIX = 'music/';
+
+function mediaContentType(key) {
+  if (/\.mp3$/i.test(key)) return 'audio/mpeg';
+  if (/\.flac$/i.test(key)) return 'audio/flac';
+  if (/\.ogg$/i.test(key)) return 'audio/ogg';
+  if (/\.m4a$/i.test(key)) return 'audio/mp4';
+  if (/\.wav$/i.test(key)) return 'audio/wav';
+  if (/\.lrc$/i.test(key)) return 'text/plain; charset=utf-8';
+  if (/\.(jpe?g)$/i.test(key)) return 'image/jpeg';
+  if (/\.png$/i.test(key)) return 'image/png';
+  return 'application/octet-stream';
+}
+
+function mediaHeaders(extra) {
+  return Object.assign({
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, HEAD, OPTIONS',
+    'Access-Control-Allow-Headers': 'Range',
+    'Access-Control-Expose-Headers': 'Content-Range, Content-Length, Accept-Ranges, ETag',
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'public, max-age=86400'
+  }, extra || {});
+}
+
+async function serveMedia(request, env, url) {
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: mediaHeaders() });
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405, headers: mediaHeaders({ Allow: 'GET, HEAD, OPTIONS' }) });
+  }
+
+  let rel;
+  try { rel = decodeURIComponent(url.pathname.slice('/media/'.length)); }
+  catch (e) { return new Response('Bad path', { status: 400, headers: mediaHeaders() }); }
+  // 唔准 .. 或反斜線爬出前綴
+  if (!rel || rel.indexOf('..') !== -1 || rel.indexOf('\\') !== -1 || rel.charAt(0) === '/') {
+    return new Response('Not found', { status: 404, headers: mediaHeaders() });
+  }
+
+  const key = MEDIA_PREFIX + rel;
+  const head = await env.STUDY_DATA.head(key);
+  if (!head) return new Response('Not found', { status: 404, headers: mediaHeaders() });
+
+  const size = head.size;
+  const type = mediaContentType(key);
+  const etag = head.etag || ('"' + size.toString(16) + '"');
+
+  // 條件請求：未改過就 304
+  const inm = request.headers.get('If-None-Match');
+  if (inm && inm === etag) {
+    return new Response(null, { status: 304, headers: mediaHeaders({ ETag: etag, 'Cache-Control': 'public, max-age=86400' }) });
+  }
+
+  let start = 0;
+  let end = size - 1;
+  let status = 200;
+
+  const rangeHeader = request.headers.get('Range');
+  if (rangeHeader) {
+    const m = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim());
+    if (m && (m[1] !== '' || m[2] !== '')) {
+      if (m[1] === '') {
+        // bytes=-N：最後 N 個 byte
+        const n = parseInt(m[2], 10);
+        start = Math.max(0, size - n);
+      } else {
+        start = parseInt(m[1], 10);
+        if (m[2] !== '') end = Math.min(size - 1, parseInt(m[2], 10));
+      }
+      if (isNaN(start) || isNaN(end) || start > end || start >= size) {
+        return new Response(null, {
+          status: 416,
+          headers: mediaHeaders({ 'Content-Range': 'bytes */' + size })
+        });
+      }
+      status = 206;
+    }
+    // 解析唔到嘅 Range（例如多重範圍）就照常回 200 全檔，瀏覽器可接受
+  }
+
+  const headers = mediaHeaders({
+    'Content-Type': type,
+    'Content-Length': String(end - start + 1),
+    ETag: etag
+  });
+  if (status === 206) headers['Content-Range'] = 'bytes ' + start + '-' + end + '/' + size;
+
+  if (request.method === 'HEAD') return new Response(null, { status, headers });
+
+  const obj = status === 206
+    ? await env.STUDY_DATA.get(key, { range: { offset: start, length: end - start + 1 } })
+    : await env.STUDY_DATA.get(key);
+  if (!obj || !obj.body) return new Response('Not found', { status: 404, headers: mediaHeaders() });
+  return new Response(obj.body, { status, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const origin = request.headers.get('Origin') || '';
+
+    /* 公開媒體（音樂／歌詞）：唔使 token、唔受 ALLOWED_ORIGINS 限制，自己處理 CORS + Range */
+    if (url.pathname.startsWith('/media/')) return serveMedia(request, env, url);
 
     /* CORS：只允許設定嘅 origin（逗號分隔）；未設定就全部拒絕 */
     const allowed = (env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);

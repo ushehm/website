@@ -75,6 +75,7 @@
     audio: null,      // 共用的 <audio>
     root: null,       // .music 根元素
     lyrics: null,     // LRC 歌詞面板（lyrics-panel.js）
+    scrub: { active: false, ratio: 0 },  // 進度條拖曳狀態（active 時 timeupdate 唔准蓋過拖曳位置）
     busy: false       // 換專輯動畫進行中
   };
 
@@ -321,6 +322,8 @@
 
     music.trackIndex = i;
     music.playingAlbum = music.albumIndex;
+    music.scrub.active = false;
+    music.scrub.ratio = 0;
     audio.src = track.src;
     if (music.lyrics) music.lyrics.setTrack(track);
 
@@ -412,10 +415,9 @@
     if (dur) dur.textContent = '0:00';
   }
 
-  function updateProgress() {
-    const audio = music.audio;
-    if (!audio || !audio.duration) return;
-    const pct = Math.max(0, Math.min(100, (audio.currentTime / audio.duration) * 100));
+  /** 畫進度條外觀（比例 0..1 + 當前秒數） */
+  function paintProgress(ratio, curSec) {
+    const pct = Math.max(0, Math.min(100, ratio * 100));
     const fill = document.getElementById('music-bar-fill');
     const knob = document.getElementById('music-bar-knob');
     const bar = document.getElementById('music-bar');
@@ -423,29 +425,99 @@
     if (fill) fill.style.width = pct + '%';
     if (knob) knob.style.left = pct + '%';
     if (bar) bar.setAttribute('aria-valuenow', String(Math.round(pct)));
-    if (cur) cur.textContent = fmtTime(audio.currentTime);
+    if (cur) cur.textContent = fmtTime(Math.max(0, curSec || 0));
   }
 
-  function bindProgress(bar) {
-    let dragging = false;
+  function updateProgress() {
+    const audio = music.audio;
+    if (!audio) return;
+    const s = music.scrub;
+    // 拖曳中：進度條由拖曳位置話事，唔好俾 timeupdate 回寫蓋返舊位置
+    if (s && s.active) {
+      const dur = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : 0;
+      paintProgress(s.ratio, s.ratio * dur);
+      return;
+    }
+    if (!isFinite(audio.duration) || audio.duration <= 0) return;
+    paintProgress(audio.currentTime / audio.duration, audio.currentTime);
+  }
 
-    function seek(ev) {
+  /**
+   * 進度條：點擊、拖曳、觸控都能跳秒。
+   * 用 Pointer Events + pointer capture，拖到條外都繼續跟住隻手；
+   * 拖曳期間 updateProgress 唔會蓋過拖曳位置，放手先對準最後位置。
+   * ⚠ 伺服器一定要支援 HTTP Range（206）；否則 audio.seekable 得 [0,0]，
+   *   瀏覽器會將 currentTime 夾返 0，拖完就會彈返去開頭。
+   */
+  function bindProgress(bar) {
+    if (!bar) return;
+    const s = music.scrub;
+    let dragging = false;
+    let lastSeekAt = 0;
+
+    function duration() {
       const audio = music.audio;
-      if (!audio || !audio.duration) return;
+      if (!audio) return 0;
+      return (isFinite(audio.duration) && audio.duration > 0) ? audio.duration : 0;
+    }
+
+    function ratioAt(clientX) {
       const rect = bar.getBoundingClientRect();
-      const clientX = ev.touches && ev.touches.length ? ev.touches[0].clientX : ev.clientX;
-      if (!rect.width) return;
-      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-      audio.currentTime = ratio * audio.duration;
+      if (!rect.width) return 0;
+      return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    }
+
+    function paint(clientX) {
+      s.ratio = ratioAt(clientX);
+      paintProgress(s.ratio, s.ratio * duration());
+    }
+
+    function seekToCurrent() {
+      const audio = music.audio;
+      const d = duration();
+      if (!audio || d <= 0) return;
+      try { audio.currentTime = s.ratio * d; } catch (e) { /* ignore */ }
+    }
+
+    bar.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      if (!music.audio) return;
+      ev.preventDefault();
+      dragging = true;
+      s.active = true;
+      bar.classList.add('is-scrubbing');
+      try { bar.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+      paint(ev.clientX);
+      seekToCurrent();
+      lastSeekAt = Date.now();
+    });
+
+    bar.addEventListener('pointermove', function (ev) {
+      if (!dragging) return;
+      ev.preventDefault();
+      paint(ev.clientX);
+      const now = Date.now();
+      if (now - lastSeekAt >= 90) { lastSeekAt = now; seekToCurrent(); }
+    });
+
+    function stop(ev) {
+      if (!dragging) return;
+      dragging = false;
+      s.active = false;
+      bar.classList.remove('is-scrubbing');
+      try {
+        if (ev && ev.pointerId != null && bar.hasPointerCapture && bar.hasPointerCapture(ev.pointerId)) {
+          bar.releasePointerCapture(ev.pointerId);
+        }
+      } catch (e) { /* ignore */ }
+      seekToCurrent();
       updateProgress();
     }
 
-    bar.addEventListener('mousedown', function (ev) { ev.preventDefault(); dragging = true; seek(ev); });
-    window.addEventListener('mousemove', function (ev) { if (dragging) seek(ev); });
-    window.addEventListener('mouseup', function () { dragging = false; });
-    bar.addEventListener('touchstart', function (ev) { dragging = true; seek(ev); }, { passive: true });
-    bar.addEventListener('touchmove', function (ev) { if (dragging) seek(ev); }, { passive: true });
-    bar.addEventListener('touchend', function () { dragging = false; });
+    bar.addEventListener('pointerup', stop);
+    bar.addEventListener('pointercancel', stop);
+    bar.addEventListener('lostpointercapture', stop);
+    bar.addEventListener('dragstart', function (ev) { ev.preventDefault(); });
 
     /* 焦點在進度條上時左右鍵快進／倒轉，不觸發換專輯 */
     bar.addEventListener('keydown', function (ev) {

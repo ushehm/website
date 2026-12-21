@@ -889,7 +889,7 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-/* 進度條：滑過會變粗、跑出圓形把手 */
+/* 進度條：滑過會變粗、跑出圓形把手；用 Pointer Events 拖曳 */
 .music__bar {
   position: relative;
   height: 8px;
@@ -898,14 +898,24 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   border: 1px solid var(--border);
   cursor: pointer;
   transition: height .16s;
+  touch-action: none;            /* 觸控拖曳進度時唔好被頁面滾動搶走 */
+  user-select: none;
+  -webkit-user-select: none;
 }
-.music__bar:hover, .music__bar:focus-visible { height: 12px; outline: none; }
+/* 擴大撳中範圍：上下左右各多約 10px，唔影響版面 */
+.music__bar::before {
+  content: '';
+  position: absolute;
+  left: -4px; right: -4px; top: -11px; bottom: -11px;
+}
+.music__bar:hover, .music__bar:focus-visible, .music__bar.is-scrubbing { height: 12px; outline: none; }
 .music__bar-fill {
   position: absolute; left: 0; top: 0; bottom: 0;
   width: 0;
   border-radius: 999px;
   background: linear-gradient(90deg, var(--album-accent), #fff);
   transition: background .55s;
+  pointer-events: none;
 }
 .music__bar-knob {
   position: absolute; top: 50%; left: 0;
@@ -915,9 +925,11 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   transform: translateY(-50%) scale(0);
   box-shadow: 0 0 12px var(--album-accent);
   transition: transform .16s;
+  pointer-events: none;
 }
 .music__bar:hover .music__bar-knob,
-.music__bar:focus-visible .music__bar-knob { transform: translateY(-50%) scale(1); }
+.music__bar:focus-visible .music__bar-knob,
+.music__bar.is-scrubbing .music__bar-knob { transform: translateY(-50%) scale(1); }
 
 .music__time {
   display: flex; gap: 4px;

@@ -295,7 +295,7 @@ const SITE_DATA = {
         tags: ['Original Soundtrack', 'Visual Novel'],
         accent: '#6285C8',
         tracks: [
-          { title: 'スタートリップ', src: 'media/music/startrip/01-startrip.mp3' }
+          { title: 'スタートリップ', src: 'https://study-room-sync.ciall0.workers.dev/media/startrip/01-startrip.mp3' }
         ]
       },
       {
@@ -304,8 +304,8 @@ const SITE_DATA = {
         tags: ['Original Soundtrack', 'Visual Novel'],
         accent: '#5F86C8',
         tracks: [
-          { title: '光放て！', src: 'media/music/atri/21-hikari-hanate.mp3' },
-          { title: 'Dear Moments', src: 'media/music/atri/24-dear-moments.mp3' }
+          { title: '光放て！', src: 'https://study-room-sync.ciall0.workers.dev/media/atri/21-hikari-hanate.mp3' },
+          { title: 'Dear Moments', src: 'https://study-room-sync.ciall0.workers.dev/media/atri/24-dear-moments.mp3' }
         ]
       },
       {
@@ -314,10 +314,10 @@ const SITE_DATA = {
         tags: ['Vocal & Sound Collection'],
         accent: '#C8668B',
         tracks: [
-          { title: 'infinite sky', src: 'media/music/aokana/01-infinite-sky.mp3' },
-          { title: 'Wings of Courage - 空を超えて -', src: 'media/music/aokana/02-wings-of-courage.mp3' },
-          { title: 'One Small Step', src: 'media/music/aokana/03-one-small-step.mp3' },
-          { title: 'Happy Tomorrow', src: 'media/music/aokana/04-happy-tomorrow.mp3' }
+          { title: 'infinite sky', src: 'https://study-room-sync.ciall0.workers.dev/media/aokana/01-infinite-sky.mp3' },
+          { title: 'Wings of Courage - 空を超えて -', src: 'https://study-room-sync.ciall0.workers.dev/media/aokana/02-wings-of-courage.mp3' },
+          { title: 'One Small Step', src: 'https://study-room-sync.ciall0.workers.dev/media/aokana/03-one-small-step.mp3' },
+          { title: 'Happy Tomorrow', src: 'https://study-room-sync.ciall0.workers.dev/media/aokana/04-happy-tomorrow.mp3' }
         ]
       },
       {
@@ -326,9 +326,9 @@ const SITE_DATA = {
         tags: ['Vocal & Sound Collection'],
         accent: '#6BB1C8',
         tracks: [
-          { title: 'FUN FUN RE-BOOT', src: 'media/music/yuzusoft/01-fun-fun-reboot.mp3' },
-          { title: '恋せよ乙女！', src: 'media/music/yuzusoft/02-koiseyo-otome.mp3' },
-          { title: '恋ひ恋ふ縁', src: 'media/music/yuzusoft/03-koikoi-en.mp3' }
+          { title: 'FUN FUN RE-BOOT', src: 'https://study-room-sync.ciall0.workers.dev/media/yuzusoft/01-fun-fun-reboot.mp3' },
+          { title: '恋せよ乙女！', src: 'https://study-room-sync.ciall0.workers.dev/media/yuzusoft/02-koiseyo-otome.mp3' },
+          { title: '恋ひ恋ふ縁', src: 'https://study-room-sync.ciall0.workers.dev/media/yuzusoft/03-koikoi-en.mp3' }
         ]
       }
     ]

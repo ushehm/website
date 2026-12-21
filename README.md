@@ -152,11 +152,31 @@ node tools\fetch-steam.mjs
 切換專輯時**不會**中斷正在播的歌 —— 播放器會繼續播，只是畫面換了一張專輯。
 只有當顯示中的專輯就是播放中那首所屬的專輯時，曲目才會顯示播放中的標記。
 
+### 音檔放在 R2（必要：拖進度條跳秒）
+
+> ⚠️ Cloudflare Workers Static Assets **唔支援 HTTP Range**（Request 帶 `Range`
+> 都只會回 200 全檔）。咁樣 `<audio>` 嘅 `seekable` 會得 `[0,0]`，拖進度條時
+> 瀏覽器會將 `currentTime` 夾返 0 —— 表面就好似「進度條拖唔到」。
+
+所以音檔同 `.lrc` 全部放喺 R2（bucket `study-room-sync`，前綴 `music/`），
+由 `api/worker.js` 嘅公開端點提供，支援 `Range` / `206 Partial Content`：
+
+```
+https://study-room-sync.ciall0.workers.dev/media/<專輯>/<檔名>
+       ↕ 對應 R2 key: music/<專輯>/<檔名>
+```
+
+- 呢個端點只准讀 `music/` 前綴，其他 R2 key（Study 紀錄、英文進度…）照樣要 token。
+- `data.js` 每首歌嘅 `src` 就係上面條 URL；`.lrc` 路徑由 `src` 換副檔名得出，
+  所以 `.lrc` 都要放埋上 R2 同一個目錄（`music/<專輯>/<同名>.lrc`）。
+- `media/music/` 嘅本機檔案保留作來源，但部署後播放器讀嘅係 R2 版本。
+
 ### 歌詞（LRC 同步）
 
 播放器下方多了一個歌詞面板（主頁與休息區都有）：
 
-- 歌詞檔放在**歌曲旁的同名 `.lrc`**，例如 `media/music/aokana/03-one-small-step.lrc`；
+- 歌詞檔係**同音檔同目錄、同名嘅 `.lrc`**（例：R2 `music/aokana/03-one-small-step.lrc`，
+  本機對應 `media/music/aokana/03-one-small-step.lrc`）；
   由 `lyrics-panel.js` 讀取、`lrc.js` 解析（兩頁共用）。
 - 時間軸精確跟住 `audio.currentTime`：**下一句會在開始前 2 秒先亮起並滾到中央**，
   主句亦會提早 0.6 秒預亮，所以字幕一定早過人聲出現。
@@ -181,7 +201,7 @@ music: {
       tags:   ['標籤一', '標籤二'],            // 疊在封面底部
       accent: '#6285C8',                      // 這張專輯的主題色
       tracks: [
-        { title: '顯示的曲名', src: 'media/music/xxx/01-song.mp3' }
+        { title: '顯示的曲名', src: 'https://study-room-sync.ciall0.workers.dev/media/xxx/01-song.mp3' }
       ]
     }
   ]
@@ -195,8 +215,18 @@ music: {
 
 ### 加新歌
 
-1. 把音訊檔放進 `media/music/<專輯>/` 底下
-2. 在 `data.js` 對應的 `tracks` 陣列加一行 `{ title: '曲名', src: '路徑' }`
+1. 把音訊檔放進 `media/music/<專輯>/` 底下（本機備份）
+2. 上傳 mp3 同同名 `.lrc` 到 R2：
+   ```bash
+   cd api
+   npx wrangler r2 object put "study-room-sync/music/<專輯>/<檔名>.mp3" --file="D:\My website\media\music\<專輯>\<檔名>.mp3" --remote
+   npx wrangler r2 object put "study-room-sync/music/<專輯>/<檔名>.lrc" --file="D:\My website\media\music\<專輯>\<檔名>.lrc" --remote
+   ```
+3. 在 `data.js` 對應的 `tracks` 陣列加一行
+   `{ title: '曲名', src: 'https://study-room-sync.ciall0.workers.dev/media/<專輯>/<檔名>.mp3' }`
+
+> 如果改咗 `api/worker.js`，記得 `cd api && npx wrangler deploy` 重新部署 Worker；
+> 只改 `data.js` / 前端就照舊 commit + push 等網站自動部署。
 
 檔名建議用 ASCII（英文、數字、減號）。中文、空格、全形標點在網址裡需要編碼，
 能用但容易出問題，所以複製進來時我把檔名換掉了 —— 你原本的檔案完全沒動。
