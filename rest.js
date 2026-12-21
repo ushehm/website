@@ -74,6 +74,7 @@
     trackIndex: -1,   // 目前第幾首（-1 = 還沒選歌）
     audio: null,      // 共用的 <audio>
     root: null,       // .music 根元素
+    lyrics: null,     // LRC 歌詞面板（lyrics-panel.js）
     busy: false       // 換專輯動畫進行中
   };
 
@@ -162,6 +163,15 @@
 
     music.root.appendChild(stage);
     music.root.appendChild(player);
+
+    /* LRC 歌詞面板（同主頁一致）*/
+    if (window.MusicLyrics) {
+      const lyricHost = el('div', { class: 'music__lyrics-host', id: 'music-lyrics' });
+      music.root.appendChild(lyricHost);
+      music.lyrics = window.MusicLyrics.mount({ container: lyricHost, audio: audio });
+      music.lyrics.setTrack(null);
+    }
+
     music.root.appendChild(audio);
     box.appendChild(music.root);
 
@@ -312,6 +322,7 @@
     music.trackIndex = i;
     music.playingAlbum = music.albumIndex;
     audio.src = track.src;
+    if (music.lyrics) music.lyrics.setTrack(track);
 
     const t = document.getElementById('music-now-title');
     const a = document.getElementById('music-now-album');

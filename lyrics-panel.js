@@ -1,0 +1,207 @@
+/* ══════════════════════════════════════════════════════════════════════════
+ *  lyrics-panel.js — 網站播放器共用的 LRC 歌詞面板
+ * --------------------------------------------------------------------------
+ *  用法（script.js / rest.js 都會用）：
+ *    const panel = MusicLyrics.mount({ container: hostEl, audio: audioEl });
+ *    panel.setTrack(track);   // track = data.js 的 { title, src }
+ *
+ *  行為：
+ *    - 讀取與音檔同名的 .lrc（例：media/music/aokana/01-infinite-sky.lrc）
+ *    - 依 LRC 時間軸精確同步；下一句會在開始前 2 秒先亮起並滾到中央，
+ *      主句亦會提早 0.6 秒預亮 → 字幕永遠早過人聲出現
+ *    - 點歌詞任何一行可以直接跳去該句
+ *    - 沒有歌詞檔就顯示「此曲暫無同步歌詞」，不會阻住播放
+ * ══════════════════════════════════════════════════════════════════════════ */
+(function (global) {
+  'use strict';
+
+  var LEAD_SEC = 2.0;     // 下一句提前幾秒亮起（與桌面浮窗預設一致）
+  var PRE_LEAD = 0.6;     // 主句提早幾秒預亮
+
+  function mount(opts) {
+    var host = opts.container;
+    var audio = opts.audio;
+    if (!host || !audio || !global.LRC) return { setTrack: function () {} };
+
+    host.classList.add('music__lyrics');
+    host.setAttribute('data-state', 'idle');
+    host.innerHTML =
+      '<div class="lyrics__head">' +
+        '<span class="lyrics__label">歌詞 <em>LYRICS</em></span>' +
+        '<span class="lyrics__status" data-role="status"></span>' +
+      '</div>' +
+      '<div class="lyrics__viewport" data-role="viewport">' +
+        '<div class="lyrics__track" data-role="track"></div>' +
+      '</div>';
+
+    var statusEl = host.querySelector('[data-role="status"]');
+    var viewport = host.querySelector('[data-role="viewport"]');
+    var trackEl = host.querySelector('[data-role="track"]');
+
+    var lines = [];
+    var lineEls = [];
+    var token = 0;
+    var state = 'idle';       // idle | loading | ready | none
+    var lastKey = '';
+    var lastFocus = -2;
+    var currentTitle = '';
+    var lastTime = 0;
+
+    function setStatus(text) {
+      if (statusEl) statusEl.textContent = text || '';
+    }
+
+    /* 短版音檔（例如 2 分鐘剪輯）配完整版歌詞時，明確提示可能後段唔同步 */
+    function updateDurationNote() {
+      if (state !== 'ready') return;
+      var dur = audio.duration;
+      if (isFinite(dur) && dur > 0 && dur < lastTime - 8) {
+        setStatus(currentTitle + ' · 歌詞為完整版時間軸（此檔較短）');
+      } else {
+        setStatus(currentTitle);
+      }
+    }
+
+    function showEmpty(text) {
+      trackEl.innerHTML = '';
+      lineEls = [];
+      var d = document.createElement('div');
+      d.className = 'lyrics__empty';
+      d.textContent = text;
+      trackEl.appendChild(d);
+      trackEl.style.transform = 'translateY(0)';
+    }
+
+    function clearClasses() {
+      for (var i = 0; i < lineEls.length; i++) {
+        lineEls[i].className = 'lyrics__line';
+      }
+    }
+
+    function scrollToLine(el) {
+      if (!el) return;
+      var y = Math.round(viewport.clientHeight / 2 - (el.offsetTop + el.offsetHeight / 2));
+      trackEl.style.transform = 'translateY(' + y + 'px)';
+    }
+
+    function update(force) {
+      if (state !== 'ready' || !lines.length) return;
+      var t = audio.currentTime || 0;
+      var r = global.LRC.lookup(lines, t, { leadSec: LEAD_SEC, preLeadSec: PRE_LEAD, showNext: true });
+      var curIdx = r.current ? r.current.index : -1;
+      var nextIdx = r.next ? r.next.index : -1;
+      var focus = curIdx >= 0 ? curIdx : nextIdx;
+      var pre = !!(r.current && r.current.pre);
+      var key = curIdx + '|' + nextIdx + '|' + (pre ? 1 : 0);
+      if (!force && key === lastKey) return;
+      lastKey = key;
+
+      clearClasses();
+      for (var i = 0; i < lineEls.length; i++) {
+        var cls = 'lyrics__line';
+        if (i === curIdx) {
+          cls += ' is-current' + (pre ? ' is-pre' : '');
+        } else if (i === nextIdx) {
+          cls += ' is-next';
+        } else if (curIdx >= 0 && i < curIdx) {
+          cls += ' is-past';
+        } else if (curIdx < 0 && nextIdx >= 0 && i < nextIdx) {
+          cls += ' is-past';
+        }
+        lineEls[i].className = cls;
+      }
+
+      if (focus !== lastFocus) {
+        lastFocus = focus;
+        if (focus >= 0 && lineEls[focus]) scrollToLine(lineEls[focus]);
+      }
+    }
+
+    function bindLine(el, line) {
+      el.addEventListener('click', function () {
+        if (!isFinite(line.time)) return;
+        try { audio.currentTime = line.time + 0.01; } catch (e) { /* ignore */ }
+        update(true);
+      });
+    }
+
+    function renderLines() {
+      trackEl.innerHTML = '';
+      lineEls = [];
+      lines.forEach(function (line) {
+        var d = document.createElement('div');
+        d.className = 'lyrics__line';
+        d.textContent = line.text;
+        bindLine(d, line);
+        trackEl.appendChild(d);
+        lineEls.push(d);
+      });
+      lastKey = '';
+      lastFocus = -2;
+      trackEl.style.transform = 'translateY(0)';
+      // 等版面完成後先量度行高並滾到目前句
+      setTimeout(function () { update(true); }, 30);
+    }
+
+    function setTrack(track) {
+      token++;
+      var myToken = token;
+      lines = [];
+      lineEls = [];
+      lastKey = '';
+      lastFocus = -2;
+      lastTime = 0;
+      currentTitle = (track && track.title) || '';
+
+      if (!track || !track.src) {
+        state = 'idle';
+        host.setAttribute('data-state', 'idle');
+        setStatus('');
+        showEmpty('選擇一首歌開始播放');
+        return;
+      }
+
+      state = 'loading';
+      host.setAttribute('data-state', 'loading');
+      setStatus(track.title || '');
+      showEmpty('載入歌詞中…');
+
+      var lrcUrl = String(track.src).replace(/\.(mp3|flac|ogg|m4a|wav|aac)(\?.*)?$/i, '.lrc');
+      fetch(lrcUrl, { cache: 'no-cache' })
+        .then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        })
+        .then(function (text) {
+          if (myToken !== token) return;
+          var parsed = global.LRC.parse(text);
+          if (!parsed.length) throw new Error('empty');
+          lines = parsed;
+          lastTime = parsed[parsed.length - 1].time || 0;
+          state = 'ready';
+          host.setAttribute('data-state', 'ready');
+          renderLines();
+          updateDurationNote();
+        })
+        .catch(function () {
+          if (myToken !== token) return;
+          state = 'none';
+          host.setAttribute('data-state', 'none');
+          showEmpty('此曲暫無同步歌詞');
+        });
+    }
+
+    // 每 100ms 檢查一次（時間軸切句用，唔靠 timeupdate 嘅 250ms 粗糙粒度）
+    setInterval(function () { update(false); }, 100);
+    // 暫停時改完進度條都要即時反映
+    audio.addEventListener('seeked', function () { update(true); });
+    audio.addEventListener('loadedmetadata', updateDurationNote);
+    global.addEventListener('resize', function () {
+      if (state === 'ready' && lastFocus >= 0 && lineEls[lastFocus]) scrollToLine(lineEls[lastFocus]);
+    });
+
+    return { setTrack: setTrack, refresh: function () { update(true); } };
+  }
+
+  global.MusicLyrics = { mount: mount };
+})(window);

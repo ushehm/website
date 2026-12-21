@@ -380,6 +380,7 @@
     trackIndex: -1,   // 目前播放第幾首（-1 = 還沒播）
     audio: null,      // 共用的 <audio>
     root: null,       // 整個區塊的根元素（拿來切換 CSS 變數與過場 class）
+    lyrics: null,     // LRC 歌詞面板（lyrics-panel.js）
     busy: false       // 換專輯的動畫進行中，避免連按造成錯亂
   };
 
@@ -476,6 +477,15 @@
 
     music.root.appendChild(stage);
     music.root.appendChild(player);
+
+    /* LRC 歌詞面板：讀歌曲旁同名 .lrc，時間軸精確同步、下一句提前亮起 */
+    if (window.MusicLyrics) {
+      const lyricHost = el('div', { class: 'music__lyrics-host', id: 'music-lyrics' });
+      music.root.appendChild(lyricHost);
+      music.lyrics = window.MusicLyrics.mount({ container: lyricHost, audio: audio });
+      music.lyrics.setTrack(null);
+    }
+
     music.root.appendChild(audio);
     box.appendChild(music.root);
 
@@ -591,6 +601,7 @@
     music.trackIndex = i;
     music.playingAlbum = music.albumIndex;
     audio.src = track.src;
+    if (music.lyrics) music.lyrics.setTrack(track);
     const t = document.getElementById('music-now-title');
     const a = document.getElementById('music-now-album');
     if (t) t.textContent = track.title || '未命名';

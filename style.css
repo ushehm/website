@@ -950,6 +950,72 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   background: var(--album-accent);
 }
 
+/* ── LRC 歌詞面板（lyrics-panel.js，主頁與休息區共用）────────────────── */
+.music__lyrics {
+  position: relative;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(9, 15, 22, .58);
+  overflow: hidden;
+}
+.lyrics__head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px 14px;
+  border-bottom: 1px solid rgba(102, 192, 244, .09);
+  font-size: 11px; letter-spacing: 1.4px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.lyrics__label em { font-style: normal; color: var(--album-accent); opacity: .85; margin-left: 4px; }
+.lyrics__status {
+  min-width: 0;
+  font-size: 11.5px; letter-spacing: .2px; text-transform: none;
+  color: var(--text-dim);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.lyrics__viewport {
+  position: relative;
+  height: 148px;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 22%, #000 78%, transparent 100%);
+}
+.lyrics__track {
+  position: absolute; left: 0; right: 0; top: 0;
+  padding: 0 22px;
+  text-align: center;
+  transition: transform .5s cubic-bezier(.2, .8, .2, 1);
+  will-change: transform;
+}
+.lyrics__line {
+  padding: 6px 0;
+  font-size: 14.5px; line-height: 1.45;
+  color: rgba(232, 241, 248, .36);
+  cursor: pointer;
+  transition: color .25s ease, opacity .25s ease;
+  white-space: normal;
+  word-break: break-word;
+}
+.lyrics__line:hover { color: rgba(232, 241, 248, .8); }
+.lyrics__line.is-past { color: rgba(232, 241, 248, .26); }
+/* 下一句：在開始前 2 秒先亮起並滾到中央（提前出現） */
+.lyrics__line.is-next { color: rgba(207, 239, 255, .86); }
+/* 主句：到點前 0.6 秒預亮，到點全亮放大 */
+.lyrics__line.is-current {
+  color: #fff;
+  font-size: 18.5px;
+  font-weight: 800;
+  letter-spacing: .3px;
+  text-shadow: 0 0 20px var(--album-accent), 0 1px 2px rgba(0, 0, 0, .7);
+}
+.lyrics__line.is-current.is-pre { opacity: .68; }
+.lyrics__empty {
+  padding: 54px 16px;
+  text-align: center;
+  font-size: 12.5px; line-height: 1.7;
+  color: var(--text-dim);
+}
+
 /* 原生播放器不需要，控制列是自己畫的 */
 #music-audio { display: none; }
 
