@@ -171,22 +171,26 @@ https://study-room-sync.ciall0.workers.dev/media/<專輯>/<檔名>
   所以 `.lrc` 都要放埋上 R2 同一個目錄（`music/<專輯>/<同名>.lrc`）。
 - `media/music/` 嘅本機檔案保留作來源，但部署後播放器讀嘅係 R2 版本。
 
-### 歌詞（LRC 同步）
+### 歌詞（LRC 同步，可切換日文／中文）
 
 播放器下方多了一個歌詞面板（主頁與休息區都有）：
 
 - 歌詞檔係**同音檔同目錄、同名嘅 `.lrc`**（例：R2 `music/aokana/03-one-small-step.lrc`，
   本機對應 `media/music/aokana/03-one-small-step.lrc`）；
   由 `lyrics-panel.js` 讀取、`lrc.js` 解析（兩頁共用）。
+- **中文翻譯**係旁邊同名嘅 `.zh.lrc`（例：`03-one-small-step.zh.lrc`），
+  行數、時間軸同原文 `.lrc` 一一對應。面板右上角有「**日文 / 中文**」按鈕自由切換，
+  選擇記在 `localStorage`（`music.lyricLang`），主頁同休息區共用；
+  切換時會即時重畫歌詞，播放唔會中斷。中文檔缺失時會自動顯示日文原文並提示。
 - 時間軸精確跟住 `audio.currentTime`：**下一句會在開始前 2 秒先亮起並滾到中央**，
   主句亦會提早 0.6 秒預亮，所以字幕一定早過人聲出現。
-- 點任何一句歌詞可以直接跳去該句。
+- 點任何一句歌詞可以直接跳去該句（兩種語言時間軸相同，跳轉位置一致）。
 - 冇歌詞檔就顯示「此曲暫無同步歌詞」，唔會影響播放。
 - 如果音檔係短版剪輯、歌詞卻係完整版時間軸，面板右上會標明「此檔較短」。
 
-目前 10 首歌都已配好 `.lrc`（來源：網易雲、LRCLIB；可在
-`D:\LyricPlayer\tools\fetch-site-lyrics.js` 重跑）。要加新歌：
-把同名 `.lrc` 放在 mp3 隔籬即可，唔使改 JS。
+目前 10 首歌都已配好 `.lrc` 同 `.zh.lrc`（原文：網易雲、LRCLIB；中文翻譯：網易雲 tlyric，
+兩首網易雲冇收錄嘅由 `D:\LyricPlayer\tools\fetch-translations.js` 以外手動補齊／對齊）。
+要加新歌：把同名 `.lrc` 同 `.zh.lrc` 放喺 mp3 隔籬並上傳 R2 即可，唔使改 JS。
 
 ### 怎麼改內容
 
@@ -216,11 +220,12 @@ music: {
 ### 加新歌
 
 1. 把音訊檔放進 `media/music/<專輯>/` 底下（本機備份）
-2. 上傳 mp3 同同名 `.lrc` 到 R2：
+2. 上傳 mp3 同同名 `.lrc`（＋如有中文翻譯 `.zh.lrc`）到 R2：
    ```bash
    cd api
    npx wrangler r2 object put "study-room-sync/music/<專輯>/<檔名>.mp3" --file="D:\My website\media\music\<專輯>\<檔名>.mp3" --remote
    npx wrangler r2 object put "study-room-sync/music/<專輯>/<檔名>.lrc" --file="D:\My website\media\music\<專輯>\<檔名>.lrc" --remote
+   npx wrangler r2 object put "study-room-sync/music/<專輯>/<檔名>.zh.lrc" --file="D:\My website\media\music\<專輯>\<檔名>.zh.lrc" --remote
    ```
 3. 在 `data.js` 對應的 `tracks` 陣列加一行
    `{ title: '曲名', src: 'https://study-room-sync.ciall0.workers.dev/media/<專輯>/<檔名>.mp3' }`
