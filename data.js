@@ -180,7 +180,7 @@ const SITE_DATA = {
     hardware: [
       { label: '顯示卡', value: 'RTX 5060' },
       { label: '處理器', value: 'Intel Core i5-12400F' },
-      { label: '記憶體', value: '光威天策 8G DDR4 3200' },
+      { label: '記憶體', value: '光威天策 8G DDR4 3200 *2' },
       { label: '硬碟',   value: '威剛 XPG 翼龍 S60 PRO 1TB' }
     ],
 
