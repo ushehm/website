@@ -702,14 +702,18 @@
 
   /* ── 任務欄：每日懸賞 / 主線 / 支線 / 每週 ────────────────────────────
    *  遊戲式規則：
-   *    - 每日懸賞（bounty）：每日 3 個槽位；按住 1.5 秒（進度環 + 充能音效）
-   *      先接取，接咗就佔住槽位，唔可以隨便取消。狀態存
-   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id] }（香港日期）。
+   *    - 每日懸賞（bounty）：每日 3 個槽位，預設「加權隨機」模式（越近完成過
+   *      權重越低，昨日完成 ×yesterdayFactor；依日數逐步回升）自動抽滿；可切去
+   *      「自選」長按 1.5 秒接取。狀態存
+   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], mode: 'random'|'manual' }。
    *    - 主線（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
    *      每週任務自動計進度，撳入去有詳情視窗（列出邊啲已完成／未完成）。
    *    - 支線（side）：永久保存，存 `side` 的已完成 id 陣列。
-   *    - 懸賞 / 支線 / 每週：完成要經「交付證明」：填數字（XP = base + 數字 × per）
+   *    - 懸賞 / 支線：完成要經「交付證明」：填數字（XP = base + 數字 × per）
    *      ＋ 一句話復盤或截圖，再右滑交付；交付後鎖定，唔可以一鍵取消。
+   *    - 每週任務（groups，repeatable: true）：每項交付後可以再交付；第 2 次起
+   *      proofKey = `period:item#2`、`#3`…，次數存 `repeats[period:item]`；
+   *      每次交付都計 XP 同時數，主線亦逐次計。
    *    - 交付成功會按 studyMin 自動寫一筆 Study Room 溫習時數紀錄（subject 科目）。
    *    - 支線金幣 = 已完成支線 items[].reward 總和；XP 總數存 `xp`，
    *      每 100 XP 升一級；交付紀錄存 `proofs[proofKey]`（含截圖縮圖）。
@@ -874,20 +878,167 @@
     };
   })();
 
+  /* 每日懸賞：記錄形狀 { accepted: [id], done: [id], mode: 'random' | 'manual' }
+   *  - mode 決定今日用加權隨機抽出 3 個，定係手動長按自選；
+   *  - 切去自選時，未交付嘅隨機懸賞會放返出嚟；已交付嘅會保留（進度唔會倒退）。
+   *  - 全域偏好記喺 localStorage `ciallo:tasks:bounty-mode`（預設 random）。 */
+  const BOUNTY_MODE_KEY = 'ciallo:tasks:bounty-mode';
+
+  function readBountyModePref() {
+    try {
+      return localStorage.getItem(BOUNTY_MODE_KEY) === 'manual' ? 'manual' : 'random';
+    } catch (e) { return 'random'; }
+  }
+
+  function writeBountyModePref(mode) {
+    try { localStorage.setItem(BOUNTY_MODE_KEY, mode === 'manual' ? 'manual' : 'random'); } catch (e) { /* ignore */ }
+  }
+
   function readBountyRecord(dayKey) {
     const s = readTaskStore();
     const r = s[dayKey];
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return { accepted: [], done: [] };
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return { accepted: [], done: [], mode: '' };
     return {
       accepted: Array.isArray(r.accepted) ? r.accepted.slice() : [],
-      done: Array.isArray(r.done) ? r.done.slice() : []
+      done: Array.isArray(r.done) ? r.done.slice() : [],
+      mode: (r.mode === 'random' || r.mode === 'manual') ? r.mode : ''
     };
   }
 
   function writeBountyRecord(dayKey, rec) {
     const s = readTaskStore();
-    s[dayKey] = { accepted: rec.accepted.slice(), done: rec.done.slice() };
+    const out = { accepted: rec.accepted.slice(), done: rec.done.slice() };
+    if (rec.mode === 'random' || rec.mode === 'manual') out.mode = rec.mode;
+    s[dayKey] = out;
     writeTaskStore(s);
+  }
+
+  /* ── 加權隨機：按完成歷史計權重 ─────────────────────────────────────────
+   *  每一天 key = `bounty:YYYY-MM-DD`；只計今日之前嘅 done。
+   *  權重 = item.weight(1) × cat.weight(1) × recency × repeat × never
+   *    recency：最近一次完成隔咗 daysAgo 日
+   *             = 1 - (1 - yesterdayFactor) × decay^(daysAgo - 1)
+   *             昨日完成 = yesterdayFactor（最低），越遠越回升到 1。
+   *    repeat ：近 recentDays 日減 1 次後，每多一次 ×recentPenalty。
+   *    never  ：歷史完全冇完成過 ×neverBonus。
+   *  抽出時同分類已抽過就再 ×sameBatchPenalty^次數，鼓勵一日唔好全中同一類。 */
+  const BOUNTY_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+  function daySerial(day) {
+    const m = BOUNTY_DAY_RE.exec(String(day || ''));
+    if (!m) return NaN;
+    return Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000;
+  }
+
+  function collectBountyHistory(store, todayYmd) {
+    const map = {};
+    Object.keys(store || {}).forEach(function (k) {
+      if (k.indexOf('bounty:') !== 0) return;
+      const day = k.slice('bounty:'.length);
+      if (day >= todayYmd) return;
+      if (!BOUNTY_DAY_RE.test(day)) return;
+      const r = store[k];
+      if (!r || !Array.isArray(r.done)) return;
+      r.done.forEach(function (id) {
+        if (!map[id]) map[id] = [];
+        map[id].push(day);
+      });
+    });
+    return map;
+  }
+
+  function bountyWeightFor(item, cat, history, todaySerial, weighting) {
+    const w = weighting || {};
+    const num = function (v, def) { return (v !== undefined && v !== null && isFinite(+v)) ? +v : def; };
+    const yesterdayFactor = num(w.yesterdayFactor, 0.15);
+    const decay = num(w.decay, 0.72);
+    const recentDays = num(w.recentDays, 7);
+    const recentPenalty = num(w.recentPenalty, 0.8);
+    const neverBonus = num(w.neverBonus, 1.25);
+    const minWeight = Math.max(0.0001, num(w.minWeight, 0.01));
+
+    const base = (item && isFinite(+item.weight) && +item.weight > 0) ? +item.weight : 1;
+    const catW = (cat && isFinite(+cat.weight) && +cat.weight > 0) ? +cat.weight : 1;
+    let weight = base * catW;
+
+    const dates = (history && history[item.id]) || [];
+    if (dates.length) {
+      let minAgo = Infinity;
+      let recent = 0;
+      dates.forEach(function (d) {
+        const ago = todaySerial - daySerial(d);
+        if (!isFinite(ago) || ago <= 0) return;
+        if (ago < minAgo) minAgo = ago;
+        if (ago <= recentDays) recent++;
+      });
+      if (minAgo < Infinity) {
+        const recency = 1 - (1 - yesterdayFactor) * Math.pow(decay, minAgo - 1);
+        weight *= Math.max(minWeight, recency);
+        if (recent > 1) weight *= Math.pow(recentPenalty, recent - 1);
+      }
+    } else {
+      weight *= neverBonus;
+    }
+    return Math.max(minWeight, weight);
+  }
+
+  /* 由 pool 加權抽出 count 個（不重複；excludeIds 內唔抽） */
+  function drawBountyWeighted(g, dayKey, count, excludeIds) {
+    const store = readTaskStore();
+    const today = dayKey.slice('bounty:'.length);
+    const todaySerial = daySerial(today);
+    const history = collectBountyHistory(store, today);
+    const weighting = g.weighting || {};
+    const catOf = {};
+    (g.cats || []).forEach(function (c) { catOf[c.id] = c; });
+    const sameBatch = (weighting.sameBatchPenalty !== undefined && isFinite(+weighting.sameBatchPenalty))
+      ? Math.max(0, +weighting.sameBatchPenalty) : 0.55;
+
+    const exclude = {};
+    (excludeIds || []).forEach(function (id) { exclude[id] = true; });
+    const remaining = (g.pool || []).filter(function (it) { return !exclude[it.id]; }).map(function (it) {
+      return {
+        item: it,
+        weight: bountyWeightFor(it, catOf[it.cat], history, todaySerial, weighting)
+      };
+    });
+
+    const picked = [];
+    const drawnCats = {};
+    for (let n = 0; n < count && remaining.length; n++) {
+      let total = 0;
+      const factors = remaining.map(function (c) {
+        const used = drawnCats[c.item.cat] || 0;
+        return c.weight * (used ? Math.pow(sameBatch, used) : 1);
+      });
+      for (let i = 0; i < factors.length; i++) total += factors[i];
+      let r = Math.random() * total;
+      let idx = remaining.length - 1;
+      for (let i = 0; i < remaining.length; i++) {
+        r -= factors[i];
+        if (r <= 0) { idx = i; break; }
+      }
+      const chosen = remaining.splice(idx, 1)[0].item;
+      drawnCats[chosen.cat] = (drawnCats[chosen.cat] || 0) + 1;
+      picked.push(chosen.id);
+    }
+    return picked;
+  }
+
+  /* 隨機模式補滿槽位；releaseUndone = true 會放走未交付嘅（重抽／切模式用） */
+  function fillRandomBounty(rec, g, dayKey, required, releaseUndone) {
+    let accepted = releaseUndone
+      ? rec.accepted.filter(function (id) { return rec.done.indexOf(id) >= 0; })
+      : rec.accepted.slice();
+    const need = Math.max(0, required - accepted.length);
+    if (need > 0) {
+      accepted = accepted.concat(drawBountyWeighted(g, dayKey, need, accepted));
+    }
+    return {
+      accepted: accepted,
+      done: rec.done.filter(function (id) { return accepted.indexOf(id) >= 0; }),
+      mode: rec.mode || 'random'
+    };
   }
 
   function readIdList(key) {
@@ -899,6 +1050,53 @@
     const s = readTaskStore();
     s[key] = ids;
     writeTaskStore(s);
+  }
+
+  /* ── 可重複交付（每週任務）─────────────────────────────────────────────
+   *  - `s[periodKey]` 仍然只存已完成 item id（每個 id 一次，畀連續紀錄／進度用）。
+   *  - `s.repeats['weekly:YYYY-MM-DD:item-id']` 記該週期該項總交付次數。
+   *  - 交付證明 proofKey：第 1 次 = base（舊格式相容），第 2 次起 = base + '#2'、
+   *    '#3'…；每次交付都獨立加 XP、proof、Study Room 時數。
+   *  - 舊資料冇 repeats 會由 proofs / done 推算返次數。 */
+  function proofKeyFor(base, n) {
+    return n <= 1 ? base : base + '#' + n;
+  }
+
+  function repeatCountFromStore(store, periodKey, itemId) {
+    const base = periodKey + ':' + itemId;
+    const proofs = (store && store.proofs && typeof store.proofs === 'object') ? store.proofs : null;
+    let n = 0;
+    const reps = (store && store.repeats && typeof store.repeats === 'object') ? Number(store.repeats[base]) : 0;
+    if (isFinite(reps) && reps > 0) n = Math.floor(reps);
+    if (proofs) {
+      let byProof = proofs[base] ? 1 : 0;
+      while (proofs[proofKeyFor(base, byProof + 1)]) byProof++;
+      if (byProof > n) n = byProof;
+    }
+    if (!n && store && Array.isArray(store[periodKey]) && store[periodKey].indexOf(itemId) >= 0) n = 1;
+    return n;
+  }
+
+  /* 某一每週／每日／每月 item 嘅所有交付紀錄（包括同一週期重複交付），按時序 */
+  function collectItemCompletions(cycle, itemId) {
+    const s = readTaskStore();
+    const prefix = cycle === 'weekly' ? 'weekly:' : (cycle === 'monthly' ? 'monthly:' : 'daily:');
+    const keys = Object.keys(s).filter(function (k) { return k.indexOf(prefix) === 0; }).sort();
+    const out = [];
+    keys.forEach(function (k) {
+      const n = repeatCountFromStore(s, k, itemId);
+      if (n <= 0) return;
+      const base = k + ':' + itemId;
+      for (let i = 1; i <= n; i++) {
+        out.push({
+          period: k.slice(prefix.length),
+          index: i,
+          total: n,
+          proof: (s.proofs && s.proofs[proofKeyFor(base, i)]) || null
+        });
+      }
+    });
+    return out;
   }
 
   function calcBountyStreak(required) {
@@ -1462,7 +1660,7 @@
     function clean(rec) {
       /* 夾走唔存在或重複嘅懸賞 id；舊資料多過槽位數就截走 */
       const seen = {};
-      let acc = rec.accepted.filter(function (id) {
+      let acc = (rec.accepted || []).filter(function (id) {
         if (!poolById[id] || seen[id]) return false;
         seen[id] = true;
         return true;
@@ -1470,13 +1668,104 @@
       if (acc.length > required) acc = acc.slice(0, required);
       return {
         accepted: acc,
-        done: rec.done.filter(function (id) { return acc.indexOf(id) >= 0; })
+        done: (rec.done || []).filter(function (id) { return acc.indexOf(id) >= 0; }),
+        mode: (rec.mode === 'random' || rec.mode === 'manual') ? rec.mode : ''
       };
+    }
+
+    /* 讀今日紀錄；冇 mode 就按情況推斷（已有手動接取 → manual，否則跟偏好）*/
+    function loadRecord() {
+      let rec = clean(readBountyRecord(dayKey));
+      if (rec.mode !== 'random' && rec.mode !== 'manual') {
+        rec.mode = rec.accepted.length ? 'manual' : readBountyModePref();
+      }
+      if (rec.mode === 'random' && rec.accepted.length < required) {
+        const filled = clean(fillRandomBounty(rec, g, dayKey, required, false));
+        filled.mode = 'random';
+        writeBountyRecord(dayKey, filled);
+        rec = filled;
+      }
+      return rec;
+    }
+
+    /* 切換模式：保留已交付嘅槽位；未交付嘅會放走再按新模式處理 */
+    function setMode(next) {
+      let rec = loadRecord();
+      rec.mode = next;
+      if (next === 'manual') {
+        rec = clean({
+          accepted: rec.accepted.filter(function (id) { return rec.done.indexOf(id) >= 0; }),
+          done: rec.done, mode: 'manual'
+        });
+      } else {
+        rec = clean(fillRandomBounty(rec, g, dayKey, required, true));
+        rec.mode = 'random';
+      }
+      writeBountyRecord(dayKey, rec);
+      writeBountyModePref(next);
+      paint();
+    }
+
+    function reroll() {
+      let rec = loadRecord();
+      rec = clean(fillRandomBounty(rec, g, dayKey, required, true));
+      rec.mode = 'random';
+      writeBountyRecord(dayKey, rec);
+      paint();
+    }
+
+    function buildModeBar(mode) {
+      const bar = el('div', { class: 'qb-mode' }, [
+        el('span', { class: 'qb-mode__label', text: '模式' })
+      ]);
+      const sw = el('div', { class: 'qb-mode__switch', role: 'group', 'aria-label': '每日懸賞模式' });
+      [['random', '🎲 隨機'], ['manual', '✋ 自選']].forEach(function (pair) {
+        const on = mode === pair[0];
+        const b = el('button', {
+          type: 'button',
+          class: 'qb-mode__btn' + (on ? ' is-active' : ''),
+          'aria-pressed': on ? 'true' : 'false',
+          dataset: { mode: pair[0] },
+          text: pair[1]
+        });
+        b.addEventListener('click', function () { if (mode !== pair[0]) setMode(pair[0]); });
+        sw.appendChild(b);
+      });
+      bar.appendChild(sw);
+      if (mode === 'random') {
+        const rr = el('button', { type: 'button', class: 'qb-mode__reroll', text: '🎲 重抽未交付' });
+        rr.addEventListener('click', reroll);
+        bar.appendChild(rr);
+      }
+      return bar;
+    }
+
+    function buildWeightPanel() {
+      const w = g.weighting || {};
+      const yf = (w.yesterdayFactor !== undefined && isFinite(+w.yesterdayFactor)) ? +w.yesterdayFactor : 0.15;
+      const decay = (w.decay !== undefined && isFinite(+w.decay)) ? +w.decay : 0.72;
+      const rd = (w.recentDays !== undefined && isFinite(+w.recentDays)) ? +w.recentDays : 7;
+      const rp = (w.recentPenalty !== undefined && isFinite(+w.recentPenalty)) ? +w.recentPenalty : 0.8;
+      const nb = (w.neverBonus !== undefined && isFinite(+w.neverBonus)) ? +w.neverBonus : 1.25;
+      const sb = (w.sameBatchPenalty !== undefined && isFinite(+w.sameBatchPenalty)) ? +w.sameBatchPenalty : 0.55;
+      return el('div', { class: 'qb-weight' }, [
+        el('p', { class: 'qb-weight__title', text: '🎲 加權隨機（' + pool.length + ' 個懸賞抽 ' + required + ' 個）' }),
+        el('p', {
+          class: 'qb-weight__desc',
+          text: '昨日完成過權重 ×' + yf + '（最低）；每遠一日未回復部分 ×' + decay + '，逐日回升到 1。' +
+            '近 ' + rd + ' 日每多完成一次再 ×' + rp + '；從未完成 ×' + nb + '；同一日同分類下一個 ×' + sb + '。'
+        }),
+        el('p', {
+          class: 'qb-weight__hint',
+          text: '唔啱可以撳「🎲 重抽未交付」，或者切去「✋ 自選」自己長按揀；交付後先鎖定。'
+        })
+      ]);
     }
 
     function paint() {
       card.innerHTML = '';
-      const rec = clean(readBountyRecord(dayKey));
+      const rec = loadRecord();
+      const mode = rec.mode;
       const accepted = rec.accepted;
       const done = rec.done;
       const doneCount = accepted.filter(function (id) { return done.indexOf(id) >= 0; }).length;
@@ -1489,9 +1778,10 @@
       card.appendChild(el('h3', { class: 'daily__group-title' }, [
         el('span', { class: 'qb-badge qb-badge--bounty', 'aria-hidden': 'true', text: g.icon || '!' }),
         el('span', { text: g.title || '每日懸賞' }),
-        el('span', { class: 'qb-count', text: '已接 ' + accepted.length + ' / ' + required })
+        el('span', { class: 'qb-count', text: (mode === 'random' ? '已抽 ' : '已接 ') + accepted.length + ' / ' + required })
       ]));
       if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
+      card.appendChild(buildModeBar(mode));
 
       card.appendChild(el('div', { class: 'daily__bar' }, [
         el('div', { class: 'daily__bar-head' }, [
@@ -1538,7 +1828,7 @@
               proofKey: proofKey,
               title: it.text,
               tag: catLabel(it.cat),
-              metric: resolveMetric(it, g),
+              metric: resolveMetric(it, catOf(it.cat) || g),
               study: resolveStudy(it, catOf(it.cat), g),
               markDone: function (s) {
                 const r = s[dayKey];
@@ -1557,7 +1847,7 @@
           el('div', { class: 'qb-slot__main' }, [
             el('div', { class: 'qb-slot__top' }, [
               el('span', { class: 'qb-tag', text: catLabel(it.cat) }),
-              !isDone ? el('span', { class: 'qb-slot__state', text: '進行中' }) : null
+              !isDone ? el('span', { class: 'qb-slot__state', text: mode === 'random' ? '隨機抽中' : '進行中' }) : null
             ]),
             el('span', { class: 'daily__text', text: it.text })
           ]),
@@ -1572,7 +1862,9 @@
           ? '今日 ' + required + ' 個懸賞全部交付！'
           : (full
             ? required + ' 個槽位已滿，交付證明完成懸賞（交付後鎖定）。'
-            : '仲差 ' + (required - accepted.length) + ' 個槽位未接 —— 每日只有 ' + required + ' 個槽位，按住懸賞掣 1.5 秒接取。')
+            : (mode === 'random'
+              ? '仲差 ' + (required - accepted.length) + ' 個槽位未抽（隨機模式會自動補滿，亦可撳「🎲 重抽未交付」）。'
+              : '仲差 ' + (required - accepted.length) + ' 個槽位未接 —— 每日只有 ' + required + ' 個槽位，按住懸賞掣 1.5 秒接取。'))
       }));
 
       if (allDone) {
@@ -1587,7 +1879,8 @@
         ]));
       }
 
-      /* ── 懸賞池（分類篩選；按住 1.5 秒接取）── */
+      /* ── 自選模式：懸賞池（分類篩選；按住 1.5 秒接取）── */
+      if (mode === 'manual') {
       card.appendChild(el('div', { class: 'qb-pool__head' }, [
         el('h4', { class: 'qb-pool__title', text: (g.poolTitle || '懸賞池') + '（' + pool.length + '）' })
       ]));
@@ -1642,10 +1935,11 @@
               doneLabel: '鎖定中…',
               ariaLabel: '按住 1.5 秒接取：' + it.text,
               onComplete: function () {
-                const r = clean(readBountyRecord(dayKey));
+                const r = loadRecord();
+                r.mode = 'manual';
                 if (r.accepted.length >= required) return;
                 if (r.accepted.indexOf(it.id) < 0) r.accepted.push(it.id);
-                writeBountyRecord(dayKey, r);
+                writeBountyRecord(dayKey, clean(r));
                 paint();
               }
             });
@@ -1662,6 +1956,9 @@
       if (filter === 'all') catOrder.forEach(renderCat);
       else renderCat(filter);
       card.appendChild(list);
+      } else {
+        card.appendChild(buildWeightPanel());
+      }
 
       if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
     }
@@ -1769,7 +2066,9 @@
     return card;
   }
 
-  /* 其他週期（每週等）：沿用 periodKey / calcStreak，交付證明後鎖定 */
+  /* 其他週期（每週等）：沿用 periodKey / calcStreak；
+   * g.repeatable = true 時每項交付後可再交付（重複次數存 store.repeats，
+   * 第 2 次起 proofKey = base#2、base#3…，每次都獨立計 XP／時數）。 */
   function buildCycleGroup(g, cfg, api) {
     const cycle = g.cycle || 'daily';
     const gid = g.id || cycle;
@@ -1777,16 +2076,15 @@
     if (!items.length) return null;
     const key = periodKey(cycle, 0);
     const card = el('section', { class: 'daily__group qb-group', 'data-cycle': cycle });
-
-    function currentDone() {
-      const s = readTaskStore();
-      return Array.isArray(s[key]) ? s[key].slice() : [];
-    }
+    if (g.repeatable) card.dataset.repeatable = 'true';
 
     function paint() {
       card.innerHTML = '';
-      const done = currentDone();
-      const doneCount = items.filter(function (it) { return done.indexOf(it.id) >= 0; }).length;
+      const store = readTaskStore();
+      const counts = {};
+      items.forEach(function (it) { counts[it.id] = repeatCountFromStore(store, key, it.id); });
+      const done = items.filter(function (it) { return counts[it.id] > 0; }).map(function (it) { return it.id; });
+      const doneCount = done.length;
       const all = items.length > 0 && doneCount === items.length;
       card.classList.toggle('is-complete', all);
 
@@ -1796,6 +2094,7 @@
         el('span', { text: g.title || gid || '任務' }),
         el('span', { class: 'qb-count', text: doneCount + ' / ' + items.length })
       ]));
+      if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
 
       card.appendChild(el('div', { class: 'daily__bar' }, [
         el('div', { class: 'daily__bar-head' }, [
@@ -1816,26 +2115,42 @@
 
       const list = el('ul', { class: 'daily__list' });
       items.forEach(function (item) {
-        const isDone = done.indexOf(item.id) >= 0;
-        const proofKey = key + ':' + item.id;
-        const proof = api.getProof(proofKey);
+        const repeatable = item.repeatable !== undefined ? !!item.repeatable : !!g.repeatable;
+        const count = counts[item.id] || 0;
+        const isDone = count > 0;
+        const base = key + ':' + item.id;
+        const lastProof = count > 0 ? api.getProof(proofKeyFor(base, count)) : null;
+
         const body = el('span', { class: 'qb-item__body' }, [
           el('span', { class: 'daily__text', text: item.text })
         ]);
         if (item.note) body.appendChild(el('span', { class: 'qb-note', text: item.note }));
+        if (repeatable) {
+          body.appendChild(el('span', {
+            class: 'qb-repeat' + (count > 0 ? ' is-on' : ''),
+            text: count > 0 ? '🔁 已交付 ×' + count + ' · 可再交付' : '🔁 可重複交付'
+          }));
+        }
 
         let action;
-        if (isDone) {
+        if (isDone && !repeatable) {
           action = el('span', {
             class: 'qb-locked',
-            text: '🔒 已交付' + (proof ? ' · +' + proof.xp + ' XP' : '')
+            text: '🔒 已交付' + (lastProof ? ' · +' + lastProof.xp + ' XP' : '')
           });
         } else {
-          action = el('button', { type: 'button', class: 'qb-deliver', text: '交付' });
+          action = el('button', {
+            type: 'button',
+            class: 'qb-deliver' + (repeatable && count > 0 ? ' qb-deliver--repeat' : ''),
+            text: repeatable && count > 0 ? '再交付' : '交付'
+          });
           action.addEventListener('click', function () {
+            const cur = repeatCountFromStore(readTaskStore(), key, item.id);
+            const ordinal = cur + 1;
+            const pk = proofKeyFor(base, ordinal);
             api.askProof({
-              proofKey: proofKey,
-              title: item.text,
+              proofKey: pk,
+              title: item.text + (repeatable && ordinal > 1 ? '（第 ' + ordinal + ' 次）' : ''),
               tag: g.title || '',
               metric: resolveMetric(item, g),
               study: resolveStudy(item, null, g),
@@ -1843,20 +2158,27 @@
                 const arr = Array.isArray(s[key]) ? s[key] : [];
                 if (arr.indexOf(item.id) < 0) arr.push(item.id);
                 s[key] = arr;
+                if (repeatable) {
+                  if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
+                  s.repeats[base] = ordinal;
+                }
               },
               after: paint
             });
           });
         }
 
-        list.appendChild(el('li', { class: 'daily__item qb-row' + (isDone ? ' is-done' : '') }, [
+        list.appendChild(el('li', {
+          class: 'daily__item qb-row' + (isDone ? (repeatable ? ' is-repeat' : ' is-done') : ''),
+          dataset: { id: item.id }
+        }, [
           el('div', { class: 'qb-row__main' }, [body]),
           action
         ]));
       });
       card.appendChild(list);
 
-      const streak = calcStreak(readTaskStore(), cycle, items, all);
+      const streak = calcStreak(store, cycle, items, done);
       const doneBox = el('div', { class: 'daily__done', hidden: true }, [
         el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
         el('h4', { class: 'daily__done-title', text: g.doneTitle || '本週期任務完成' }),
@@ -1912,24 +2234,6 @@
     return map;
   }
 
-  function collectPeriodDone(cycle, itemId) {
-    const s = readTaskStore();
-    const prefix = cycle === 'weekly' ? 'weekly:' : (cycle === 'monthly' ? 'monthly:' : 'daily:');
-    const out = [];
-    Object.keys(s).forEach(function (k) {
-      if (k.indexOf(prefix) !== 0) return;
-      const arr = s[k];
-      if (!Array.isArray(arr)) return;
-      if (itemId && arr.indexOf(itemId) < 0) return;
-      out.push({
-        period: k.slice(prefix.length),
-        proof: (s.proofs && s.proofs[k + ':' + itemId]) || null
-      });
-    });
-    out.sort(function (a, b) { return a.period < b.period ? -1 : (a.period > b.period ? 1 : 0); });
-    return out;
-  }
-
   /* 將主線 item.auto 變成進度＋逐項清單（詳情視窗同卡片共用） */
   function describeMainItem(item, cfg) {
     const auto = (item && item.auto) || {};
@@ -1976,12 +2280,13 @@
       const cycle = (grp && grp.cycle) || 'weekly';
       const itemId = auto.item || '';
       const itemCfg = ((grp && grp.items) || []).filter(function (it) { return it.id === itemId; })[0] || null;
-      const list = collectPeriodDone(cycle, itemId || null);
+      const list = collectItemCompletions(cycle, itemId);
       sourceLabel = (grp && grp.title) || '每週任務';
       requirement = (itemCfg && itemCfg.text) || '每週任務';
       list.slice(0, target).forEach(function (rec, i) {
         slots.push({
-          text: '第 ' + (i + 1) + (unit ? ' ' + unit : ' 次') + ' · 完成於 ' + rec.period,
+          text: '第 ' + (i + 1) + (unit ? ' ' + unit : ' 次') + ' · 完成於 ' + rec.period +
+            (rec.total > 1 ? '（該週第 ' + rec.index + ' 次交付）' : ''),
           done: true,
           date: rec.period,
           proof: rec.proof,
@@ -1993,6 +2298,45 @@
           text: '第 ' + (slots.length + 1) + (unit ? ' ' + unit : ' 次') + ' · 未完成',
           done: false, date: '', proof: null, meta: ''
         });
+      }
+      slots = slots.slice(0, target);
+    } else if (kind === 'weeklyItems') {
+      /* 主線由指定嘅多個每週細項自動計：每項累計有交付就當完成（重複交付同一項唔會重複計）*/
+      const groups = cfg.groups || [];
+      const grp = groups.filter(function (g) { return (g.id || g.cycle) === auto.group; })[0] ||
+        groups.filter(function (g) { return (g.cycle || 'daily') === 'weekly'; })[0] || null;
+      const cycle = (grp && grp.cycle) || 'weekly';
+      const prefix = cycle === 'weekly' ? 'weekly:' : (cycle === 'monthly' ? 'monthly:' : 'daily:');
+      const ids = Array.isArray(auto.items) ? auto.items : [];
+      const itemCfgById = {};
+      ((grp && grp.items) || []).forEach(function (it) { itemCfgById[it.id] = it; });
+      const s = readTaskStore();
+      const keys = Object.keys(s).filter(function (k) { return k.indexOf(prefix) === 0; }).sort();
+      sourceLabel = (grp && grp.title) || '每週任務';
+      requirement = auto.requirement || '完成每週任務入面指定嘅細項';
+      ids.forEach(function (id) {
+        let first = null;
+        for (let ki = 0; ki < keys.length; ki++) {
+          const k = keys[ki];
+          if (repeatCountFromStore(s, k, id) > 0) {
+            first = {
+              period: k.slice(prefix.length),
+              proof: (s.proofs && s.proofs[k + ':' + id]) || null
+            };
+            break;
+          }
+        }
+        const cfgIt = itemCfgById[id] || null;
+        slots.push({
+          text: (cfgIt && cfgIt.text) || id,
+          done: !!first,
+          date: first ? first.period : '',
+          proof: first ? first.proof : null,
+          meta: first ? proofMeta(first.proof) : ''
+        });
+      });
+      while (slots.length < target) {
+        slots.push({ text: '（未加入嘅細項）', done: false, date: '', proof: null, meta: '' });
       }
       slots = slots.slice(0, target);
     } else if (kind === 'dailyDays') {

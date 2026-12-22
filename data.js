@@ -684,18 +684,25 @@ const SITE_DATA = {
    *  任務欄（Study Room 每日任務）
    * ----------------------------------------------------------------------
    *  模仿遊戲任務欄，分四類：
-   *    [!] 每日懸賞（bounty）  —— 由 pool 長按接取（每日 3 個槽位），香港每日 00:00 重置
+   *    [!] 每日懸賞（bounty）  —— 預設加權隨機模式：每日按權重自動抽 3 個槽位；
+   *                                撳「自選」可以改返手動長按接取（每日 3 個槽位），
+   *                                香港每日 00:00 重置。越近完成過，下次抽中權重越低。
    *    [★] 主線任務（main）    —— 長期大目標，唔可以手動交付；進度由每日懸賞／每週任務
    *                                自動計算（item.auto），點入去可以睇詳情
    *    [?] 支線委託（side）    —— 零碎雜事，完成賺金幣（reward）
-   *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重置
+   *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重置；每項可重複交付（再做再賺 XP）
    *
    *  ✏️ 改任務：直接改下面各陣列；id 定了不要改（改了舊進度會失效）。
-   *  懸賞池 `bounty.pool` 每項：{ id, cat, text, metric?, subject?, studyMin? }，cat 對應 bounty.cats[].id。
+   *  懸賞池 `bounty.pool` 每項：{ id, cat, text, metric?, subject?, studyMin?, weight? }，
+   *  cat 對應 bounty.cats[].id；weight 選填（預設 1），cat.weight 係分類基準權重。
+   *  bounty.weighting = 隨機模式權重：昨日完成過 ×yesterdayFactor，每遠一日未回復部分
+   *  ×decay（逐步回升到 1）；近 recentDays 日重複完成再 ×recentPenalty；從未完成 ×neverBonus；
+   *  同一次抽之中，同分類下一個 ×sameBatchPenalty。
    *  metric = 交付證明要填嘅硬指標：{ q, unit, base, per }（XP = base + 數字 × per）。
    *  唔寫就 fallback 去 cat.metric / group.metric；全部都可以逐項 override。
    *  studyMin = 完成任務時自動寫入 Study Room 打卡紀錄嘅分鐘數（0 = 唔計）；
    *  subject = 對應 studyRoom.subjects 嘅科目名（唔寫就跟 cat.subject / group.subject）。
+   *  每週 group 設 repeatable: true → 每項交付後可以再交付，次數記喺 store.repeats。
    *  ──────────────────────────────────────────────────────────────────── */
   dailyTasks: {
     kicker: 'QUEST BOARD',
@@ -711,8 +718,18 @@ const SITE_DATA = {
       kicker: 'DAILY QUESTS',
       title: '每日懸賞',
       icon: '!',
-      description: '每日固定刷新嘅例行公事，加埋歷史 11 本書、中文 16 篇範文。每日只有 3 個槽位，接咗就佔住；交付證明先算完成。',
+      description: '每日 3 個懸賞槽位：預設「隨機」按權重自動抽（越近完成過越難再抽中，未做過會加權）；亦可切去「自選」長按接取。交付證明賺 XP，做完計入溫習時數。',
       acceptCount: 3,
+      /* 隨機模式權重（詳見上面說明）*/
+      weighting: {
+        yesterdayFactor: 0.15, // 昨日完成過：權重 ×0.15
+        decay: 0.72,           // 每遠一日，未回復部分 ×0.72（2 日前 ≈0.39、3 日前 ≈0.56…逐步回升到 1）
+        recentDays: 7,         // 近 7 日計重複次數
+        recentPenalty: 0.8,    // 近 7 日每多完成一次，再 ×0.8
+        neverBonus: 1.25,      // 從未完成過：×1.25
+        sameBatchPenalty: 0.55,// 同一日抽到同分類之後，再抽同分類 ×0.55
+        minWeight: 0.01        // 權重下限
+      },
       poolTitle: '懸賞池',
       doneTitle: '今日 3 個懸賞全清！',
       doneText: '每日懸賞全部交付，連續紀錄繼續保持。',
@@ -720,15 +737,14 @@ const SITE_DATA = {
       streakUnit: '天',
       resetHint: '每日香港時間 00:00 重置（槽位、已接同交付紀錄會清空）',
       cats: [
-        { id: 'routine', label: '例行', subject: '英文', studyMin: 15 },
-        { id: 'history', label: '歷史', metric: { q: '今日溫習咗幾多頁？', unit: '頁', base: 12, per: 1 }, subject: '歷史', studyMin: 20 },
-        { id: 'chinese', label: '中文範文', metric: { q: '今日溫習咗幾多頁／題？', unit: '頁', base: 12, per: 1 }, subject: '中文', studyMin: 20 }
+        { id: 'routine', label: '例行', weight: 1.8, subject: '英文', studyMin: 15 },
+        { id: 'history', label: '歷史', weight: 1.15, metric: { q: '今日溫習咗幾多頁？', unit: '頁', base: 12, per: 1 }, subject: '歷史', studyMin: 20 },
+        { id: 'chinese', label: '中文範文', weight: 1, metric: { q: '今日溫習咗幾多頁／題？', unit: '頁', base: 12, per: 1 }, subject: '中文', studyMin: 20 }
       ],
       pool: [
-        /* ── 例行公事 ── */
+        /* ── 例行公事（DSE 試題已搬去每週任務做細項）── */
         { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 }, studyMin: 15 },
         { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 }, studyMin: 15 },
-        { id: 'routine-dse-paper', cat: 'routine', text: '做一份 DSE 歷屆試題', metric: { q: '今日做咗幾多題？', unit: '題', base: 15, per: 1 }, subject: '其他', studyMin: 45 },
 
         /* ── 歷史 11 本書，每本一個懸賞 ── */
         { id: 'hist-ww1',        cat: 'history', text: '溫習歷史：《第一次世界大戰》' },
@@ -785,13 +801,22 @@ const SITE_DATA = {
         },
         {
           id: 'main-eng-10', text: '英文：完成 10 篇 Paper 2 作文',
-          note: '每週任務完成一篇作文就自動 +1',
+          note: '每週任務完成一篇作文就自動 +1（每週任務可重複交付，一週寫幾篇計幾篇）',
           auto: { kind: 'weeklyPeriods', group: 'weekly', item: 'eng-essay', target: 10, unit: '篇' }
         },
         {
-          id: 'main-dse-papers', text: 'DSE：完成各科歷屆試題第一輪',
-          note: '每日懸賞「做一份 DSE 歷屆試題」每完成一次就自動 +1',
-          auto: { kind: 'dailyDays', id: 'routine-dse-paper', target: 10, unit: '份' }
+          id: 'main-dse-papers', text: 'DSE：完成各科歷屆試題第一輪（由最近年份開始）',
+          note: '每週任務嘅 10 個 DSE 細項（由 2026／2025 最近年份開始）每完成一份就自動 +1',
+          auto: {
+            kind: 'weeklyItems', group: 'weekly', target: 10, unit: '份',
+            requirement: '完成每週任務入面 10 個 DSE 細項（英文／數學／歷史／旅遊與款待，由最近年份開始）',
+            items: [
+              'dse-2026-ths-p1', 'dse-2026-ths-p2',
+              'dse-2025-eng-p1', 'dse-2025-math-p1', 'dse-2025-math-p2',
+              'dse-2025-hist-comp', 'dse-2025-ths-comp',
+              'dse-2024-math-p1', 'dse-2024-math-p2', 'dse-2024-hist-comp'
+            ]
+          }
         }
       ]
     },
@@ -823,18 +848,32 @@ const SITE_DATA = {
       {
         id: 'weekly',
         cycle: 'weekly',
+        repeatable: true,
         kicker: 'WEEKLY QUEST',
         title: '每週任務',
         icon: '🗓️',
+        description: '每週一重置；每項都可以重複交付（再做會再計 XP 同時數）。DSE 細項跟 DSE 試卷庫「由最近年份開始」，每份一項。',
         doneTitle: '本週溫習完成',
-        doneText: '這星期的任務都清掉了。',
+        doneText: '這星期的任務都清掉了（想再練可以繼續重複交付）。',
         streakUnit: '週',
-        resetHint: '每週一香港時間 00:00 自動重置；交付後鎖定',
+        resetHint: '每週一香港時間 00:00 自動重置；每項可重複交付，交付後唔會鎖定',
         metric: { q: '篇作文寫咗幾多字？', unit: '字', base: 20, per: 0.1 },
         subject: '英文',
         studyMin: 45,
         items: [
-          { id: 'eng-essay', text: '每週：寫一篇英文 Part A + Part B 作文' }
+          { id: 'eng-essay', text: '每週：寫一篇英文 Part A + Part B 作文', note: '可重複交付：一週寫多篇會逐篇計 XP 同時數，主線「英文 10 篇」亦逐篇 +1' },
+
+          /* ── DSE 細項：由最近年份開始，10 份 = 第一輪（對應 DSE 試卷庫）── */
+          { id: 'dse-2026-ths-p1', text: '每週 DSE：2026 旅遊與款待 卷一', note: '最新年份 · 卷一', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '旅遊與款待', studyMin: 45 },
+          { id: 'dse-2026-ths-p2', text: '每週 DSE：2026 旅遊與款待 卷二', note: '最新年份 · 卷二', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '旅遊與款待', studyMin: 45 },
+          { id: 'dse-2025-eng-p1', text: '每週 DSE：2025 英文 Paper 1 閱讀', note: 'Reading Passage（對埋 Marking Scheme）', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '英文', studyMin: 60 },
+          { id: 'dse-2025-math-p1', text: '每週 DSE：2025 數學 P1', note: '2025 · Paper 1', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 60 },
+          { id: 'dse-2025-math-p2', text: '每週 DSE：2025 數學 P2', note: '2025 · Paper 2', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 45 },
+          { id: 'dse-2025-hist-comp', text: '每週 DSE：2025 歷史 綜合卷', note: '2025 · 整份試卷', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '歷史', studyMin: 90 },
+          { id: 'dse-2025-ths-comp', text: '每週 DSE：2025 旅遊與款待 綜合卷', note: '2025 · 卷一＋卷二（C 卷）', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '旅遊與款待', studyMin: 90 },
+          { id: 'dse-2024-math-p1', text: '每週 DSE：2024 數學 P1', note: '2024 · Paper 1', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 60 },
+          { id: 'dse-2024-math-p2', text: '每週 DSE：2024 數學 P2', note: '2024 · Paper 2', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 45 },
+          { id: 'dse-2024-hist-comp', text: '每週 DSE：2024 歷史 綜合卷', note: '2024 · 整份試卷', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '歷史', studyMin: 90 }
         ]
       }
     ]
