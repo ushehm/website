@@ -1375,6 +1375,38 @@ study-room-sync bucket → study-room/logs.json
 `english/progress.json`，**電腦同 iPad 同步**。Worker 有 `/store` 端點，
 用白名單 key 限制，防止路徑遍歷。
 
+## 自訂任務（相片憑證 + AI 文字紀錄）— 環境已搭好，待做介面
+
+目標：一個**零輸入**上傳頁——用戶只係上傳／影一張相做完成憑證，唔使打任務名、唔使寫復盤；
+AI 睇圖判斷「今次做咗咩工作／行為」，自動寫成純文字紀錄永久保存。
+相片只係暫存，辨識完即刻刪（R2 lifecycle 3 日後備清除），所以 R2 唔會爆。
+
+### 已部署嘅環境（2026-12-22）
+
+- **R2**（沿用 `study-room-sync` bucket，Worker binding `STUDY_DATA`）：
+  - 暫存相片：`temp-proofs/YYYY-MM-DD/<HHmmss>-<proofId>.jpg`
+  - 永久文字：`records/YYYY/MM/DD/<HHmmss>-<proofId>.json`（JSON，入面 `text` 係紀錄）
+  - R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，3 日後自動到期刪除。
+- **Worker**（`api/worker.js`，`study-room-sync.ciall0.workers.dev`）新增端點：
+  - `POST /proofs/upload`（raw 壓縮 JPEG，≤ 2 MB）、`GET /proofs/pending`、
+    `GET /proofs/image?key=...`、`POST /proofs/recognize`
+    （寫 `records/` + 即刻刪相；同一 key 重試冪等）、
+    `GET /records?limit=&date=`、`DELETE /records?id=`
+  - 認證：網頁用返 StudySync `Authorization: Bearer <token>`；
+    掃描 Agent 用 `X-Agent-Token`（Worker secret `AGENT_TOKEN`，本機副本喺
+    `api/.dev.vars`，已 gitignore）。原有 `/data`、`/store`、`/media` 唔受影響。
+  - 冇 Origin 嘅伺服器對伺服器請求而家有 token 就過（瀏覽器 Origin 白名單照舊）。
+- **工具**（`tools/custom-task-agent/`）：
+  - `smoke-test.mjs`：API 端到端測試（已全部 PASS）
+  - `pull.mjs` + `submit.mjs`：模式 A——WorkBuddy 国内版定時 Agent 用 Hy4 看圖
+    （下載 pending 相片 → Agent 睇圖寫文字 → 提交，用 WorkBuddy 簽到積分）
+  - `scan.mjs`：模式 B——全自動呼叫 OpenAI 兼容看圖模型（騰訊雲 TokenHub Hy4；
+    喺 `tools/custom-task-agent/.env` 填 `VISION_API_KEY` 後可用，已用 `--mock` 驗證流程）
+  - 詳細 API、格式、WorkBuddy 定時任務 prompt 同待辦清單：
+    **`tools/custom-task-agent/README.md`**
+- **未做（交其他 Agent）**：`custom-task.html` 零輸入上傳頁（前端 canvas 壓縮 JPEG）、
+  文字紀錄時間線頁、WorkBuddy 国内版定時掃描任務設定。
+
 ## 休息區（`rest.html`）
 
 溫習中轉頁 `study.html` 的專區卡片多咗一張「**♪ 休息區**」（卡尾隔籬就係「⚒ 工作區」），

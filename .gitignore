@@ -30,3 +30,10 @@ desktop.ini
 # wrangler 本機登入快取（含帳號資訊，不入 git）
 .wrangler/
 api/.wrangler/
+
+# 本機秘密：自訂任務 Agent token（AGENT_TOKEN）、AI API key 等，絕對唔入 git
+.dev.vars
+api/.dev.vars
+tools/custom-task-agent/.env
+tools/custom-task-agent/.dev.vars
+tools/custom-task-agent/.work/
