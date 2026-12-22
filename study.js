@@ -767,51 +767,273 @@
     return out;
   }
 
-  function normBountyRec(r) {
+  /* ── 每日懸賞槽位模型（v10）─────────────────────────────────────────────
+   * 每個槽位：{ id, state: 'locked' | 'editable', origin: 'random' | 'manual', at }
+   *  - 狀態規則：任務未完成（0 次交付）＝ locked（🔒 鎖定、不可修改）；完成過至少 1 次
+   *    ＝ editable（🔓 可修改，可以繼續原先任務或者換其他任務）。
+   *    state 每次讀取都由當日交付次數即時校正（完成即自動解鎖、未完成強制鎖定），
+   *    所以重複完成、重複解鎖（idempotent）、離線同步都唔會出現矛盾狀態。
+   *  - at：槽位最後一次操作時間（本地用嚴格遞增 nextBountyAt）；雲端合併逐格
+   *    last-write-wins（at 大者勝；同 at 時 editable 優先，再以 id／origin 決定，
+   *    冇隨機性、commutative、idempotent）。冇 at 嘅舊紀錄 fallback 用紀錄 at。
+   *  - origin：manual＝自選接取（切返隨機／重抽都會保留）；random＝隨機抽出。
+   *  - 紀錄保留 accepted / manual 鏡像（畀連續紀錄同舊程式讀），done 永久 union：
+   *    更換槽位都唔會抹走今日已完成嘅歷史、XP 同 proof。
+   * ──────────────────────────────────────────────────────────────────────── */
+  function bountyRequired() {
+    return (+(D && D.dailyTasks && D.dailyTasks.bounty && D.dailyTasks.bounty.acceptCount)) || 3;
+  }
+  function bountyMaxTimes(g) {
+    const v = g && g.maxCompletions;
+    return (v !== undefined && v !== null && isFinite(+v) && +v >= 1) ? Math.floor(+v) : 3;
+  }
+  function bountyLimitFor(g, id) {
+    const pool = (g && g.pool) || [];
+    const it = pool.filter(function (x) { return x.id === id; })[0];
+    const v = it && it.maxCompletions;
+    return (v !== undefined && v !== null && isFinite(+v) && +v >= 1) ? Math.floor(+v) : bountyMaxTimes(g);
+  }
+  function blankBountySlot(at) {
+    return { id: null, state: 'locked', origin: '', at: Number(at) || 0 };
+  }
+  function nextBountyAt(prev) {
+    /* 單機嚴格遞增：即使同一毫秒連續操作（連環更換／重複交付）都排到先後次序 */
+    return Math.max(Date.now(), (Number(prev) || 0) + 1);
+  }
+  function uniqueStrings(v) {
+    const out = [], seen = {};
+    if (!Array.isArray(v)) return out;
+    v.forEach(function (x) {
+      if (typeof x !== 'string' || !x || seen[x]) return;
+      seen[x] = true; out.push(x);
+    });
+    return out;
+  }
+  function syncBountyDerived(rec) {
+    rec.accepted = [];
+    rec.manual = [];
+    (rec.slots || []).forEach(function (s) {
+      if (!s || !s.id) return;
+      rec.accepted.push(s.id);
+      if (s.origin === 'manual') rec.manual.push(s.id);
+    });
+    return rec;
+  }
+
+  /* 結構解析（唔睇交付次數）：兼容 v9 前只有 accepted / manual 嘅舊紀錄 */
+  function parseBountyRec(r, required) {
+    const req = Math.max(1, Math.floor(+required) || 3);
+    const slots = [];
     if (!r || typeof r !== 'object' || Array.isArray(r)) {
-      return { accepted: [], done: [], manual: [], mode: '', at: 0 };
+      for (let i = 0; i < req; i++) slots.push(blankBountySlot(0));
+      const empty = { slots: slots, done: [], mode: '', at: 0, _dirty: false };
+      return syncBountyDerived(empty);
     }
-    const accepted = Array.isArray(r.accepted) ? r.accepted.filter(function (x) { return typeof x === 'string'; }) : [];
-    const done = Array.isArray(r.done) ? r.done.filter(function (x) { return typeof x === 'string'; }) : [];
-    const manual = Array.isArray(r.manual)
-      ? r.manual.filter(function (x) { return typeof x === 'string'; })
-      : ((r.mode === 'manual' || !r.mode) ? accepted.slice() : []);
-    return {
-      accepted: accepted, done: done, manual: manual,
-      mode: (r.mode === 'random' || r.mode === 'manual') ? r.mode : '',
-      at: Number(r.at) || 0
-    };
+    const at = Number(r.at) || 0;
+    const mode = (r.mode === 'random' || r.mode === 'manual') ? r.mode : '';
+    const done = uniqueStrings(r.done);
+    const acceptedRaw = uniqueStrings(r.accepted);
+    const manualRaw = Array.isArray(r.manual)
+      ? uniqueStrings(r.manual)
+      : ((r.mode === 'manual' || !r.mode) ? acceptedRaw.slice() : []);
+    let dirty = false;
+    if (!Array.isArray(r.slots)) {
+      dirty = true;
+      for (let i = 0; i < req; i++) {
+        const id = acceptedRaw[i] || null;
+        let origin = '';
+        if (id) origin = manualRaw.indexOf(id) >= 0 ? 'manual' : (mode === 'random' ? 'random' : 'manual');
+        slots.push({ id: id, state: 'locked', origin: origin, at: id ? at : 0 });
+      }
+    } else {
+      if (r.slots.length !== req) dirty = true;
+      for (let i = 0; i < req; i++) {
+        const raw = r.slots[i];
+        if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+          if (raw !== undefined && raw !== null) dirty = true;
+          slots.push(blankBountySlot(0));
+          continue;
+        }
+        if (raw.id !== null && raw.id !== undefined && typeof raw.id !== 'string') dirty = true;
+        const id = (typeof raw.id === 'string' && raw.id) ? raw.id : null;
+        let state = raw.state === 'editable' ? 'editable' : 'locked';
+        if (raw.state !== 'editable' && raw.state !== 'locked') dirty = true;
+        let origin = raw.origin === 'manual' ? 'manual' : (raw.origin === 'random' ? 'random' : '');
+        if (raw.origin !== '' && raw.origin !== 'manual' && raw.origin !== 'random') dirty = true;
+        let sat = Number(raw.at) || 0;
+        if (!id) {
+          state = 'locked';
+          if (origin) dirty = true;
+          origin = '';
+        } else if (!origin) {
+          origin = manualRaw.indexOf(id) >= 0 ? 'manual' : (mode === 'manual' || !mode ? 'manual' : 'random');
+          dirty = true;
+        }
+        slots.push({ id: id, state: state, origin: origin, at: sat });
+      }
+    }
+    if (Array.isArray(r.done) && done.length !== r.done.length) dirty = true;
+    const seen = {};
+    for (let i = 0; i < slots.length; i++) {
+      const sl = slots[i];
+      if (!sl.id) continue;
+      if (seen[sl.id]) { dirty = true; slots[i] = blankBountySlot(sl.at); }
+      else seen[sl.id] = true;
+    }
+    const out = { slots: slots, done: done, mode: mode, at: at, _dirty: dirty };
+    return syncBountyDerived(out);
+  }
+
+  function bountySlotRank(sl) {
+    const x = sl || blankBountySlot(0);
+    return [
+      Number(x.at) || 0,
+      x.state === 'editable' ? 1 : 0,
+      x.id || '',
+      x.origin === 'manual' ? 2 : (x.origin === 'random' ? 1 : 0)
+    ];
+  }
+  /* 逐格 LWW：at 大者勝；同 at 揀 editable，再以 id／origin 決定（完全順序，無隨機） */
+  function pickBountySlot(a, b) {
+    const x = a || blankBountySlot(0), y = b || blankBountySlot(0);
+    const rx = bountySlotRank(x), ry = bountySlotRank(y);
+    for (let i = 0; i < rx.length; i++) {
+      if (rx[i] > ry[i]) return x;
+      if (rx[i] < ry[i]) return y;
+    }
+    return x;
   }
 
   function mergeBountyRecords(a, b, required) {
     if (!a && !b) return null;
-    const x = normBountyRec(a), y = normBountyRec(b);
-    const useY = y.at > x.at;
-    const newer = useY ? y : x;
-    const older = useY ? x : y;
-    /* accepted（當日槽位）係可變狀態：切模式／重抽會刻意放走隨機未交付項目，
-     * 所以要跟最新一次操作（at）嗰邊，唔可以盲目 union（否則舊雲端會將佢哋復活）。
-     * 兩邊都冇 at（舊資料）先 union 保底。done 就永遠 union 唔會漏進度；
-     * manual（自選必做）亦永久保留。 */
-    const baseAccepted = (x.at === 0 && y.at === 0)
-      ? mergeIdUnion(x.accepted, y.accepted)
-      : newer.accepted.slice();
+    const req = Math.max(1, Math.floor(+required) || bountyRequired());
+    const x = parseBountyRec(a, req), y = parseBountyRec(b, req);
+    const slots = [];
+    for (let i = 0; i < req; i++) slots.push(pickBountySlot(x.slots[i], y.slots[i]));
+    /* 兩部裝置並發將同一 id 換入唔同槽位：保留較新嗰格，另一格清空（唔影響 done 歷史） */
+    const winners = {};
+    for (let i = 0; i < slots.length; i++) {
+      const sl = slots[i];
+      if (!sl.id) continue;
+      if (winners[sl.id] === undefined) { winners[sl.id] = i; continue; }
+      const j = winners[sl.id];
+      const keep = pickBountySlot(sl, slots[j]);
+      const dropIdx = (keep === sl) ? j : i;
+      const keepIdx = (keep === sl) ? i : j;
+      slots[dropIdx] = blankBountySlot(slots[dropIdx].at);
+      slots[keepIdx] = { id: keep.id, state: keep.state, origin: keep.origin, at: keep.at };
+      winners[sl.id] = keepIdx;
+    }
     const done = mergeIdUnion(x.done, y.done);
-    let manual = mergeIdUnion(x.manual, y.manual);
-    let accepted = mergeIdUnion(baseAccepted, []);
-    done.concat(manual).forEach(function (id) { if (accepted.indexOf(id) < 0) accepted.push(id); });
-    /* 已交付同自選必做優先保留（截返做 required 個槽位） */
-    const must = accepted.filter(function (id) { return done.indexOf(id) >= 0 || manual.indexOf(id) >= 0; });
-    const rest = accepted.filter(function (id) { return must.indexOf(id) < 0; });
-    accepted = must.concat(rest);
-    if (required > 0 && accepted.length > required) accepted = accepted.slice(0, required);
-    const doneF = done.filter(function (id) { return accepted.indexOf(id) >= 0; });
-    manual = manual.filter(function (id) { return accepted.indexOf(id) >= 0; });
-    const mode = (newer.mode || older.mode) || '';
+    let mode;
+    if (x.at > y.at) mode = x.mode || y.mode;
+    else if (y.at > x.at) mode = y.mode || x.mode;
+    else if (x.mode === y.mode) mode = x.mode;
+    else mode = (x.mode && y.mode) ? 'manual' : (x.mode || y.mode);   /* 同時刻衝突取必做，順序無關 */
     const at = Math.max(x.at, y.at);
-    const out = { accepted: accepted, done: doneF, manual: manual, mode: mode };
+    const out = { slots: slots, done: done, mode: mode };
     if (at) out.at = at;
+    return syncBountyDerived(out);
+  }
+
+  function bountyCountToday(store, dayKey, id) {
+    const n = repeatCountFromStore(store, dayKey, id);
+    if (n > 0) return n;
+    const r = store && store[dayKey];
+    if (r && Array.isArray(r.done) && r.done.indexOf(id) >= 0) return 1;
+    return 0;
+  }
+  function latestBountyProofAt(store, dayKey, id) {
+    const proofs = store && store.proofs;
+    if (!proofs || typeof proofs !== 'object') return 0;
+    const base = dayKey + ':' + id;
+    let max = 0;
+    for (let n = 1; n < 1000; n++) {
+      const pr = proofs[proofKeyFor(base, n)];
+      if (!pr) break;
+      const t = Number(pr.at) || 0;
+      if (t > max) max = t;
+    }
+    return max;
+  }
+
+  /* 由 store 校正槽位狀態：完成過（count>0）→ editable；未完成 → locked（冪等） */
+  function normalizeBountyRecord(r, required, store, dayKey) {
+    const req = Math.max(1, Math.floor(+required) || 3);
+    const rec = parseBountyRec(r, req);
+    let dirty = !!rec._dirty;
+    const ref = store || {};
+    rec.slots = rec.slots.map(function (sl) {
+      if (!sl.id) return { id: null, state: 'locked', origin: '', at: Number(sl.at) || 0 };
+      let cnt = bountyCountToday(ref, dayKey, sl.id);
+      if (!cnt && rec.done.indexOf(sl.id) >= 0) cnt = 1;
+      const state = cnt > 0 ? 'editable' : 'locked';
+      let at = Number(sl.at) || 0;
+      if (state !== sl.state) {
+        dirty = true;
+        if (state === 'editable') {
+          const pa = latestBountyProofAt(ref, dayKey, sl.id);
+          if (pa > at) at = pa;
+        }
+        if (!at && rec.at) at = rec.at;
+      }
+      return { id: sl.id, state: state, origin: sl.origin || 'random', at: at };
+    });
+    rec._dirty = dirty;
+    return syncBountyDerived(rec);
+  }
+
+  /* 寫入格式（固定欄位；accepted / manual 鏡像由 slots 即時生成） */
+  function packBountyRecord(rec, prevAt, bumpAt) {
+    const req = bountyRequired();
+    const src = (rec && Array.isArray(rec.slots)) ? rec.slots : [];
+    const slots = [];
+    for (let i = 0; i < req; i++) {
+      const sl = src[i];
+      if (!sl || !sl.id) {
+        slots.push(blankBountySlot(sl ? sl.at : 0));
+      } else {
+        slots.push({
+          id: sl.id,
+          state: sl.state === 'editable' ? 'editable' : 'locked',
+          origin: sl.origin === 'manual' ? 'manual' : 'random',
+          at: Number(sl.at) || 0
+        });
+      }
+    }
+    const out = { slots: slots, accepted: [], manual: [] };
+    const seen = {};
+    slots.forEach(function (sl) {
+      if (!sl.id || seen[sl.id]) return;
+      seen[sl.id] = true;
+      out.accepted.push(sl.id);
+      if (sl.origin === 'manual') out.manual.push(sl.id);
+    });
+    out.done = uniqueStrings(rec && rec.done);
+    if (rec && (rec.mode === 'random' || rec.mode === 'manual')) out.mode = rec.mode;
+    out.at = bumpAt ? nextBountyAt(prevAt) : (Number(prevAt) || 0);
     return out;
+  }
+
+  /* 交付成功時呼叫：done／repeats 已寫入 store 後，自動解鎖對應槽位（重複完成保持 editable） */
+  function markBountyDone(store, dayKey, id, base, ord) {
+    const req = bountyRequired();
+    let raw = store[dayKey];
+    raw = (raw && typeof raw === 'object' && !Array.isArray(raw)) ? Object.assign({}, raw) : {};
+    raw.done = uniqueStrings(Array.isArray(raw.done) ? raw.done.concat([id]) : [id]);
+    if (!store.repeats || typeof store.repeats !== 'object') store.repeats = {};
+    store.repeats[base] = Math.max(Number(store.repeats[base]) || 0, ord);
+    const rec = normalizeBountyRecord(raw, req, store, dayKey);
+    const slot = rec.slots.filter(function (sl) { return sl.id === id; })[0];
+    const prevTop = Number(raw.at) || 0;
+    if (slot) {
+      slot.state = 'editable';   /* 完成 → 自動解鎖；重複完成／重複解鎖保持 editable */
+      const pr = store.proofs ? store.proofs[proofKeyFor(base, ord)] : null;
+      slot.at = Math.max(nextBountyAt(slot.at), Number(pr && pr.at) || 0);
+    }
+    const packed = packBountyRecord(rec, prevTop, true);
+    store[dayKey] = packed;
+    return packed;
   }
 
   /* 合併兩份 task store（唔會 mutate 兩邊；純資料合併） */
@@ -998,14 +1220,17 @@
    *      （越近完成過權重越低，昨日完成 ×yesterdayFactor；依日數逐步回升）自動抽滿；
    *      可切去「自選」長按 1.5 秒接取。自選接取（manual）係必做：切返隨機／重抽都保留；
    *      隨機抽中而未交付嘅先可以重抽換走。狀態存
-   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], manual: [id], mode, at }；
-   *      每項每日最多 maxCompletions 次（預設 3），交付次數存 repeats['bounty:YYYY-MM-DD:id']。
+   *      `bounty:YYYY-MM-DD` → { slots: [{ id, state:'locked'|'editable', origin, at }],
+   *      accepted, manual, done, mode, at }；每項每日最多 maxCompletions 次（預設 3），
+   *      次數存 repeats['bounty:YYYY-MM-DD:id']。槽位未完成 locked（不可修改）；
+   *      完成過至少 1 次即自動解鎖 editable（可繼續原任務或換其他任務）。
    *    - 主線／終極任務（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
    *      每週任務自動計進度，撳入去有詳情視窗。DSE 用 kind: 'dseMilestones'，按五科
    *      累計交付比例分 25%／50%／75%／100% 四階段，進度由每週試卷首次交付即時累計。
    *    - 支線（side）：永久保存；repeatable: true 每項可無限重複完成，次數存 repeats['side:id']。
    *    - 懸賞 / 支線：完成要經「交付證明」：填數字（XP = base + 數字 × per）
-   *      ＋ 一句話復盤或截圖，再右滑交付；懸賞做滿每日 3 次先鎖定，支線可無限再交付。
+   *      ＋ 一句話復盤或截圖，再右滑交付；懸賞槽位未完成 🔒 鎖定、完成後 🔓 可修改
+   *      （最多完成每日 maxCompletions 次）；支線可無限再交付。
    *    - 每週目錄（groups，repeatable: true + layout: 'catalog'）：每項交付後可再交付；
    *      第 2 次起 proofKey = `period:item#2`、`#3`…，次數存 `repeats[period:item]`；
    *      已交付過一次嘅項目會沉到列表最底 + 綠色邊框；總學習時數 = 全部項目 estMin 總和；
@@ -1193,33 +1418,16 @@
 
   function readBountyRecord(dayKey) {
     const s = readTaskStore();
-    const r = s[dayKey];
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return { accepted: [], done: [], manual: [], mode: '' };
-    const accepted = Array.isArray(r.accepted) ? r.accepted.slice() : [];
-    let manual;
-    if (Array.isArray(r.manual)) manual = r.manual.slice();
-    else manual = (r.mode === 'manual' || !r.mode) ? accepted.slice() : [];
-    return {
-      accepted: accepted,
-      done: Array.isArray(r.done) ? r.done.slice() : [],
-      manual: manual,
-      mode: (r.mode === 'random' || r.mode === 'manual') ? r.mode : ''
-    };
+    return normalizeBountyRecord(s[dayKey], bountyRequired(), s, dayKey);
   }
 
   function writeBountyRecord(dayKey, rec) {
     const s = readTaskStore();
-    const out = {
-      accepted: rec.accepted.slice(),
-      done: rec.done.slice(),
-      manual: Array.isArray(rec.manual)
-        ? rec.manual.filter(function (id) { return rec.accepted.indexOf(id) >= 0; })
-        : []
-    };
-    if (rec.mode === 'random' || rec.mode === 'manual') out.mode = rec.mode;
-    out.at = Date.now();
+    const prev = (s[dayKey] && typeof s[dayKey] === 'object') ? Number(s[dayKey].at) || 0 : 0;
+    const out = packBountyRecord(rec, prev, true);
     s[dayKey] = out;
     writeTaskStore(s);
+    return out;
   }
 
   /* ── 加權隨機：按完成歷史計權重 ─────────────────────────────────────────
@@ -1337,22 +1545,70 @@
   /* 隨機模式補滿槽位；releaseUndone = true 只放走「隨機抽中而未交付」嘅，
    * 已交付同自選接取（manual，必做）一律保留，重抽唔會換走。 */
   function fillRandomBounty(rec, g, dayKey, required, releaseUndone) {
-    const done = Array.isArray(rec.done) ? rec.done.slice() : [];
-    const manual = Array.isArray(rec.manual) ? rec.manual.slice() : [];
-    const acc0 = Array.isArray(rec.accepted) ? rec.accepted.slice() : [];
-    let accepted = releaseUndone
-      ? acc0.filter(function (id) { return done.indexOf(id) >= 0 || manual.indexOf(id) >= 0; })
-      : acc0.slice();
-    const need = Math.max(0, required - accepted.length);
-    if (need > 0) {
-      accepted = accepted.concat(drawBountyWeighted(g, dayKey, need, accepted));
-    }
-    return {
-      accepted: accepted,
-      done: done.filter(function (id) { return accepted.indexOf(id) >= 0; }),
-      manual: manual.filter(function (id) { return accepted.indexOf(id) >= 0; }),
-      mode: rec.mode || 'random'
+    const req = Math.max(1, Math.floor(+required) || 3);
+    const slots = (Array.isArray(rec.slots) ? rec.slots : []).slice(0, req).map(function (sl) {
+      if (!sl || typeof sl !== 'object') return blankBountySlot(0);
+      return { id: sl.id || null, state: sl.state === 'editable' ? 'editable' : 'locked',
+        origin: sl.origin === 'manual' ? 'manual' : (sl.origin === 'random' ? 'random' : ''), at: Number(sl.at) || 0 };
+    });
+    while (slots.length < req) slots.push(blankBountySlot(0));
+    const done = uniqueStrings(rec.done);
+    const store = readTaskStore();
+    const cnt = function (id) {
+      let n = bountyCountToday(store, dayKey, id);
+      if (!n && done.indexOf(id) >= 0) n = 1;
+      return n;
     };
+    let changed = false;
+
+    for (let i = 0; i < req; i++) {
+      const sl = slots[i];
+      if (!sl.id) continue;
+      const n = cnt(sl.id);
+      const isManual = sl.origin === 'manual';
+      if (releaseUndone && n <= 0 && !isManual) {
+        /* 重抽／切模式只放走「隨機抽中而未交付」；已完成／自選必做一律保留 */
+        slots[i] = blankBountySlot(nextBountyAt(sl.at));
+        changed = true;
+      } else if (n > 0 && sl.state !== 'editable') {
+        slots[i] = Object.assign({}, sl, { state: 'editable' });
+        changed = true;
+      } else if (n <= 0 && sl.state !== 'locked') {
+        slots[i] = Object.assign({}, sl, { state: 'locked' });
+        changed = true;
+      }
+    }
+
+    const used = {};
+    slots.forEach(function (sl) { if (sl.id) used[sl.id] = true; });
+    const exclude = Object.keys(used);
+    (g.pool || []).forEach(function (it) {
+      if (cnt(it.id) >= bountyLimitFor(g, it.id)) exclude.push(it.id);   /* 今日做滿嘅唔再抽入 */
+    });
+    const empties = [];
+    for (let i = 0; i < req; i++) { if (!slots[i].id) empties.push(i); }
+    if (empties.length) {
+      const drawn = drawBountyWeighted(g, dayKey, empties.length, exclude);
+      for (let k = 0; k < drawn.length; k++) {
+        const idx = empties[k], id = drawn[k];
+        if (!id || used[id] || !(g.pool || []).some(function (x) { return x.id === id; })) continue;
+        used[id] = true;
+        const base = slots[idx];
+        const n = cnt(id);
+        slots[idx] = {
+          id: id,
+          state: n > 0 ? 'editable' : 'locked',
+          origin: 'random',
+          at: nextBountyAt(base.at)
+        };
+        changed = true;
+      }
+    }
+    const out = {
+      slots: slots, done: done, mode: rec.mode || 'random',
+      _dirty: !!rec._dirty || changed
+    };
+    return syncBountyDerived(out);
   }
 
   function readIdList(key) {
@@ -1575,10 +1831,9 @@
     for (let i = 0; i < 2000; i++) {
       const key = 'bounty:' + ymd(hkParts(-i));
       const r = s[key];
-      const acc = (r && Array.isArray(r.accepted)) ? r.accepted : [];
-      const done = (r && Array.isArray(r.done)) ? r.done : [];
-      const complete = acc.length >= required &&
-        acc.every(function (id) { return done.indexOf(id) >= 0; });
+      /* 當日完成過至少 required 個唔同任務（更換槽位後 done 仍然保留，唔會打斷連續紀錄） */
+      const done = uniqueStrings(r && r.done);
+      const complete = done.length >= required;
       if (complete) { n++; continue; }
       if (i === 0) continue;   /* 今日未完成唔打斷之前嘅連續紀錄 */
       break;
@@ -2127,11 +2382,12 @@
     }, 30);
   }
 
-  /* [!] 每日懸賞卡：3 個槽位 + 懸賞池（長按接取；交付證明後鎖定） */
+  /* [!] 每日懸賞卡 v10：3 個槽位；未完成保持 🔒 鎖定（不可修改），
+   * 交付完成（≥1 次）即自動解鎖為 🔓 可修改：可以繼續原先任務（再交付，最多 maxCompletions 次），
+   * 或者撳「🔄 更換」自由揀其他任務（舊任務今日嘅 done／repeats／proof 永久保留）。 */
   function buildBountyCard(g, api) {
     const required = (+g.acceptCount) || 3;
-    const maxTimes = (g.maxCompletions !== undefined && isFinite(+g.maxCompletions) && +g.maxCompletions >= 1)
-      ? Math.floor(+g.maxCompletions) : 3;
+    const maxTimes = bountyMaxTimes(g);
     const cats = g.cats || [];
     const pool = g.pool || [];
     const poolById = {};
@@ -2154,64 +2410,80 @@
 
     /* 某項懸賞今日已交付次數：repeats['bounty:日:item'] 同 proofs（#2、#3…）；舊資料 done 保底 1 次 */
     function countOf(rec, id) {
-      let n = repeatCountFromStore(readTaskStore(), dayKey, id);
+      let n = bountyCountToday(readTaskStore(), dayKey, id);
       if (!n && rec && Array.isArray(rec.done) && rec.done.indexOf(id) >= 0) n = 1;
       return Math.min(limitOf(poolById[id]), Math.max(0, n));
     }
 
+    /* 槽位清理：夾走唔存在／重複 id（清空該格，保留 at 令合併睇到次序）；狀態由次數校正 */
     function clean(rec) {
-      /* 夾走唔存在或重複嘅懸賞 id；舊資料多過槽位數就截走（優先保留已交付／自選必做） */
+      const src = (rec && Array.isArray(rec.slots)) ? rec.slots : [];
+      let dirty = !!(rec && rec._dirty);
+      const slots = [];
       const seen = {};
-      let acc = (rec.accepted || []).filter(function (id) {
-        if (!poolById[id] || seen[id]) return false;
-        seen[id] = true;
-        return true;
-      });
-      let done = (rec.done || []).filter(function (id) { return acc.indexOf(id) >= 0; });
-      let manual = (rec.manual || []).filter(function (id) { return acc.indexOf(id) >= 0; });
-      if (acc.length > required) {
-        const must = acc.filter(function (id) { return done.indexOf(id) >= 0 || manual.indexOf(id) >= 0; });
-        const rest = acc.filter(function (id) { return must.indexOf(id) < 0; });
-        acc = must.concat(rest).slice(0, required);
-        done = done.filter(function (id) { return acc.indexOf(id) >= 0; });
-        manual = manual.filter(function (id) { return acc.indexOf(id) >= 0; });
+      for (let i = 0; i < required; i++) {
+        const raw = src[i];
+        let sl;
+        if (!raw || typeof raw !== 'object') sl = blankBountySlot(0);
+        else {
+          sl = {
+            id: raw.id || null,
+            state: raw.state === 'editable' ? 'editable' : 'locked',
+            origin: raw.origin === 'manual' ? 'manual' : (raw.origin === 'random' ? 'random' : ''),
+            at: Number(raw.at) || 0
+          };
+        }
+        if (!sl.id) { slots.push({ id: null, state: 'locked', origin: '', at: sl.at }); continue; }
+        if (!poolById[sl.id] || seen[sl.id]) {
+          dirty = true;
+          slots.push({ id: null, state: 'locked', origin: '', at: sl.at });
+          continue;
+        }
+        seen[sl.id] = true;
+        if (!sl.origin) { sl.origin = (rec.mode === 'manual') ? 'manual' : 'random'; dirty = true; }
+        const st = countOf(rec, sl.id) > 0 ? 'editable' : 'locked';
+        if (st !== sl.state) { sl.state = st; dirty = true; }
+        slots.push({ id: sl.id, state: st, origin: sl.origin, at: sl.at });
       }
-      return {
-        accepted: acc,
-        done: done,
-        manual: manual,
-        mode: (rec.mode === 'random' || rec.mode === 'manual') ? rec.mode : ''
-      };
+      const done = uniqueStrings(rec && rec.done);
+      if (rec && Array.isArray(rec.done) && done.length !== rec.done.length) dirty = true;
+      const out = { slots: slots, done: done, mode: rec ? rec.mode : '', _dirty: dirty };
+      return syncBountyDerived(out);
     }
 
-    /* 讀今日紀錄；冇 mode 就按情況推斷（已有手動接取 → manual，否則跟偏好）*/
+    /* 讀今日紀錄（自動校正解鎖狀態）；需要時遷移舊格式／補抽隨機空槽 */
     function loadRecord() {
       let rec = clean(readBountyRecord(dayKey));
       if (rec.mode !== 'random' && rec.mode !== 'manual') {
         rec.mode = rec.accepted.length ? 'manual' : readBountyModePref();
       }
-      if (rec.mode === 'random' && rec.accepted.length < required) {
-        const filled = clean(fillRandomBounty(rec, g, dayKey, required, false));
-        filled.mode = 'random';
-        writeBountyRecord(dayKey, filled);
-        rec = filled;
+      if (rec.mode === 'random') {
+        const before = JSON.stringify(rec.slots);
+        rec = clean(fillRandomBounty(rec, g, dayKey, required, false));
+        rec.mode = 'random';
+        if (before !== JSON.stringify(rec.slots)) rec._dirty = true;
+      }
+      if (rec._dirty) {
+        writeBountyRecord(dayKey, rec);
+        rec._dirty = false;
       }
       return rec;
     }
 
     /* 切換模式：
-     *  - 切去自選：保留已交付 + 自選必做；放走隨機抽中而未交付嘅。
-     *  - 切去隨機：保留已交付 + 自選必做（唔會唔見！）；再用加權隨機補滿空槽。 */
+     *  - 切去自選：保留已完成（可修改）＋自選必做；放走隨機抽中而未交付／未解鎖嘅。
+     *  - 切去隨機：保留已完成＋自選必做（唔會唔見！）；再用加權隨機補滿空槽。 */
     function setMode(next) {
       let rec = loadRecord();
       rec.mode = next;
       if (next === 'manual') {
-        rec = clean({
-          accepted: rec.accepted.filter(function (id) {
-            return rec.done.indexOf(id) >= 0 || rec.manual.indexOf(id) >= 0;
-          }),
-          done: rec.done, manual: rec.manual, mode: 'manual'
+        rec.slots = rec.slots.map(function (sl) {
+          if (!sl.id) return sl;
+          const cnt = countOf(rec, sl.id);
+          if (cnt > 0 || sl.origin === 'manual') return sl;
+          return blankBountySlot(nextBountyAt(sl.at));
         });
+        syncBountyDerived(rec);
       } else {
         rec = clean(fillRandomBounty(rec, g, dayKey, required, true));
         rec.mode = 'random';
@@ -2227,6 +2499,233 @@
       rec.mode = 'random';
       writeBountyRecord(dayKey, rec);
       paint();
+    }
+
+    /* 更換已完成（已解鎖）槽位：只准換入存在、未喺其他槽位、今日未做滿嘅任務。
+     * 每次都由最新 store 重新驗證（防止同步／並發修改後用舊狀態換入）。 */
+    function replaceSlot(index, newId, newOrigin) {
+      const rec = loadRecord();
+      if (index < 0 || index >= required) return { ok: false, error: '槽位唔存在。' };
+      const slot = rec.slots[index];
+      if (!slot || !slot.id) return { ok: false, error: '呢個槽位係空嘅。' };
+      if (countOf(rec, slot.id) <= 0) {
+        return { ok: false, error: '任務未完成，槽位保持鎖定，暫時唔可以修改。' };
+      }
+      const item = poolById[newId];
+      if (!item) return { ok: false, error: '搵唔到呢項懸賞。' };
+      if (newId === slot.id) return { ok: false, error: '呢個槽位已經係同一項任務。' };
+      for (let i = 0; i < required; i++) {
+        if (i !== index && rec.slots[i] && rec.slots[i].id === newId) {
+          return { ok: false, error: '呢項任務已經喺另一個槽位。' };
+        }
+      }
+      const lim = limitOf(item);
+      const newCnt = countOf(rec, newId);
+      if (newCnt >= lim) {
+        return { ok: false, error: '呢項任務今日已經完成 ' + lim + ' 次（已做滿），唔可以再換入。' };
+      }
+      const changed = {
+        id: newId,
+        state: newCnt > 0 ? 'editable' : 'locked',
+        origin: newOrigin === 'random' ? 'random' : 'manual',
+        at: nextBountyAt(slot.at)
+      };
+      rec.slots[index] = changed;
+      syncBountyDerived(rec);
+      writeBountyRecord(dayKey, rec);
+      paint();
+      return { ok: true, rec: rec, slot: changed };
+    }
+
+    /* 隨機模式「🎲 隨機抽一個」更換：加權抽一個唔喺槽位、未做滿嘅任務 */
+    function randomReplace(index) {
+      const rec = loadRecord();
+      if (index < 0 || index >= required) return { ok: false, error: '槽位唔存在。' };
+      const slot = rec.slots[index];
+      if (!slot || !slot.id) return { ok: false, error: '呢個槽位係空嘅。' };
+      if (countOf(rec, slot.id) <= 0) {
+        return { ok: false, error: '任務未完成，槽位保持鎖定，暫時唔可以修改。' };
+      }
+      const exclude = [];
+      rec.slots.forEach(function (sl) { if (sl.id) exclude.push(sl.id); });
+      pool.forEach(function (it) {
+        if (countOf(rec, it.id) >= limitOf(it)) exclude.push(it.id);
+      });
+      const drawn = drawBountyWeighted(g, dayKey, 1, exclude);
+      if (!drawn.length) return { ok: false, error: '冇其他可選任務（全部已做滿或已喺槽位）。' };
+      return replaceSlot(index, drawn[0], 'random');
+    }
+
+    /* 更換任務視窗（🔓 可修改槽位）：自由揀選任務，或者（隨機模式）加權抽一個 */
+    function openReplacementPicker(index) {
+      const first = loadRecord();
+      const firstSlot = first.slots[index];
+      if (!firstSlot || !firstSlot.id) { paint(); return; }
+      if (countOf(first, firstSlot.id) <= 0) { paint(); return; }
+      const prevFocus = document.activeElement;
+      const overlay = el('div', { class: 'qb-overlay' });
+      const dialog = el('div', {
+        class: 'qb-modal qb-detail qb-pickmodal', role: 'dialog', 'aria-modal': 'true',
+        'aria-labelledby': 'qb-pick-title'
+      });
+      let pickFilter = 'all';
+      function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
+      function close() {
+        if (!overlay.parentNode) return;
+        document.removeEventListener('keydown', onKey);
+        if (document.body.classList.contains('is-qb-modal')) document.body.classList.remove('is-qb-modal');
+        overlay.parentNode.removeChild(overlay);
+        if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) { /* ignore */ } }
+      }
+      const closeBtn = el('button', { type: 'button', class: 'qb-modal__close', 'aria-label': '關閉更換任務視窗', text: '✕' });
+      closeBtn.addEventListener('click', close);
+      overlay.addEventListener('click', function (ev) { if (ev.target === overlay) close(); });
+      dialog.appendChild(el('div', { class: 'qb-modal__head' }, [
+        el('div', {}, [
+          el('p', { class: 'daily__kicker', text: 'UNLOCKED SLOT · 已解鎖' }),
+          el('h3', { class: 'qb-modal__title', id: 'qb-pick-title', text: '更換槽位 ' + pad2(index + 1) + ' 嘅懸賞' })
+        ]),
+        closeBtn
+      ]));
+
+      const curBox = el('div', { class: 'qb-modal__task' });
+      const curTag = el('span', { class: 'qb-tag' });
+      const curQuest = el('p', { class: 'qb-modal__quest' });
+      const curInfo = el('p', { class: 'qb-pick__cur' });
+      curBox.appendChild(curTag);
+      curBox.appendChild(curQuest);
+      curBox.appendChild(curInfo);
+      dialog.appendChild(curBox);
+
+      const errEl = el('p', { class: 'qb-pick__err', role: 'alert', hidden: true });
+      function showErr(msg) { errEl.textContent = msg || ''; errEl.hidden = !msg; }
+
+      const randWrap = el('div');
+      const filters = el('div', { class: 'qb-filters', role: 'group', 'aria-label': '可選任務分類' });
+      const list = el('ul', { class: 'qb-pick__list' });
+
+      function act(fn) {
+        showErr('');
+        const res = fn();
+        if (res && res.ok) { close(); return; }
+        showErr((res && res.error) || '更換失敗，請再試一次。');
+        renderList();
+      }
+
+      function renderList() {
+        const live = loadRecord();
+        const cur = live.slots[index];
+        const usable = !!(cur && cur.id && countOf(live, cur.id) > 0);
+        const curItem = usable ? poolById[cur.id] : (cur && cur.id ? poolById[cur.id] : null);
+        curTag.textContent = curItem ? catLabel(curItem.cat) : '';
+        curTag.hidden = !curItem;
+        curQuest.textContent = curItem ? curItem.text : (cur && cur.id ? cur.id : '（空槽位）');
+        curInfo.textContent = usable
+          ? '🔓 已解鎖（可修改）：今日已交付 ' + countOf(live, cur.id) + ' / ' + limitOf(curItem) +
+            ' 次。可以保留原先任務繼續再交付（關閉視窗），或者換入下面任何一項；原任務今日嘅交付紀錄、XP 同溫習時數會保留。'
+          : '🔒 槽位而家係鎖定狀態（未完成或已被其他裝置修改），暫時唔可以更換。';
+
+        randWrap.innerHTML = '';
+        if (usable && live.mode === 'random') {
+          const rb = el('button', {
+            type: 'button', class: 'qb-pick__rand', dataset: { action: 'random-replace' },
+            text: '🎲 隨機抽一個（加權，排除已喺槽位同今日做滿嘅）'
+          });
+          rb.addEventListener('click', function () { act(function () { return randomReplace(index); }); });
+          randWrap.appendChild(rb);
+        }
+
+        const used = {};
+        (live.slots || []).forEach(function (sl, i) {
+          if (sl.id && i !== index) used[sl.id] = true;
+        });
+        const curId = usable ? cur.id : null;
+        function eligible(it) {
+          if (!usable || used[it.id] || it.id === curId) return false;
+          return countOf(live, it.id) < limitOf(it);
+        }
+
+        filters.innerHTML = '';
+        function addFilter(id, label, n) {
+          const b = el('button', {
+            type: 'button', class: 'qb-filter' + (pickFilter === id ? ' is-active' : ''),
+            'aria-pressed': pickFilter === id ? 'true' : 'false', dataset: { pickFilter: id }
+          }, [
+            el('span', { text: label }),
+            el('span', { class: 'qb-filter__n', text: String(n) })
+          ]);
+          b.addEventListener('click', function () { pickFilter = id; renderList(); });
+          filters.appendChild(b);
+        }
+        addFilter('all', '全部', pool.filter(eligible).length);
+        cats.forEach(function (c) {
+          const n = pool.filter(function (it) { return it.cat === c.id && eligible(it); }).length;
+          addFilter(c.id, c.label, n);
+        });
+
+        list.innerHTML = '';
+        if (!usable) {
+          list.appendChild(el('li', { class: 'qb-pick__empty', text: '槽位已變更（未完成或已被其他裝置修改），請關閉視窗後再試。' }));
+          return;
+        }
+        const catOrder = cats.map(function (c) { return c.id; });
+        pool.forEach(function (it) { if (catOrder.indexOf(it.cat) < 0) catOrder.push(it.cat); });
+        let shown = 0;
+        function renderCat(cid) {
+          const items = pool.filter(function (it) { return it.cat === cid && eligible(it); });
+          if (!items.length) return;
+          if (pickFilter === 'all') {
+            const c = catOf(cid);
+            list.appendChild(el('li', { class: 'qb-pick__cat' }, [
+              el('span', { text: (c && c.label) || cid }),
+              el('span', { text: items.length + ' 項' })
+            ]));
+          }
+          items.forEach(function (it) {
+            const cnt = countOf(live, it.id);
+            const lim = limitOf(it);
+            const meta = cnt > 0
+              ? '今日已做 ' + cnt + ' / ' + lim + '（換入後即 🔓 可修改）'
+              : '今日未做（換入後 🔒 鎖定）';
+            const btn = el('button', {
+              type: 'button', class: 'qb-pick__btn', dataset: { pickId: it.id },
+              text: '換入', title: '換入：' + it.text
+            });
+            btn.addEventListener('click', function () {
+              act(function () { return replaceSlot(index, it.id, 'manual'); });
+            });
+            list.appendChild(el('li', { class: 'qb-pick__item', dataset: { pickId: it.id } }, [
+              el('span', { class: 'qb-tag', text: catLabel(it.cat) }),
+              el('span', { class: 'qb-pick__text', text: it.text }),
+              el('span', { class: 'qb-pick__meta', text: meta }),
+              btn
+            ]));
+            shown++;
+          });
+        }
+        if (pickFilter === 'all') catOrder.forEach(renderCat);
+        else renderCat(pickFilter);
+        if (!shown) {
+          list.appendChild(el('li', { class: 'qb-pick__empty', text: '冇其他可選任務（全部已做滿或已喺槽位）。' }));
+        }
+      }
+
+      dialog.appendChild(randWrap);
+      dialog.appendChild(filters);
+      dialog.appendChild(list);
+      dialog.appendChild(errEl);
+      dialog.appendChild(el('p', {
+        class: 'qb-modal__foot',
+        text: '🔒 未完成嘅槽位保持鎖定、不可修改；完成後先會自動解鎖為 🔓 可修改。'
+      }));
+      overlay.appendChild(dialog);
+      document.body.appendChild(overlay);
+      document.body.classList.add('is-qb-modal');
+      document.addEventListener('keydown', onKey);
+      renderList();
+      setTimeout(function () {
+        if (closeBtn && closeBtn.focus) { try { closeBtn.focus(); } catch (e) { /* ignore */ } }
+      }, 30);
     }
 
     function buildModeBar(mode) {
@@ -2250,7 +2749,7 @@
       if (mode === 'random') {
         const rr = el('button', {
           type: 'button', class: 'qb-mode__reroll', text: '🎲 重抽未交付',
-          title: '只重抽隨機抽中而未交付嘅任務；已交付同自選接取嘅必做唔會被換走'
+          title: '只重抽隨機抽中而未完成（🔒 鎖定）嘅任務；已完成（🔓 可修改）同自選接取嘅唔會被換走'
         });
         rr.addEventListener('click', reroll);
         bar.appendChild(rr);
@@ -2275,7 +2774,9 @@
         }),
         el('p', {
           class: 'qb-weight__hint',
-          text: '唔啱可以撳「🎲 重抽未交付」（只換走隨機抽中而未交付嘅）；或者切去「✋ 自選」長按揀任務——自選接取係必做，切返隨機或者重抽都會保留，唔會唔見。每項懸賞每日最多完成 ' + maxTimes + ' 次，做滿先鎖定。'
+          text: '唔啱可以撳「🎲 重抽未交付」（只換走隨機抽中而未完成 🔒 鎖定嘅）；或者切去「✋ 自選」長按揀任務——' +
+            '自選接取係必做，切返隨機或者重抽都會保留。每項懸賞每日最多完成 ' + maxTimes +
+            ' 次；完成過（至少 1 次）槽位會自動解鎖為 🔓 可修改，可以繼續再交付或者「🔄 更換」其他任務；未完成就保持 🔒 鎖定、不可修改。'
         })
       ]);
     }
@@ -2287,7 +2788,8 @@
       const accepted = rec.accepted;
       const limitFor = function (id) { return limitOf(poolById[id]); };
       const countFor = function (id) { return countOf(rec, id); };
-      const doneCount = accepted.filter(function (id) { return countFor(id) > 0; }).length;
+      const editableCount = accepted.filter(function (id) { return countFor(id) > 0; }).length;
+      const lockedCount = accepted.length - editableCount;
       const full = accepted.length >= required;
       const totalTarget = accepted.reduce(function (sum, id) { return sum + limitFor(id); }, 0) +
         Math.max(0, required - accepted.length) * maxTimes;
@@ -2321,12 +2823,15 @@
         ])
       ]));
 
-      /* ── 懸賞槽位（一日 3 格；每格每日最多完成 maxTimes 次，每次獨立交付）── */
+      /* ── 懸賞槽位（3 格；未完成 🔒 鎖定，完成後 🔓 可修改；每項最多 maxTimes 次）── */
       const slots = el('div', { class: 'qb-slots' });
       for (let i = 0; i < required; i++) {
-        const id = accepted[i];
-        if (!id) {
-          slots.appendChild(el('div', { class: 'qb-slot is-empty' }, [
+        const slot = rec.slots[i] || blankBountySlot(0);
+        const id = slot.id;
+        if (!id || !poolById[id]) {
+          slots.appendChild(el('div', {
+            class: 'qb-slot is-empty', dataset: { slot: String(i), slotState: 'empty' }
+          }, [
             el('span', { class: 'qb-slot__no', 'aria-hidden': 'true', text: pad2(i + 1) }),
             el('span', { class: 'qb-slot__empty', text: '空槽位' })
           ]));
@@ -2336,32 +2841,31 @@
         const count = countFor(id);
         const limit = limitFor(id);
         const maxed = count >= limit;
-        const isDone = count > 0;
+        const editable = count > 0;   /* 完成過即自動解鎖；未完成強制鎖定 */
         const base = dayKey + ':' + id;
+        const isManual = slot.origin === 'manual';
+        const lockLabel = isManual ? '自選・必做' : (mode === 'random' ? '隨機抽中' : '進行中・必做');
+        const stateText = editable
+          ? (maxed
+              ? '🔓 可修改 · 已完成 ' + count + ' / ' + limit
+              : '🔓 可修改 · 已交付 ' + count + ' / ' + limit + ' · 可繼續')
+          : '🔒 鎖定 · ' + lockLabel + ' · 0 / ' + limit;
 
-        const modeState = mode === 'random'
-          ? (rec.manual.indexOf(id) >= 0 ? '自選・必做' : '隨機抽中')
-          : '進行中・必做';
-        const stateText = isDone
-          ? '已交付 ' + count + ' / ' + limit + (maxed ? ' · 完成' : ' · 可再交付')
-          : modeState + ' · 0 / ' + limit;
-
-        let action = null;
-        if (maxed) {
-          action = el('span', {
-            class: 'qb-locked',
-            text: '🔒 已完成 ' + count + ' / ' + limit
-          });
-        } else {
+        const acts = el('div', { class: 'qb-slot__acts' });
+        if (!maxed) {
           const ordinal = count + 1;
           const deliver = el('button', {
             type: 'button',
             class: 'qb-deliver' + (count > 0 ? ' qb-deliver--repeat' : ''),
+            dataset: { action: 'deliver', slot: String(i) },
             text: count > 0 ? '再交付' : '交付',
             title: '第 ' + ordinal + ' / ' + limit + ' 次交付'
           });
           deliver.addEventListener('click', function () {
-            const cur = countOf(loadRecord(), id);
+            const curRec = loadRecord();
+            const curSlot = curRec.slots[i];
+            if (!curSlot || curSlot.id !== id) { paint(); return; }
+            const cur = countOf(curRec, id);
             const curLimit = limitOf(it);
             if (cur >= curLimit) { paint(); return; }
             const ord = cur + 1;
@@ -2375,23 +2879,35 @@
               study: study,
               repeatable: true,
               repeatHint: '⚠ 每次交付都會計 XP' + (study.minutes > 0 ? '同溫習時數' : '') +
-                '；呢項懸賞每日最多完成 ' + curLimit + ' 次（今次係第 ' + ord + ' 次，仲有 ' + (curLimit - ord) + ' 次）。',
+                '；呢項懸賞每日最多完成 ' + curLimit + ' 次（今次係第 ' + ord + ' 次，仲有 ' + (curLimit - ord) + ' 次）。' +
+                '交付後槽位會自動解鎖為 🔓 可修改。',
               markDone: function (s) {
-                const r = s[dayKey];
-                if (!r || typeof r !== 'object') return;
-                if (!Array.isArray(r.done)) r.done = [];
-                if (r.done.indexOf(id) < 0) r.done.push(id);
-                if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
-                s.repeats[base] = Math.max(Number(s.repeats[base]) || 0, ord);
+                markBountyDone(s, dayKey, id, base, ord);
               },
               after: paint
             });
           });
-          action = deliver;
+          acts.appendChild(deliver);
+        } else {
+          acts.appendChild(el('span', {
+            class: 'qb-locked', text: '✅ 已完成 ' + count + ' / ' + limit
+          }));
+        }
+        if (editable) {
+          const replaceBtn = el('button', {
+            type: 'button', class: 'qb-replace',
+            dataset: { action: 'replace', slot: String(i) },
+            text: '🔄 更換',
+            title: '槽位已解鎖（可修改）：自由揀其他任務，或者繼續原先任務'
+          });
+          replaceBtn.addEventListener('click', function () { openReplacementPicker(i); });
+          acts.appendChild(replaceBtn);
         }
 
         slots.appendChild(el('div', {
-          class: 'qb-slot is-filled' + (maxed ? ' is-done' : (isDone ? ' is-repeat' : ''))
+          class: 'qb-slot is-filled ' + (editable ? 'is-unlocked' : 'is-locked') +
+            (maxed ? ' is-done' : (editable ? ' is-repeat' : '')),
+          dataset: { slot: String(i), slotId: id, slotState: editable ? 'editable' : 'locked' }
         }, [
           el('span', { class: 'qb-slot__no', 'aria-hidden': 'true', text: pad2(i + 1) }),
           el('div', { class: 'qb-slot__main' }, [
@@ -2401,17 +2917,22 @@
             ]),
             el('span', { class: 'daily__text', text: it.text })
           ]),
-          action
+          acts
         ]));
       }
       card.appendChild(slots);
 
       let statusText;
       if (allDone) {
-        statusText = '今日 ' + required + ' 個懸賞全部完成 ' + maxTimes + ' 次（共 ' + totalDone + ' 次交付）！';
+        statusText = '今日 ' + required + ' 個懸賞全部完成 ' + maxTimes + ' 次（共 ' + totalDone + ' 次交付）！' +
+          '全部槽位已解鎖（🔓 可修改），可以繼續更換其他任務。';
+      } else if (editableCount > 0) {
+        const left = Math.max(0, totalTarget - totalDone);
+        statusText = '🔓 已完成 ' + editableCount + ' / ' + accepted.length + ' 個槽位並自動解鎖為「可修改」：' +
+          '可以撳「再交付」繼續原先任務' + (left > 0 ? '（仲可以再交付 ' + left + ' 次）' : '') +
+          '，或者撳「🔄 更換」自由揀其他任務；未完成嘅 ' + lockedCount + ' 格保持 🔒 鎖定、不可修改。';
       } else if (full) {
-        statusText = '已交付 ' + totalDone + ' / ' + totalTarget + ' 次；每項懸賞每日最多完成 ' + maxTimes +
-          ' 次，仲可以再交付 ' + Math.max(0, totalTarget - totalDone) + ' 次（每次交付都計 XP 同時數）。';
+        statusText = '已接滿 ' + required + ' 個槽位，全部未完成保持 🔒 鎖定、不可修改；交付完成後會自動解鎖為 🔓 可修改。';
       } else if (mode === 'random') {
         statusText = '仲差 ' + (required - accepted.length) + ' 個槽位未抽（隨機模式會自動補滿，亦可撳「🎲 重抽未交付」）。';
       } else {
@@ -2419,6 +2940,7 @@
       }
       card.appendChild(el('p', {
         class: 'qb-status' + (full ? ' is-full' : ''),
+        'aria-live': 'polite',
         text: statusText
       }));
 
@@ -2434,7 +2956,7 @@
         ]));
       }
 
-      /* ── 自選模式：懸賞池（分類篩選；按住 1.5 秒接取）── */
+      /* ── 自選模式：懸賞池（分類篩選；按住 1.5 秒接取入空槽）── */
       if (mode === 'manual') {
       card.appendChild(el('div', { class: 'qb-pool__head' }, [
         el('h4', { class: 'qb-pool__title', text: (g.poolTitle || '懸賞池') + '（' + pool.length + '）' })
@@ -2476,17 +2998,22 @@
         }
         items.forEach(function (it) {
           const isAcc = accepted.indexOf(it.id) >= 0;
-          const cnt = isAcc ? countFor(it.id) : 0;
+          const cnt = countFor(it.id);
           const lim = limitFor(it.id);
           const isDone = cnt > 0;
+          const maxed = cnt >= lim;
           let action;
           if (isAcc) {
             action = el('span', {
               class: 'qb-locked qb-locked--sm',
-              text: isDone ? '已交付 ' + cnt + ' / ' + lim : '進行中'
+              text: isDone
+                ? (maxed ? '🔓 可修改 · 已完成 ' + cnt + ' / ' + lim : '🔓 可修改 · 已交付 ' + cnt + ' / ' + lim)
+                : '🔒 鎖定 · 0 / ' + lim
             });
+          } else if (maxed) {
+            action = el('span', { class: 'qb-locked qb-locked--sm', text: '🔒 今日已做滿 ' + lim + ' 次' });
           } else if (full) {
-            action = el('span', { class: 'qb-locked qb-locked--sm', text: '槽位已滿' });
+            action = el('span', { class: 'qb-locked qb-locked--sm', text: '槽位已滿（可喺上面 🔓 槽位更換）' });
           } else {
             action = makeHoldButton({
               className: 'qb-hold--take',
@@ -2497,11 +3024,20 @@
               onComplete: function () {
                 const r = loadRecord();
                 r.mode = 'manual';
-                if (r.accepted.length >= required) return;
-                if (r.accepted.indexOf(it.id) < 0) r.accepted.push(it.id);
-                if (!Array.isArray(r.manual)) r.manual = [];
-                if (r.manual.indexOf(it.id) < 0) r.manual.push(it.id);
-                writeBountyRecord(dayKey, clean(r));
+                if (r.slots.some(function (sl) { return sl.id === it.id; })) return;
+                if (countOf(r, it.id) >= limitOf(it)) return;
+                const idx = r.slots.findIndex(function (sl) { return !sl.id; });
+                if (idx < 0) return;
+                const n = countOf(r, it.id);
+                const baseAt = r.slots[idx].at;
+                r.slots[idx] = {
+                  id: it.id,
+                  state: n > 0 ? 'editable' : 'locked',
+                  origin: 'manual',
+                  at: nextBountyAt(baseAt)
+                };
+                syncBountyDerived(r);
+                writeBountyRecord(dayKey, r);
                 paint();
               }
             });
