@@ -684,45 +684,47 @@ const SITE_DATA = {
    *  任務欄（Study Room 每日任務）
    * ----------------------------------------------------------------------
    *  模仿遊戲任務欄，分四類：
-   *    [!] 每日懸賞（bounty）  —— 由 pool 揀 4 個接取，香港每日 00:00 重置
+   *    [!] 每日懸賞（bounty）  —— 由 pool 長按接取（每日 3 個槽位），香港每日 00:00 重置
    *    [★] 主線任務（main）    —— 長期大目標，唔會重置
    *    [?] 支線委託（side）    —— 零碎雜事，完成賺金幣（reward）
    *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重置
    *
    *  ✏️ 改任務：直接改下面各陣列；id 定了不要改（改了舊進度會失效）。
-   *  懸賞池 `bounty.pool` 每項：{ id, cat, text }，cat 對應 bounty.cats[].id。
+   *  懸賞池 `bounty.pool` 每項：{ id, cat, text, metric? }，cat 對應 bounty.cats[].id。
+   *  metric = 交付證明要填嘅硬指標：{ q, unit, base, per }（XP = base + 數字 × per）。
+   *  唔寫就 fallback 去 cat.metric / group.metric；全部都可以逐項 override。
    *  ──────────────────────────────────────────────────────────────────── */
   dailyTasks: {
     kicker: 'QUEST BOARD',
     title: '溫習任務欄',
     icon: '📜',
-    description: '每日揀 4 個懸賞接取；主線長期推進，支線賺金幣。每組各自計算進度。',
+    description: '每日 3 個懸賞槽位，長按接取、交付證明賺 XP；主線長期推進，支線賺金幣。',
     walletIcon: '🪙',
     walletLabel: '金幣',
     streakLabel: '連續達成',
 
-    /* [!] 每日懸賞：每天一定要接 4 個 */
+    /* [!] 每日懸賞：每日 3 個槽位，按住 1.5 秒接取，交付證明 + 滑動完成 */
     bounty: {
       kicker: 'DAILY QUESTS',
       title: '每日懸賞',
       icon: '!',
-      description: '每日固定刷新嘅例行公事，加埋歷史 11 本書、中文 16 篇範文。規則：每日一定要接 4 個懸賞。',
-      acceptCount: 4,
+      description: '每日固定刷新嘅例行公事，加埋歷史 11 本書、中文 16 篇範文。每日只有 3 個槽位，接咗就佔住；交付證明先算完成。',
+      acceptCount: 3,
       poolTitle: '懸賞池',
-      doneTitle: '今日 4 個懸賞全清！',
-      doneText: '每日懸賞全部完成，連續紀錄继续保持。',
-      streakLabel: '連續接滿 4 個懸賞',
+      doneTitle: '今日 3 個懸賞全清！',
+      doneText: '每日懸賞全部交付，連續紀錄繼續保持。',
+      streakLabel: '連續接滿 3 個懸賞',
       streakUnit: '天',
-      resetHint: '每日香港時間 00:00 重置（今日已接同完成紀錄會清空）',
+      resetHint: '每日香港時間 00:00 重置（槽位、已接同交付紀錄會清空）',
       cats: [
         { id: 'routine', label: '例行' },
-        { id: 'history', label: '歷史' },
-        { id: 'chinese', label: '中文範文' }
+        { id: 'history', label: '歷史', metric: { q: '今日溫習咗幾多頁？', unit: '頁', base: 12, per: 1 } },
+        { id: 'chinese', label: '中文範文', metric: { q: '今日溫習咗幾多頁／題？', unit: '頁', base: 12, per: 1 } }
       ],
       pool: [
         /* ── 例行公事 ── */
-        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘' },
-        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子' },
+        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 } },
+        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 } },
 
         /* ── 歷史 11 本書，每本一個懸賞 ── */
         { id: 'hist-ww1',        cat: 'history', text: '溫習歷史：《第一次世界大戰》' },
@@ -765,7 +767,8 @@ const SITE_DATA = {
       description: '一定要推進的大目標。做完先好劃記。',
       doneTitle: '主線全部完成！',
       doneText: '所有大目標都清掉了。',
-      resetHint: '永久保存，唔會隨日期重置',
+      resetHint: '永久保存，唔會隨日期重置；交付後鎖定',
+      metric: { q: '呢個目標今日推進咗幾多？', unit: '頁／題', base: 40, per: 1 },
       items: [
         { id: 'main-zh-16', text: '中文：完成 16 篇範文第一輪溫習', note: '每日懸賞逐篇推進，全部完成後喺度劃記' },
         { id: 'main-hist-11', text: '歷史：完成 11 本筆記第一輪溫習', note: '中四級 5 本＋中五級 6 本' },
@@ -782,7 +785,8 @@ const SITE_DATA = {
       description: '零碎雜事，做完拎額外金幣。金幣會永久累積。',
       doneTitle: '支線全部清完！',
       doneText: '零碎嘢都執齊，金幣入袋。',
-      resetHint: '永久保存；想加新委託就喺 data.js 的 dailyTasks.side.items 加',
+      resetHint: '永久保存；交付後鎖定；想加新委託就喺 data.js 的 dailyTasks.side.items 加',
+      metric: { q: '呢項委託實際做咗幾多？', unit: '次', base: 10, per: 2 },
       items: [
         { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20 },
         { id: 'side-flashcards', text: '更新英文生字卡', reward: 15 },
@@ -804,7 +808,8 @@ const SITE_DATA = {
         doneTitle: '本週溫習完成',
         doneText: '這星期的任務都清掉了。',
         streakUnit: '週',
-        resetHint: '每週一香港時間 00:00 自動重置',
+        resetHint: '每週一香港時間 00:00 自動重置；交付後鎖定',
+        metric: { q: '篇作文寫咗幾多字？', unit: '字', base: 20, per: 0.1 },
         items: [
           { id: 'eng-essay', text: '每週：寫一篇英文 Part A + Part B 作文' }
         ]
