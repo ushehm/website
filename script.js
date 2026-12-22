@@ -2193,7 +2193,7 @@
       ['sec-favorites', '最愛'], ['sec-recent', '最近'], ['sec-perfect', '全成就'],
       ['sec-wishlist', '願望'], ['sec-music', '音樂'], ['sec-links', '連結'],
       ['sec-about', '關於'], ['sec-guestbook', '留言'], ['sec-comic', '漫畫'],
-      ['sec-novel', '小說'], ['sec-ai', 'AI'], ['sec-cs2-xp', 'CS2 XP'], ['sec-thanks', '鳴謝']
+      ['sec-novel', '小說'], ['sec-ai', 'AI'], ['sec-thanks', '鳴謝']
     ];
     items.forEach(function (pair) {
       const sec = document.getElementById(pair[0]);

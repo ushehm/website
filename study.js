@@ -829,6 +829,79 @@
     box.appendChild(wrap);
   }
 
+  /* ── 工作區分頁（study.html）─────────────────────────────────────────────
+   *  「到站預報」同「CS2 XP 計算器」兩個工具用 tab 切換：
+   *    - 記住上次睇緊邊個 tab（localStorage）；URL #bus / #cs2 可直接開嗰個
+   *    - 到站預報只喺第一次真正打開嗰個 tab 時 mount；路線資料要等用戶
+   *      第一次搜尋／點收藏才下載（見 hkbus-eta.js），唔會拖慢 /study 載入
+   * ──────────────────────────────────────────────────────────────────────── */
+  var WK_TAB_KEY = 'ciallo:study:workspace-tab';
+  var WK_TABS = ['bus', 'cs2'];
+
+  function initWorkspace() {
+    var box = document.getElementById('workspace');
+    if (!box) return;
+    var tabs = Array.prototype.slice.call(box.querySelectorAll('.wk__tab'));
+    if (!tabs.length) return;
+
+    function show(name, focusTab) {
+      if (WK_TABS.indexOf(name) < 0) name = WK_TABS[0];
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('data-tool') === name;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+        t.tabIndex = on ? 0 : -1;
+        var panel = document.getElementById('wk-panel-' + t.getAttribute('data-tool'));
+        if (panel) panel.hidden = !on;
+      });
+      try { localStorage.setItem(WK_TAB_KEY, name); } catch (e) { /* 私密模式 */ }
+      if (name === 'bus' && window.HKBusEta && typeof window.HKBusEta.mount === 'function') {
+        window.HKBusEta.mount();
+      }
+      if (focusTab) {
+        var active = tabs.filter(function (t) { return t.getAttribute('data-tool') === name; })[0];
+        if (active) active.focus();
+      }
+    }
+
+    tabs.forEach(function (t, i) {
+      t.addEventListener('click', function () { show(t.getAttribute('data-tool')); });
+      t.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+        ev.preventDefault();
+        var next = tabs[(i + (ev.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+        show(next.getAttribute('data-tool'), true);
+      });
+    });
+
+    function hashTab() {
+      var h = (location.hash || '').replace(/^#/, '').toLowerCase();
+      return WK_TABS.indexOf(h) >= 0 ? h : '';
+    }
+
+    var initial = hashTab();
+    if (!initial) {
+      try { initial = localStorage.getItem(WK_TAB_KEY) || ''; } catch (e) { initial = ''; }
+    }
+    if (WK_TABS.indexOf(initial) < 0) initial = 'cs2';   // 預設唔會自動下載 8 MB
+    show(initial);
+
+    /* 由其他頁面／書籤直接開 /study#bus：明確想用到站預報，自動開始載入 */
+    if (hashTab() === 'bus' && window.HKBusEta && typeof window.HKBusEta.load === 'function') {
+      window.HKBusEta.load();
+    }
+
+    window.addEventListener('hashchange', function () {
+      var h = hashTab();
+      if (!h) return;
+      show(h);
+      box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (h === 'bus' && window.HKBusEta && typeof window.HKBusEta.load === 'function') {
+        window.HKBusEta.load();
+      }
+    });
+  }
+
   /* ── 啟動 ─────────────────────────────────────────────────────────────── */
   function init() {
     if (PAGE === 'hub') {
@@ -836,6 +909,7 @@
       renderHeader(cfg, 'index.html', '← 回到主頁');
       renderCountdown();
       renderHub();
+      initWorkspace();
     } else if (PAGE === 'room') {
       const cfg = (D && D.studyRoom) || { title: 'Study Room' };
       renderHeader(cfg, 'study.html', '← 回到溫習');

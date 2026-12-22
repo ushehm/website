@@ -17,6 +17,8 @@ D:\My website\
 ├─ data.js                 ← ★ 所有內容都在這裡，你只需要改這個檔案
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
 ├─ study.js                ← 溫習相關三頁共用的程式
+├─ cs2-xp.js               ← CS2 XP 計算器（掛載於 `/study` 工作區）
+├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於 `/study` 工作區）
 ├─ novels.js               ← 小說內文（很長，所以從 data.js 拆出來）
 ├─ erosion.js              ← 貪饕侵蝕氛圍特效（全站一次；設定在 data.js 的 erosion）
 ├─ style.css               ← 樣式，顏色集中在最上面的 :root；全部頁面共用
@@ -1287,6 +1289,60 @@ study-room-sync bucket → study-room/logs.json
   其他頁面的侵蝕狀態照舊（冇被清除嘅話返去其他頁會繼續）。
 - 主頁 `script.js` 順手修咗一個小 bug：切去第二張專輯後撳第一首，
   以前會誤當成「再撳同一首」而暫停舊歌，而家會正確播放新專輯第一首。
+
+## 工作區（`study.html#workspace`）
+
+溫習中轉頁 `study.html` 新增了一個獨立的「**工作區**」分區（頁首有「⚒ 工作區」錨點）。
+工作區內有兩個分頁，用 localStorage key `ciallo:study:workspace-tab` 記住上次揀邊個：
+
+| 分頁 | 內容 |
+| :-- | :-- |
+| ⌖ CS2 XP 計算器（預設） | 由**主頁搬入**。原本主頁的 `#sec-cs2-xp` 區塊、導覽列項目與 `cs2-xp.js` 載入都已移除；`cs2-xp.js` 的計算邏輯本身冇改，只係改為掛載到 `#cs2-xp-content` |
+| 🚌 到站預報 | 香港公共交通實時到站（見下） |
+
+深層連結：`/study#bus` 直接開到站預報、`/study#cs2` 開計算器（即使上次記住的是另一個分頁）。
+
+### 🚌 香港公共交通到站預報（`hkbus-eta.js`）
+
+- **搜尋**：輸入路線號碼（例：`1A`）、營運商（`九巴`／`城巴`／`嶼巴`／`港鐵`／`小巴`）或港鐵綫名（`機場快綫`）。
+  先試完全符合 → 前綴 → 營運商／綫名，以上皆空才做「包含」匹配；結果按路線號碼、營運商優先次序排序。
+- **流程**：揀路線 → 揀方向（`orig ↔ dest`，重複站數最多者去重）→ 揀站 → 顯示**未來 3 班**到站：
+  剩餘分鐘（≤45 秒顯示「即將到站」）、營運商、預計到站時刻、目的地、備註（實時／預定班次／列車延誤／月台）。
+- **車費**：由 hkbus 資料的 `fares`（按上車站計）顯示，部分路線有假日車費。
+- **收藏**：每站可加星，存喺 localStorage `ciallo:hkbus:fav:v1`（上限 20 個），首頁可一鍵返回該站。
+- **自動更新**：每 30 秒重新查 ETA（分頁喺背景時暫停），並有每秒倒數同「立即更新」。
+
+#### 資料來源（全部免 API key、CORS 開放）
+
+| 用途 | 來源 |
+| :-- | :-- |
+| 路線／站名／車費靜態資料 | `https://data.hkbus.app/routeFareList.min.json`（`hkbus/hk-bus-crawling`，每日更新，~8.2 MB；失敗回退 `https://hkbus.github.io/hk-bus-crawling/routeFareList.min.json`） |
+| 九巴 ETA | `https://data.etabus.gov.hk/v1/transport/kmb/stop-eta/{stopId}` |
+| 城巴 ETA | `https://rt.data.gov.hk/v2/transport/citybus/eta/CTB/{stopId}/{route}` |
+| 嶼巴 ETA | `https://rt.data.gov.hk/v2/transport/nlb/stop.php?action=estimatedArrivals&...` |
+| 專線小巴 ETA | `https://data.etagmb.gov.hk/eta/route-stop/{gtfsId}/{route_seq}/{stop_seq}` |
+| 港鐵 ETA | `https://rt.data.gov.hk/v1/transport/mtr/getSchedule.php?line={line}&sta={code}&lang=tc` |
+
+- **聯營路線**（如 101 九巴＋城巴）：以站數最多公司為骨幹、靠 `stopMap` 對齊站序，再並行查各公司 ETA 合併排序。
+- **港鐵**：用 `getSchedule` 嘅 UP/DOWN 合併，按「該站之後嘅站」篩目的地，東鐵羅湖／落馬洲、將軍澳綫寶琳／康城分支都處理到；
+  終點站會註明「列車只會到達，冇開出班次」。
+- **輕鐵／港鐵巴士**：官方冇實時 ETA API，只顯示路線、站點、車費並喺畫面註明。
+
+#### 效能與離線
+
+- **按需載入**：工作區預設係 CS2 分頁，**唔會**下載約 8 MB 的路線資料。只有切去「到站預報」分頁、喺到站預報輸入、或者網址係 `#bus`，先會開始下載。
+- **IndexedDB 每日快取**：DB `ciallo-hkbus`、store `kv`、key `routeFareList`，存 `{text, savedAt, lastModified}`；
+  用香港日期（`Asia/Hong_Kong`）判斷係咪同日，同日直接由快取建索引，唔使重新下載。
+- **過期快取**：跨日先重新下載並顯示進度；下載失敗會**降級用舊資料**並顯示「暫用舊資料」；完全冇快取又連唔到就顯示錯誤＋「重試」。
+
+### 改動範圍一覽
+
+- `study.html`：加頁首錨點、`#workspace` 分區（兩個 tab 與面板）、載入 `hkbus-eta.js` 同 `cs2-xp.js`。
+- `study.js`：加 `initWorkspace()`（tab 切換、鍵盤左右鍵、`#bus`／`#cs2` hash 深鏈、localStorage 記憶、hashchange）。
+- `index.html`／`script.js`：刪主頁 CS2 XP 區塊、`cs2-xp.js` 載入與導覽項目。
+- `cs2-xp.js`：只更新頂部註解，邏輯不變。
+- `style.css`：新增 `.wk*` 與 `.hkb*` 樣式（含手機版與 `prefers-reduced-motion`）。
+
 
 ## 部署到 Cloudflare（`.assetsignore` 很重要）
 
