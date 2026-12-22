@@ -660,48 +660,53 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 全部只存喺瀏覽器 `localStorage`（key `ciallo:studyRoom:v1`），**唔會上傳**。
 - 想加／改科目：改 `data.js` 的 `studyRoom.subjects`。
 
-### 任務庫（Study Room 頁）
+### 任務欄（Study Room 頁）
 
-「📜 溫習任務板」分兩組並排：
+「📜 溫習任務欄」模仿遊戲任務欄，分四類：
 
-- **☀️ 每日任務**：香港時間每日 00:00 重置，全勾完出現「今日溫習完成」，
-  顯示**連續達成天數**
-- **🗓️ 每週任務**：香港時間每週一 00:00 重置，全勾完出現「本週溫習完成」，
-  顯示**連續達成週數**
+- **[!] 每日懸賞（Daily Quests）**：每日由懸賞池（例：背單字 15 分鐘、翻譯三段英文句子、
+  歷史 11 本書每本一個、中文 16 篇範文每篇一個，共 29 個）**接取 4 個**。
+  頂部有 4 個懸賞欄、進度條同金幣之外嘅狀態提示；未完成可以「放棄」再揀第個。
+  4 個全部完成先計一日連續紀錄。香港時間每日 00:00 自動新一日（已接／完成紀錄清空）。
+  懸賞池可按「全部／例行／歷史／中文範文」篩選。
+- **[★] 主線任務（Main Quest）**：長期大目標，永久保存，唔會隨日期重置。
+- **[?] 支線委託（Side Quests）**：零碎雜事，每項有 `reward`，完成後右上角金幣永久累積；
+  金幣由已完成支線的 `reward` 即時加總，冇另外存。
+- **[🗓] 每週任務（Weekly）**：香港時間每週一 00:00 重置，全勾完出現「本週溫習完成」，
+  顯示連續達成週數（沿用舊 `groups` 機制）。
 
-兩組**各自獨立** — 每日做完不會影響每週的進度或連續紀錄。
+四類各自獨立計算進度。每日做完不會影響每週或主線。
 
 #### 改任務 / 加新週期
 
-只改 `data.js` 的 `dailyTasks.groups`。每組的欄位：
+主要改 `data.js` 的 `dailyTasks`：
 
-| 欄位 | 說明 |
+| 位置 | 內容 |
 | :-- | :-- |
-| `id` | 組別代號，用來區分 DOM，不要改 |
-| `cycle` | `'daily'` / `'weekly'` / `'monthly'`（見下） |
-| `kicker` / `title` / `icon` | 標題區 |
-| `doneTitle` / `doneText` | 全部完成時的提示 |
-| `streakUnit` | `'天'` / `'週'` / `'月'` |
-| `resetHint` | 重置說明文字 |
-| `items[]` | 任務：`{ id, text }` |
+| `bounty.pool[]` | 懸賞池：`{ id, cat, text }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`） |
+| `bounty.acceptCount` | 每日要接幾個懸賞（預設 4） |
+| `main.items[]` | 主線任務：`{ id, text, note? }` |
+| `side.items[]` | 支線委託：`{ id, text, reward }`（`reward` 係金幣） |
+| `groups[]` | 其他週期任務（每週／每月等），欄位同舊版 |
 
-- 每項任務的 `id` 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
-- **加第三種週期**：直接複製一組，`cycle` 改 `'monthly'` 就有每月任務
-  （每月 1 號香港時間重置）。程式已預留，不用改 JS。
+- 每個 `id` 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
+- `groups` 每組欄位：`id` / `cycle`（`'daily'`、`'weekly'`、`'monthly'`）/ `kicker` / `title` /
+  `icon` / `doneTitle` / `doneText` / `streakUnit` / `resetHint` / `items[{ id, text }]`。
 - 如果想加「一次性」任務，用 `cycle: 'once'` — key 固定不變，永遠不重置。
+- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得。
 
 #### 資料與重置
 
-- 勾選狀態存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`，
-  key 格式是 `daily:2026-12-19` / `weekly:2026-12-14`（該週週一）/
-  `monthly:2026-12`。全部用**香港時間**計算，不受所在地影響。
-- 舊版 `ciallo:dailyTasks:v1` 的裸日期 key 會自動搬到新格式，不會掉記錄。
-- **連續紀錄**：由本期（若本期未全勾完就由上一期）往前數，
-  每期都要**全部完成**才算一期。清空瀏覽器資料會重置。
-- 外觀沿用 DSE Quest 的紅色進度條；全勾完轉金色並有柔和進場動畫，
+- 全部存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`：
+  - 每日懸賞：`bounty:YYYY-MM-DD` → `{ accepted: [id], done: [id] }`（香港日期）
+  - 主線／支線：`main`、`side` → id 陣列（永久）
+  - 其他週期：`weekly:YYYY-MM-DD`（該週週一）／`daily:YYYY-MM-DD`／`monthly:YYYY-MM`
+- 所有日期用**香港時間**計算，不受所在地影響。清空瀏覽器資料會重置。
+- 每日懸賞連續紀錄：今日未完成唔會打斷之前嘅連續紀錄，由昨日往前數每日都要接滿 4 個並全部完成。
+- 外觀沿用 DSE Quest 的紅色／金色進度條；全勾完轉金色並有柔和進場動畫，
   `prefers-reduced-motion` 時動畫關掉。
-- ⚠️ 每組卡片是在還沒插進文件時建好的，一律用 `card.querySelector()`，
-  不用 `document.getElementById()`（同 DSE 血條一樣的陷阱）。
+- ⚠️ 每張卡片係喺未插進文件前建好，內容一律用該卡片自己 `querySelector`，
+  唔用 `document.getElementById()`（同 DSE 血條一樣嘅陷阱）。
 
 > 這塊原本放 `study.html`，因為那頁愈來愈迫，已搬到 `study-room.html`。
 > 程式仍在 `study.js`（用 `data-study-page="room"` 分支呼叫），沒有分叉。

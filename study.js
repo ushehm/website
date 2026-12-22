@@ -694,33 +694,426 @@
     return n;
   }
 
+  /* ── 任務欄：每日懸賞 / 主線 / 支線 / 每週 ────────────────────────────
+   *  每日懸賞（bounty）：
+   *    - 每日由 pool 揀 4 個「接取」，狀態存 `bounty:YYYY-MM-DD`
+   *      → { accepted: [id], done: [id] }（香港日期，每日 00:00 自動新一日）
+   *  主線 / 支線：永久保存，存 `main` / `side` 的 id 陣列。
+   *  支線金幣 = 已完成支線 items[].reward 總和（即時計算，唔使另存）。
+   *  每週（cfg.groups）沿用原本 groups / periodKey / calcStreak。
+   * ──────────────────────────────────────────────────────────────────── */
+  function readBountyRecord(dayKey) {
+    const s = readTaskStore();
+    const r = s[dayKey];
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return { accepted: [], done: [] };
+    return {
+      accepted: Array.isArray(r.accepted) ? r.accepted.slice() : [],
+      done: Array.isArray(r.done) ? r.done.slice() : []
+    };
+  }
+
+  function writeBountyRecord(dayKey, rec) {
+    const s = readTaskStore();
+    s[dayKey] = { accepted: rec.accepted.slice(), done: rec.done.slice() };
+    writeTaskStore(s);
+  }
+
+  function readIdList(key) {
+    const s = readTaskStore();
+    return Array.isArray(s[key]) ? s[key].slice() : [];
+  }
+
+  function writeIdList(key, ids) {
+    const s = readTaskStore();
+    s[key] = ids;
+    writeTaskStore(s);
+  }
+
+  function calcBountyStreak(required) {
+    const s = readTaskStore();
+    let n = 0;
+    for (let i = 0; i < 2000; i++) {
+      const key = 'bounty:' + ymd(hkParts(-i));
+      const r = s[key];
+      const acc = (r && Array.isArray(r.accepted)) ? r.accepted : [];
+      const done = (r && Array.isArray(r.done)) ? r.done : [];
+      const complete = acc.length >= required &&
+        acc.every(function (id) { return done.indexOf(id) >= 0; });
+      if (complete) { n++; continue; }
+      if (i === 0) continue;   /* 今日未完成唔打斷之前嘅連續紀錄 */
+      break;
+    }
+    return n;
+  }
+
+  function calcCoins(sideCfg) {
+    const done = readIdList('side');
+    const items = (sideCfg && sideCfg.items) || [];
+    return items.reduce(function (sum, it) {
+      return sum + (done.indexOf(it.id) >= 0 ? (+it.reward || 0) : 0);
+    }, 0);
+  }
+
+  /* [!] 每日懸賞卡：4 個懸賞欄 + 懸賞池（可篩分類、接取、放棄、完成） */
+  function buildBountyCard(g) {
+    const required = (+g.acceptCount) || 4;
+    const cats = g.cats || [];
+    const pool = g.pool || [];
+    const poolById = {};
+    pool.forEach(function (it) { poolById[it.id] = it; });
+    const catLabel = function (cid) {
+      const c = cats.filter(function (x) { return x.id === cid; })[0];
+      return c ? c.label : (cid || '');
+    };
+    const dayKey = 'bounty:' + ymd(hkParts(0));
+    const card = el('section', { class: 'daily__group qb-group qb-bounty', 'data-cycle': 'daily' });
+    let filter = 'all';
+
+    function clean(rec) {
+      /* 夾走唔存在或重複嘅懸賞 id */
+      const seen = {};
+      const acc = rec.accepted.filter(function (id) {
+        if (!poolById[id] || seen[id]) return false;
+        seen[id] = true;
+        return true;
+      });
+      return {
+        accepted: acc,
+        done: rec.done.filter(function (id) { return acc.indexOf(id) >= 0; })
+      };
+    }
+
+    function paint() {
+      card.innerHTML = '';
+      const rec = clean(readBountyRecord(dayKey));
+      const accepted = rec.accepted;
+      const done = rec.done;
+      const doneCount = accepted.filter(function (id) { return done.indexOf(id) >= 0; }).length;
+      const full = accepted.length >= required;
+      const allDone = full && doneCount === accepted.length;
+
+      card.classList.toggle('is-complete', allDone);
+
+      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'DAILY QUESTS' }));
+      card.appendChild(el('h3', { class: 'daily__group-title' }, [
+        el('span', { class: 'qb-badge qb-badge--bounty', 'aria-hidden': 'true', text: g.icon || '!' }),
+        el('span', { text: g.title || '每日懸賞' }),
+        el('span', { class: 'qb-count', text: '已接 ' + accepted.length + ' / ' + required })
+      ]));
+      if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
+
+      card.appendChild(el('div', { class: 'daily__bar' }, [
+        el('div', { class: 'daily__bar-head' }, [
+          el('span', { class: 'daily__bar-label', text: 'BOUNTY PROGRESS' }),
+          el('span', { class: 'daily__pct', text: doneCount + ' / ' + required })
+        ]),
+        el('div', {
+          class: 'daily__track', role: 'progressbar', 'aria-label': '每日懸賞進度',
+          'aria-valuemin': '0', 'aria-valuemax': String(required), 'aria-valuenow': String(doneCount)
+        }, [
+          el('div', {
+            class: 'daily__fill',
+            style: 'width:' + Math.min(100, required ? doneCount / required * 100 : 0) + '%'
+          })
+        ])
+      ]));
+
+      /* ── 4 個懸賞欄 ── */
+      const slots = el('div', { class: 'qb-slots' });
+      for (let i = 0; i < required; i++) {
+        const id = accepted[i];
+        if (!id) {
+          slots.appendChild(el('div', { class: 'qb-slot is-empty' }, [
+            el('span', { class: 'qb-slot__no', 'aria-hidden': 'true', text: pad2(i + 1) }),
+            el('span', { class: 'qb-slot__empty', text: full ? '—' : '未接懸賞' })
+          ]));
+          continue;
+        }
+        const it = poolById[id];
+        const isDone = done.indexOf(id) >= 0;
+        const cbId = 'bounty-' + id;
+        const cb = el('input', { type: 'checkbox', class: 'daily__check', id: cbId });
+        cb.checked = isDone;
+        cb.addEventListener('change', function () {
+          const r = clean(readBountyRecord(dayKey));
+          if (cb.checked) { if (r.done.indexOf(id) < 0) r.done.push(id); }
+          else r.done = r.done.filter(function (x) { return x !== id; });
+          writeBountyRecord(dayKey, r);
+          paint();
+        });
+
+        const drop = el('button', {
+          type: 'button', class: 'qb-slot__drop', text: isDone ? '已完成' : '放棄'
+        });
+        if (isDone) {
+          drop.disabled = true;
+          drop.title = '已完成，唔可以放棄';
+        } else {
+          drop.title = '放棄呢個懸賞，再揀第個';
+          drop.addEventListener('click', function () {
+            const r = clean(readBountyRecord(dayKey));
+            r.accepted = r.accepted.filter(function (x) { return x !== id; });
+            r.done = r.done.filter(function (x) { return x !== id; });
+            writeBountyRecord(dayKey, r);
+            paint();
+          });
+        }
+
+        slots.appendChild(el('div', { class: 'qb-slot is-filled' + (isDone ? ' is-done' : '') }, [
+          el('span', { class: 'qb-slot__no', 'aria-hidden': 'true', text: pad2(i + 1) }),
+          el('label', { class: 'daily__label qb-slot__label', 'for': cbId }, [
+            cb,
+            el('span', { class: 'daily__box', 'aria-hidden': 'true' }),
+            el('span', { class: 'qb-slot__body' }, [
+              el('span', { class: 'qb-tag', text: catLabel(it.cat) }),
+              el('span', { class: 'daily__text', text: it.text })
+            ])
+          ]),
+          drop
+        ]));
+      }
+      card.appendChild(slots);
+
+      card.appendChild(el('p', {
+        class: 'qb-status' + (full ? ' is-full' : ''),
+        text: allDone
+          ? '今日 ' + required + ' 個懸賞全部完成！'
+          : (full
+            ? '已接滿 ' + required + ' 個懸賞，努力完成佢哋。'
+            : '仲差 ' + (required - accepted.length) + ' 個懸賞未接 —— 每日一定要接 ' + required + ' 個。')
+      }));
+
+      if (allDone) {
+        card.appendChild(el('div', { class: 'daily__done' }, [
+          el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
+          el('h4', { class: 'daily__done-title', text: g.doneTitle || '今日懸賞全清！' }),
+          el('p', { class: 'daily__done-text', text: g.doneText || '' }),
+          el('p', {
+            class: 'daily__streak',
+            text: (g.streakLabel || '連續達成') + ' ' + calcBountyStreak(required) + ' ' + (g.streakUnit || '天')
+          })
+        ]));
+      }
+
+      /* ── 懸賞池（分類篩選）── */
+      card.appendChild(el('div', { class: 'qb-pool__head' }, [
+        el('h4', { class: 'qb-pool__title', text: (g.poolTitle || '懸賞池') + '（' + pool.length + '）' })
+      ]));
+      const filters = el('div', { class: 'qb-filters', role: 'group', 'aria-label': '懸賞分類' });
+      function addFilter(id, label, count) {
+        const b = el('button', {
+          type: 'button', class: 'qb-filter' + (filter === id ? ' is-active' : ''),
+          'aria-pressed': filter === id ? 'true' : 'false'
+        }, [
+          el('span', { text: label }),
+          el('span', { class: 'qb-filter__n', text: String(count) })
+        ]);
+        b.addEventListener('click', function () { filter = id; paint(); });
+        filters.appendChild(b);
+      }
+      addFilter('all', '全部', pool.length);
+      cats.forEach(function (c) {
+        const n = pool.filter(function (it) { return it.cat === c.id; }).length;
+        addFilter(c.id, c.label, n);
+      });
+      card.appendChild(filters);
+
+      const list = el('ul', { class: 'qb-pool__list' });
+      const catOrder = cats.map(function (c) { return c.id; });
+      pool.forEach(function (it) {
+        if (catOrder.indexOf(it.cat) < 0) catOrder.push(it.cat);
+      });
+
+      function renderCat(cid) {
+        const items = pool.filter(function (it) { return it.cat === cid; });
+        if (!items.length) return;
+        if (filter === 'all') {
+          const c = cats.filter(function (x) { return x.id === cid; })[0];
+          list.appendChild(el('li', { class: 'qb-pool__cat' }, [
+            el('span', { class: 'qb-pool__cat-name', text: (c && c.label) || cid }),
+            el('span', { class: 'qb-pool__cat-n', text: items.length + ' 個' })
+          ]));
+        }
+        items.forEach(function (it) {
+          const isAcc = accepted.indexOf(it.id) >= 0;
+          const isDone = done.indexOf(it.id) >= 0;
+          const btn = el('button', {
+            type: 'button', class: 'qb-take',
+            text: isAcc ? (isDone ? '已完成' : '已接取') : (full ? '已滿' : '接取')
+          });
+          if (isAcc || full) btn.disabled = true;
+          else btn.addEventListener('click', function () {
+            const r = clean(readBountyRecord(dayKey));
+            if (r.accepted.length >= required) return;
+            if (r.accepted.indexOf(it.id) < 0) r.accepted.push(it.id);
+            writeBountyRecord(dayKey, r);
+            paint();
+          });
+          list.appendChild(el('li', {
+            class: 'qb-pool__item' + (isAcc ? ' is-accepted' : ''), dataset: { id: it.id }
+          }, [
+            el('span', { class: 'qb-tag', text: catLabel(it.cat) }),
+            el('span', { class: 'qb-pool__text', text: it.text }),
+            btn
+          ]));
+        });
+      }
+      if (filter === 'all') catOrder.forEach(renderCat);
+      else renderCat(filter);
+      card.appendChild(list);
+
+      if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
+    }
+
+    paint();
+    return card;
+  }
+
+  /* [★] 主線 / [?] 支線：永久清單，勾選即存 */
+  function buildPersistentGroup(g, opts) {
+    opts = opts || {};
+    const storeKey = opts.storeKey;
+    const items = g.items || [];
+    const card = el('section', {
+      class: 'daily__group qb-group ' + (opts.className || ''),
+      'data-cycle': 'persistent'
+    });
+
+    const countEl = el('span', { class: 'qb-count', text: '0 / ' + items.length });
+    card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || '' }));
+    card.appendChild(el('h3', { class: 'daily__group-title' }, [
+      el('span', { class: 'qb-badge ' + (opts.badgeClass || ''), 'aria-hidden': 'true', text: g.icon || '★' }),
+      el('span', { text: g.title || '' }),
+      countEl
+    ]));
+    if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
+
+    const pct = el('span', { class: 'daily__pct', text: '0 / ' + items.length });
+    const fill = el('div', { class: 'daily__fill' });
+    const track = el('div', {
+      class: 'daily__track', role: 'progressbar', 'aria-label': (g.title || '任務') + '進度',
+      'aria-valuemin': '0', 'aria-valuemax': String(items.length), 'aria-valuenow': '0'
+    }, [fill]);
+    card.appendChild(el('div', { class: 'daily__bar' }, [
+      el('div', { class: 'daily__bar-head' }, [
+        el('span', { class: 'daily__bar-label', text: opts.barLabel || 'QUEST PROGRESS' }),
+        pct
+      ]),
+      track
+    ]));
+
+    const doneBefore = readIdList(storeKey);
+    const list = el('ul', { class: 'daily__list' });
+    const cbs = [];
+    items.forEach(function (item) {
+      const domId = 'task-' + storeKey + '-' + item.id;
+      const input = el('input', {
+        type: 'checkbox', class: 'daily__check', id: domId, 'data-id': item.id
+      });
+      input.checked = doneBefore.indexOf(item.id) >= 0;
+      cbs.push(input);
+      const body = el('span', { class: 'qb-item__body' }, [
+        el('span', { class: 'daily__text', text: item.text })
+      ]);
+      if (item.reward) body.appendChild(el('span', { class: 'qb-reward', text: '+' + item.reward + ' 🪙' }));
+      if (item.note) body.appendChild(el('span', { class: 'qb-note', text: item.note }));
+      const li = el('li', { class: 'daily__item' + (input.checked ? ' is-done' : '') }, [
+        el('label', { class: 'daily__label qb-persist__label', 'for': domId }, [
+          input,
+          el('span', { class: 'daily__box', 'aria-hidden': 'true' }),
+          body
+        ])
+      ]);
+      input.addEventListener('change', update);
+      list.appendChild(li);
+    });
+    card.appendChild(list);
+
+    const doneBox = el('div', { class: 'daily__done', hidden: true }, [
+      el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
+      el('h4', { class: 'daily__done-title', text: g.doneTitle || '全部完成' }),
+      el('p', { class: 'daily__done-text', text: g.doneText || '' })
+    ]);
+    card.appendChild(doneBox);
+    if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
+
+    function update() {
+      const ids = cbs.filter(function (c) { return c.checked; })
+        .map(function (c) { return c.dataset.id; });
+      cbs.forEach(function (c) {
+        const li = c.closest('.daily__item');
+        if (li) li.classList.toggle('is-done', c.checked);
+      });
+      writeIdList(storeKey, ids);
+      const n = ids.length;
+      const all = items.length > 0 && n === items.length;
+      countEl.textContent = n + ' / ' + items.length;
+      pct.textContent = n + ' / ' + items.length;
+      fill.style.width = (items.length ? n / items.length * 100 : 0) + '%';
+      track.setAttribute('aria-valuenow', String(n));
+      doneBox.hidden = !all;
+      card.classList.toggle('is-complete', all);
+      if (opts.onChange) opts.onChange();
+    }
+    update();
+    return card;
+  }
+
   function renderDailyTasks() {
     const box = document.getElementById('daily-tasks');
     if (!box || !D || !D.dailyTasks) return;
 
     const cfg = D.dailyTasks;
-    /* 向後相容：舊設定得 items 冇 groups 時，當做一個 daily group */
+    const wrap = el('div', { class: 'daily' });
+
+    /* 金幣：由支線完成情況即時計算 */
+    const coinEl = el('span', { class: 'qb__coins', text: '0' });
+    function refreshWallet() {
+      coinEl.textContent = String(calcCoins(cfg.side));
+    }
+
+    const head = el('div', { class: 'daily__head qb-head' });
+    head.appendChild(el('div', { class: 'qb-head__top' }, [
+      el('div', {}, [
+        el('p', { class: 'daily__kicker', text: cfg.kicker || 'QUEST BOARD' }),
+        el('h2', { class: 'daily__title' }, [
+          el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: cfg.icon || '📜' }),
+          el('span', { text: cfg.title || '溫習任務欄' })
+        ])
+      ]),
+      el('div', { class: 'qb__wallet', title: '完成支線委託賺返嚟嘅金幣' }, [
+        el('span', { class: 'qb__wallet-icon', 'aria-hidden': 'true', text: cfg.walletIcon || '🪙' }),
+        coinEl,
+        el('span', { class: 'qb__wallet-label', text: cfg.walletLabel || '金幣' })
+      ])
+    ]));
+    if (cfg.description) head.appendChild(el('p', { class: 'daily__desc', text: cfg.description }));
+    wrap.appendChild(head);
+
+    /* [!] 每日懸賞（全寬） */
+    if (cfg.bounty) wrap.appendChild(buildBountyCard(cfg.bounty));
+
+    /* [★] 主線／[?] 支線／[🗓] 每週（grid） */
+    const grid = el('div', { class: 'daily__grid qb-grid' });
+    if (cfg.main) {
+      grid.appendChild(buildPersistentGroup(cfg.main, {
+        storeKey: 'main', className: 'qb-main', badgeClass: 'qb-badge--main', barLabel: 'MAIN PROGRESS'
+      }));
+    }
+    if (cfg.side) {
+      grid.appendChild(buildPersistentGroup(cfg.side, {
+        storeKey: 'side', className: 'qb-side', badgeClass: 'qb-badge--side',
+        barLabel: 'SIDE PROGRESS', onChange: refreshWallet
+      }));
+    }
+
+    /* 舊 groups（每週任務／相容用）：沿用原本多組渲染 */
     const groups = cfg.groups || (cfg.items ? [{
       id: 'daily', cycle: 'daily', kicker: cfg.kicker, title: cfg.title,
       icon: cfg.icon, description: cfg.description, doneTitle: cfg.doneTitle,
       doneText: cfg.doneText, streakLabel: cfg.streakLabel, streakUnit: cfg.streakUnit,
       resetHint: cfg.resetHint, items: cfg.items
     }] : []);
-    if (!groups.length) return;
-
-    const store = readTaskStore();
-    const wrap = el('div', { class: 'daily' });
-
-    const head = el('div', { class: 'daily__head' });
-    head.appendChild(el('p', { class: 'daily__kicker', text: cfg.kicker || 'QUEST BOARD' }));
-    head.appendChild(el('h2', { class: 'daily__title' }, [
-      el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: cfg.icon || '📜' }),
-      el('span', { text: cfg.title || '溫習任務板' })
-    ]));
-    if (cfg.description) head.appendChild(el('p', { class: 'daily__desc', text: cfg.description }));
-    wrap.appendChild(head);
-
-    const grid = el('div', { class: 'daily__grid' });
 
     groups.forEach(function (g) {
       const cycle = g.cycle || 'daily';
@@ -728,6 +1121,7 @@
       const items = g.items || [];
       if (!items.length) return;
 
+      const store = readTaskStore();
       const key = periodKey(cycle, 0);
       const checked = Array.isArray(store[key]) ? store[key] : [];
       const card = el('section', { class: 'daily__group', 'data-cycle': cycle });
@@ -786,7 +1180,6 @@
       card.appendChild(doneBox);
       if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
 
-      /* ⚠ card 未進文件，用 card.querySelector，不用 document.getElementById */
       const pctEl = card.querySelector('.daily__pct');
       const fillEl = card.querySelector('.daily__fill');
       const trackEl = card.querySelector('.daily__track');
@@ -826,6 +1219,7 @@
     });
 
     wrap.appendChild(grid);
+    refreshWallet();
     box.appendChild(wrap);
   }
 

@@ -681,40 +681,120 @@ const SITE_DATA = {
   },
 
   /* ──────────────────────────────────────────────────────────────────────
-   *  任務庫（顯示在溫習中轉頁，DSE 倒計時下面）
+   *  任務欄（Study Room 每日任務）
    * ----------------------------------------------------------------------
-   *  ✏️ 改任務：改下面 groups 裡的 items。存檔重整就生效。
-   *     - id 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
-   *     - cycle 決定重置週期：'daily' 每日香港 00:00；'weekly' 每週一香港 00:00。
-   *     - 要加第三種週期（例如每月）就多寫一個 group，cycle 用 'monthly'。
+   *  模仿遊戲任務欄，分四類：
+   *    [!] 每日懸賞（bounty）  —— 由 pool 揀 4 個接取，香港每日 00:00 重置
+   *    [★] 主線任務（main）    —— 長期大目標，唔會重置
+   *    [?] 支線委託（side）    —— 零碎雜事，完成賺金幣（reward）
+   *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重置
    *
-   *  每組各自有進度條、完成提示同連續紀錄（daily 算天、weekly 算週）。
-   *  勾選狀態按週期 key 分開存在瀏覽器（localStorage）。
-   * ──────────────────────────────────────────────────────────────────── */
+   *  ✏️ 改任務：直接改下面各陣列；id 定了不要改（改了舊進度會失效）。
+   *  懸賞池 `bounty.pool` 每項：{ id, cat, text }，cat 對應 bounty.cats[].id。
+   *  ──────────────────────────────────────────────────────────────────── */
   dailyTasks: {
     kicker: 'QUEST BOARD',
-    title: '溫習任務板',
+    title: '溫習任務欄',
     icon: '📜',
-    description: '做完一項就 tick 一項。每組各自計算進度。',
+    description: '每日揀 4 個懸賞接取；主線長期推進，支線賺金幣。每組各自計算進度。',
+    walletIcon: '🪙',
+    walletLabel: '金幣',
     streakLabel: '連續達成',
+
+    /* [!] 每日懸賞：每天一定要接 4 個 */
+    bounty: {
+      kicker: 'DAILY QUESTS',
+      title: '每日懸賞',
+      icon: '!',
+      description: '每日固定刷新嘅例行公事，加埋歷史 11 本書、中文 16 篇範文。規則：每日一定要接 4 個懸賞。',
+      acceptCount: 4,
+      poolTitle: '懸賞池',
+      doneTitle: '今日 4 個懸賞全清！',
+      doneText: '每日懸賞全部完成，連續紀錄继续保持。',
+      streakLabel: '連續接滿 4 個懸賞',
+      streakUnit: '天',
+      resetHint: '每日香港時間 00:00 重置（今日已接同完成紀錄會清空）',
+      cats: [
+        { id: 'routine', label: '例行' },
+        { id: 'history', label: '歷史' },
+        { id: 'chinese', label: '中文範文' }
+      ],
+      pool: [
+        /* ── 例行公事 ── */
+        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘' },
+        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子' },
+
+        /* ── 歷史 11 本書，每本一個懸賞 ── */
+        { id: 'hist-ww1',        cat: 'history', text: '溫習歷史：《第一次世界大戰》' },
+        { id: 'hist-ww2',        cat: 'history', text: '溫習歷史：《第二次世界大戰》' },
+        { id: 'hist-cold-war',   cat: 'history', text: '溫習歷史：《冷戰》' },
+        { id: 'hist-euro-int',   cat: 'history', text: '溫習歷史：《歐洲經濟統合》' },
+        { id: 'hist-soc-culture', cat: 'history', text: '溫習歷史：《社會及文化國際協作》' },
+        { id: 'hist-china-early', cat: 'history', text: '溫習歷史：《中國：早期的現代化努力（改革與革命）》' },
+        { id: 'hist-mao',        cat: 'history', text: '溫習歷史：《中國：毛澤東時代的社會主義現代化及後毛澤東時代的演變》' },
+        { id: 'hist-japan-1900', cat: 'history', text: '溫習歷史：《日本的現代化與蛻變 1900-1945》' },
+        { id: 'hist-japan-1945', cat: 'history', text: '溫習歷史：《日本的現代化與蛻變 1945 後（日本經濟奇蹟及外交關係）》' },
+        { id: 'hist-hk-city',    cat: 'history', text: '溫習歷史：《香港作為國際城市的發展》' },
+        { id: 'hist-hk-politics', cat: 'history', text: '溫習歷史：《香港政治及行政轉變》' },
+
+        /* ── 中文 16 篇範文，每篇一個懸賞 ── */
+        { id: 'zh-lunyu',   cat: 'chinese', text: '溫習中文範文：《論語》〈論仁、論孝、論君子〉' },
+        { id: 'zh-mengzi',  cat: 'chinese', text: '溫習中文範文：《孟子》〈魚我所欲也〉' },
+        { id: 'zh-zhuangzi', cat: 'chinese', text: '溫習中文範文：《莊子》〈逍遙遊〉（節錄）' },
+        { id: 'zh-xunzi',   cat: 'chinese', text: '溫習中文範文：《荀子》〈勸學〉（節錄）' },
+        { id: 'zh-lianpo',  cat: 'chinese', text: '溫習中文範文：《廉頗藺相如列傳》（節錄）' },
+        { id: 'zh-chushibiao', cat: 'chinese', text: '溫習中文範文：《出師表》' },
+        { id: 'zh-shishuo', cat: 'chinese', text: '溫習中文範文：《師說》' },
+        { id: 'zh-xishan',  cat: 'chinese', text: '溫習中文範文：《始得西山宴遊記》' },
+        { id: 'zh-yueyang', cat: 'chinese', text: '溫習中文範文：《岳陽樓記》' },
+        { id: 'zh-liuguo',  cat: 'chinese', text: '溫習中文範文：《六國論》' },
+        { id: 'zh-shanju',  cat: 'chinese', text: '溫習中文範文：《山居秋暝》' },
+        { id: 'zh-yuexia',  cat: 'chinese', text: '溫習中文範文：《月下獨酌》（其一）' },
+        { id: 'zh-denglou', cat: 'chinese', text: '溫習中文範文：《登樓》' },
+        { id: 'zh-niannujiao', cat: 'chinese', text: '溫習中文範文：《念奴嬌・赤壁懷古》' },
+        { id: 'zh-shengshengman', cat: 'chinese', text: '溫習中文範文：《聲聲慢・秋情》' },
+        { id: 'zh-qingyuan', cat: 'chinese', text: '溫習中文範文：《青玉案・元夕》' }
+      ]
+    },
+
+    /* [★] 主線任務：長期大目標，永久保存 */
+    main: {
+      kicker: 'MAIN QUEST',
+      title: '主線任務',
+      icon: '★',
+      description: '一定要推進的大目標。做完先好劃記。',
+      doneTitle: '主線全部完成！',
+      doneText: '所有大目標都清掉了。',
+      resetHint: '永久保存，唔會隨日期重置',
+      items: [
+        { id: 'main-zh-16', text: '中文：完成 16 篇範文第一輪溫習', note: '每日懸賞逐篇推進，全部完成後喺度劃記' },
+        { id: 'main-hist-11', text: '歷史：完成 11 本筆記第一輪溫習', note: '中四級 5 本＋中五級 6 本' },
+        { id: 'main-eng-10', text: '英文：完成 10 篇 Paper 2 作文', note: '每週任務一篇，慢慢累積' },
+        { id: 'main-dse-papers', text: 'DSE：完成各科歷屆試題第一輪', note: '由最近年份開始做' }
+      ]
+    },
+
+    /* [?] 支線委託：零碎雜事，完成賺金幣（永久保存） */
+    side: {
+      kicker: 'SIDE QUESTS',
+      title: '支線委託',
+      icon: '?',
+      description: '零碎雜事，做完拎額外金幣。金幣會永久累積。',
+      doneTitle: '支線全部清完！',
+      doneText: '零碎嘢都執齊，金幣入袋。',
+      resetHint: '永久保存；想加新委託就喺 data.js 的 dailyTasks.side.items 加',
+      items: [
+        { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20 },
+        { id: 'side-flashcards', text: '更新英文生字卡', reward: 15 },
+        { id: 'side-framework', text: '睇完《歷史科框架温習紙》', reward: 25 },
+        { id: 'side-redo-mistakes', text: '重做上次錯嘅題目', reward: 20 },
+        { id: 'side-desk', text: '整理書枱，清走雜物', reward: 10 },
+        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5 }
+      ]
+    },
+
+    /* [🗓] 每週任務（沿用原本 groups 多組格式；可加其他 cycle） */
     groups: [
-      {
-        id: 'daily',
-        cycle: 'daily',
-        kicker: 'DAILY QUEST',
-        title: '每日任務',
-        icon: '☀️',
-        doneTitle: '今日溫習完成',
-        doneText: '每日任務都清掉了。去休息一下。',
-        streakUnit: '天',
-        resetHint: '每日香港時間 00:00 自動重置',
-        items: [
-          { id: 'vocab-20',   text: '每日：背單詞 20 分鐘' },
-          { id: 'chinese-1',  text: '中文：' },
-          { id: 'math-1',     text: '數學：' },
-          { id: 'history-1',  text: '歷史：' }
-        ]
-      },
       {
         id: 'weekly',
         cycle: 'weekly',
