@@ -2378,6 +2378,7 @@
     if (g.repeatable) card.dataset.repeatable = 'true';
     const expanded = {};
     const secOpen = {};
+    let catalogOpen = false; /* 預設收合：撳標題先展開，避免一次佔滿成頁 */
 
     function subjectBadge(item) {
       if (item.dse) return item.subjectShort || item.subjectName || item.subject || 'DSE';
@@ -2574,17 +2575,49 @@
       const pctAll = total ? doneCount / total * 100 : 0;
 
       card.classList.toggle('is-complete', all);
+      card.classList.toggle('is-open', catalogOpen);
+      card.classList.toggle('is-collapsed', !catalogOpen);
 
-      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'WEEKLY QUEST' }));
-      card.appendChild(el('h3', { class: 'daily__group-title' }, [
+      /* ── 收合式標題：預設關閉，撳一下先展開內容（避免一次佔滿頁面）── */
+      const bodyId = 'qb-weekly-body-' + cycle;
+      const head = el('div', { class: 'qb-weekly__head' });
+      head.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'WEEKLY QUEST' }));
+      const toggle = el('button', {
+        type: 'button', class: 'qb-weekly__toggle',
+        'aria-expanded': catalogOpen ? 'true' : 'false',
+        'aria-controls': bodyId
+      });
+      toggle.appendChild(el('span', { class: 'qb-weekly__titlerow' }, [
         el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: g.icon || '🗓️' }),
-        el('span', { text: g.title || '每週任務' }),
+        el('span', { class: 'qb-weekly__name', text: g.title || '每週任務' }),
         el('span', { class: 'qb-count', text: doneCount + ' / ' + total })
       ]));
-      if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
+      const toggleHint = el('span', { class: 'qb-weekly__hint' }, [
+        el('span', { class: 'qb-weekly__hinttext', text: catalogOpen ? '收起' : '展開' }),
+        el('span', { class: 'qb-weekly__caret', 'aria-hidden': 'true', text: catalogOpen ? '▴' : '▾' })
+      ]);
+      toggle.appendChild(toggleHint);
+      toggle.appendChild(el('span', {
+        class: 'qb-weekly__summary',
+        text: '共 ' + total + ' 項 · ' + fmtDuration(totalMin) + ' · 已交付 ' + doneCount + ' 項'
+      }));
+      const body = el('div', { class: 'qb-weekly__body', id: bodyId, hidden: !catalogOpen });
+      toggle.addEventListener('click', function () {
+        catalogOpen = !catalogOpen;
+        card.classList.toggle('is-open', catalogOpen);
+        card.classList.toggle('is-collapsed', !catalogOpen);
+        body.hidden = !catalogOpen;
+        toggle.setAttribute('aria-expanded', catalogOpen ? 'true' : 'false');
+        toggleHint.firstChild.textContent = catalogOpen ? '收起' : '展開';
+        toggleHint.lastChild.textContent = catalogOpen ? '▴' : '▾';
+      });
+      head.appendChild(toggle);
+      card.appendChild(head);
+
+      if (g.description) body.appendChild(el('p', { class: 'qb-desc', text: g.description }));
 
       /* ── 總學習時數面板（全部項目自動加總）── */
-      card.appendChild(el('div', { class: 'qb-hours' }, [
+      body.appendChild(el('div', { class: 'qb-hours' }, [
         el('div', { class: 'qb-hours__hero' }, [
           el('span', { class: 'qb-hours__label', text: '全部任務所需總時數' }),
           el('strong', { class: 'qb-hours__total', text: fmtDuration(totalMin) }),
@@ -2620,9 +2653,9 @@
           el('em', { text: fmtDuration(secMin) })
         ]));
       });
-      card.appendChild(chips);
+      body.appendChild(chips);
 
-      card.appendChild(el('div', { class: 'daily__bar' }, [
+      body.appendChild(el('div', { class: 'daily__bar' }, [
         el('div', { class: 'daily__bar-head' }, [
           el('span', { class: 'daily__bar-label', text: '累計交付進度（首次交付）' }),
           el('span', { class: 'daily__pct', text: doneCount + ' / ' + total + ' · ' + Math.round(pctAll) + '%' })
@@ -2655,7 +2688,7 @@
           const ul = el('ul', { class: 'daily__list qb-weeklist' });
           pending.forEach(function (it) { ul.appendChild(buildRow(it, stats[it.id])); });
           det.appendChild(ul);
-          card.appendChild(det);
+          body.appendChild(det);
         });
       }
 
@@ -2671,11 +2704,11 @@
         const ul = el('ul', { class: 'daily__list qb-weeklist qb-weeklist--done' });
         doneItems.forEach(function (it) { ul.appendChild(buildRow(it, stats[it.id])); });
         det.appendChild(ul);
-        card.appendChild(det);
+        body.appendChild(det);
       }
 
       if (all) {
-        card.appendChild(el('div', { class: 'daily__done' }, [
+        body.appendChild(el('div', { class: 'daily__done' }, [
           el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
           el('h4', { class: 'daily__done-title', text: g.doneTitle || '每週任務全部完成！' }),
           el('p', { class: 'daily__done-text', text: g.doneText || '' }),
@@ -2685,7 +2718,8 @@
           })
         ]));
       }
-      if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
+      if (g.resetHint) body.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
+      card.appendChild(body);
     }
 
     paint();

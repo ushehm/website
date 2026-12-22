@@ -4783,6 +4783,39 @@ body.is-qb-modal { overflow: hidden; }
 .qb-side .daily__list { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
 .qb-weekly { grid-column: 1 / -1; }
 
+/* 每週任務標題：預設收合，撳一下先展開（避免一次佔滿成頁） */
+.qb-weekly__head { display: flex; flex-direction: column; gap: 2px; }
+.qb-weekly__toggle {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px;
+  width: 100%; margin: 0; padding: 9px 12px;
+  border: 1px solid rgba(102, 192, 244, .28); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(102, 192, 244, .07), rgba(13, 20, 32, .45));
+  color: var(--text-bright); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .18s, background .18s;
+}
+.qb-weekly__toggle:hover { border-color: var(--accent); background: rgba(102, 192, 244, .1); }
+.qb-weekly__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qb-weekly__titlerow {
+  display: inline-flex; align-items: center; gap: 7px;
+  flex: 1 1 auto; min-width: 0;
+}
+.qb-weekly__name { font-size: 1.02rem; font-weight: 800; overflow-wrap: anywhere; }
+.qb-weekly__titlerow .qb-count { margin-left: 4px; }
+.qb-weekly__hint {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px;
+  border: 1px solid rgba(102, 192, 244, .35); background: rgba(102, 192, 244, .08);
+  color: var(--accent); font-size: .68rem; font-weight: 800; white-space: nowrap;
+}
+.qb-weekly__caret { font-size: .72rem; line-height: 1; }
+.qb-weekly__summary {
+  flex: 1 1 100%; font-size: .72rem; line-height: 1.5;
+  color: var(--text-dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.qb-weekly__body { margin-top: 10px; }
+.qb-weekly__body[hidden] { display: none !important; }
+.qb-weekly__body > .qb-hours { margin-top: 0; }
+
 /* 總學習時數面板 */
 .qb-hours {
   margin: 12px 0 10px; padding: 12px 14px;
@@ -4999,6 +5032,8 @@ body.is-qb-modal { overflow: hidden; }
 
 @media (max-width: 640px) {
   .qb-hours__grid { grid-template-columns: 1fr; }
+  .qb-weekly__toggle { padding: 8px 10px; gap: 4px 8px; }
+  .qb-weekly__name { font-size: .94rem; }
   .qb-hours__total { font-size: 1.28rem; }
   .qb-weekrow__top { flex-wrap: wrap; gap: 6px 8px; }
   .qb-item__toggle { flex: 1 1 100%; }
@@ -5009,5 +5044,5 @@ body.is-qb-modal { overflow: hidden; }
   .qb-mile__tick { font-size: .54rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .qb-mile-subj, .qb-mile-subj__fill, .qb-wsec__head::before { transition: none; }
+  .qb-mile-subj, .qb-mile-subj__fill, .qb-wsec__head::before, .qb-weekly__toggle { transition: none; }
 }
