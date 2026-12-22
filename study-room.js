@@ -409,7 +409,7 @@
       log.slice().reverse().slice(0, 50).forEach(function (r) {
         list.appendChild(el('li', { class: 'focus__log-item' }, [
           el('span', { class: 'focus__log-time', text: fmtDate(r.ts) }),
-          el('span', { class: 'focus__log-subject', text: r.subject || '其他' }),
+          el('span', { class: 'focus__log-subject', text: (r.subject || '其他') + (r.label ? ' · ' + r.label : '') }),
           el('strong', { class: 'focus__log-dur', text: fmtMinutes(r.ms) })
         ]));
       });
@@ -486,6 +486,14 @@
   async function init() {
     renderSyncBar();
     renderTimer();
+
+    /* 任務交付（study.js）會加溫習時數紀錄並派呢個 event，即時重畫 */
+    document.addEventListener('ciallo:studylog-updated', function (ev) {
+      const logs = (ev && ev.detail && Array.isArray(ev.detail.logs)) ? ev.detail.logs : readCache();
+      cloudLog = logs;
+      renderLog(logs);
+    });
+
     const logs = await loadLog();
     renderLog(logs);
   }

@@ -685,20 +685,23 @@ const SITE_DATA = {
    * ----------------------------------------------------------------------
    *  模仿遊戲任務欄，分四類：
    *    [!] 每日懸賞（bounty）  —— 由 pool 長按接取（每日 3 個槽位），香港每日 00:00 重置
-   *    [★] 主線任務（main）    —— 長期大目標，唔會重置
+   *    [★] 主線任務（main）    —— 長期大目標，唔可以手動交付；進度由每日懸賞／每週任務
+   *                                自動計算（item.auto），點入去可以睇詳情
    *    [?] 支線委託（side）    —— 零碎雜事，完成賺金幣（reward）
    *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重置
    *
    *  ✏️ 改任務：直接改下面各陣列；id 定了不要改（改了舊進度會失效）。
-   *  懸賞池 `bounty.pool` 每項：{ id, cat, text, metric? }，cat 對應 bounty.cats[].id。
+   *  懸賞池 `bounty.pool` 每項：{ id, cat, text, metric?, subject?, studyMin? }，cat 對應 bounty.cats[].id。
    *  metric = 交付證明要填嘅硬指標：{ q, unit, base, per }（XP = base + 數字 × per）。
    *  唔寫就 fallback 去 cat.metric / group.metric；全部都可以逐項 override。
+   *  studyMin = 完成任務時自動寫入 Study Room 打卡紀錄嘅分鐘數（0 = 唔計）；
+   *  subject = 對應 studyRoom.subjects 嘅科目名（唔寫就跟 cat.subject / group.subject）。
    *  ──────────────────────────────────────────────────────────────────── */
   dailyTasks: {
     kicker: 'QUEST BOARD',
     title: '溫習任務欄',
     icon: '📜',
-    description: '每日 3 個懸賞槽位，長按接取、交付證明賺 XP；主線長期推進，支線賺金幣。',
+    description: '每日 3 個懸賞槽位，長按接取、交付證明賺 XP；主線由每日／每週任務自動推進，支線賺金幣。完成任務會計入溫習時數。',
     walletIcon: '🪙',
     walletLabel: '金幣',
     streakLabel: '連續達成',
@@ -717,14 +720,15 @@ const SITE_DATA = {
       streakUnit: '天',
       resetHint: '每日香港時間 00:00 重置（槽位、已接同交付紀錄會清空）',
       cats: [
-        { id: 'routine', label: '例行' },
-        { id: 'history', label: '歷史', metric: { q: '今日溫習咗幾多頁？', unit: '頁', base: 12, per: 1 } },
-        { id: 'chinese', label: '中文範文', metric: { q: '今日溫習咗幾多頁／題？', unit: '頁', base: 12, per: 1 } }
+        { id: 'routine', label: '例行', subject: '英文', studyMin: 15 },
+        { id: 'history', label: '歷史', metric: { q: '今日溫習咗幾多頁？', unit: '頁', base: 12, per: 1 }, subject: '歷史', studyMin: 20 },
+        { id: 'chinese', label: '中文範文', metric: { q: '今日溫習咗幾多頁／題？', unit: '頁', base: 12, per: 1 }, subject: '中文', studyMin: 20 }
       ],
       pool: [
         /* ── 例行公事 ── */
-        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 } },
-        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 } },
+        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 }, studyMin: 15 },
+        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 }, studyMin: 15 },
+        { id: 'routine-dse-paper', cat: 'routine', text: '做一份 DSE 歷屆試題', metric: { q: '今日做咗幾多題？', unit: '題', base: 15, per: 1 }, subject: '其他', studyMin: 45 },
 
         /* ── 歷史 11 本書，每本一個懸賞 ── */
         { id: 'hist-ww1',        cat: 'history', text: '溫習歷史：《第一次世界大戰》' },
@@ -764,16 +768,31 @@ const SITE_DATA = {
       kicker: 'MAIN QUEST',
       title: '主線任務',
       icon: '★',
-      description: '一定要推進的大目標。做完先好劃記。',
+      description: '長期大目標。唔使亦唔可以手動交付 —— 進度由每日懸賞同每週任務自動計算，點入去睇詳情。',
       doneTitle: '主線全部完成！',
-      doneText: '所有大目標都清掉了。',
-      resetHint: '永久保存，唔會隨日期重置；交付後鎖定',
-      metric: { q: '呢個目標今日推進咗幾多？', unit: '頁／題', base: 40, per: 1 },
+      doneText: '所有大目標都自動清掉了。',
+      resetHint: '進度由每日懸賞／每週任務自動累計，永久保存，冇得手動交付',
       items: [
-        { id: 'main-zh-16', text: '中文：完成 16 篇範文第一輪溫習', note: '每日懸賞逐篇推進，全部完成後喺度劃記' },
-        { id: 'main-hist-11', text: '歷史：完成 11 本筆記第一輪溫習', note: '中四級 5 本＋中五級 6 本' },
-        { id: 'main-eng-10', text: '英文：完成 10 篇 Paper 2 作文', note: '每週任務一篇，慢慢累積' },
-        { id: 'main-dse-papers', text: 'DSE：完成各科歷屆試題第一輪', note: '由最近年份開始做' }
+        {
+          id: 'main-zh-16', text: '中文：完成 16 篇範文第一輪溫習',
+          note: '每日懸賞完成一篇中文範文就自動 +1',
+          auto: { kind: 'dailyCat', cat: 'chinese', target: 16, unit: '篇' }
+        },
+        {
+          id: 'main-hist-11', text: '歷史：完成 11 本筆記第一輪溫習',
+          note: '每日懸賞完成一本歷史筆記就自動 +1（中四級 5 本＋中五級 6 本）',
+          auto: { kind: 'dailyCat', cat: 'history', target: 11, unit: '本' }
+        },
+        {
+          id: 'main-eng-10', text: '英文：完成 10 篇 Paper 2 作文',
+          note: '每週任務完成一篇作文就自動 +1',
+          auto: { kind: 'weeklyPeriods', group: 'weekly', item: 'eng-essay', target: 10, unit: '篇' }
+        },
+        {
+          id: 'main-dse-papers', text: 'DSE：完成各科歷屆試題第一輪',
+          note: '每日懸賞「做一份 DSE 歷屆試題」每完成一次就自動 +1',
+          auto: { kind: 'dailyDays', id: 'routine-dse-paper', target: 10, unit: '份' }
+        }
       ]
     },
 
@@ -787,13 +806,15 @@ const SITE_DATA = {
       doneText: '零碎嘢都執齊，金幣入袋。',
       resetHint: '永久保存；交付後鎖定；想加新委託就喺 data.js 的 dailyTasks.side.items 加',
       metric: { q: '呢項委託實際做咗幾多？', unit: '次', base: 10, per: 2 },
+      subject: '其他',
+      studyMin: 10,
       items: [
-        { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20 },
-        { id: 'side-flashcards', text: '更新英文生字卡', reward: 15 },
-        { id: 'side-framework', text: '睇完《歷史科框架温習紙》', reward: 25 },
-        { id: 'side-redo-mistakes', text: '重做上次錯嘅題目', reward: 20 },
-        { id: 'side-desk', text: '整理書枱，清走雜物', reward: 10 },
-        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5 }
+        { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20, studyMin: 20 },
+        { id: 'side-flashcards', text: '更新英文生字卡', reward: 15, subject: '英文', studyMin: 10 },
+        { id: 'side-framework', text: '睇完《歷史科框架温習紙》', reward: 25, subject: '歷史', studyMin: 20 },
+        { id: 'side-redo-mistakes', text: '重做上次錯嘅題目', reward: 20, studyMin: 20 },
+        { id: 'side-desk', text: '整理書枱，清走雜物', reward: 10, studyMin: 0 },
+        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5, studyMin: 0 }
       ]
     },
 
@@ -810,6 +831,8 @@ const SITE_DATA = {
         streakUnit: '週',
         resetHint: '每週一香港時間 00:00 自動重置；交付後鎖定',
         metric: { q: '篇作文寫咗幾多字？', unit: '字', base: 20, per: 0.1 },
+        subject: '英文',
+        studyMin: 45,
         items: [
           { id: 'eng-essay', text: '每週：寫一篇英文 Part A + Part B 作文' }
         ]

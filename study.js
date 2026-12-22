@@ -705,9 +705,12 @@
    *    - 每日懸賞（bounty）：每日 3 個槽位；按住 1.5 秒（進度環 + 充能音效）
    *      先接取，接咗就佔住槽位，唔可以隨便取消。狀態存
    *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id] }（香港日期）。
-   *    - 主線 / 支線：永久保存，存 `main` / `side` 的已完成 id 陣列。
-   *    - 任何任務完成都要經「交付證明」：填數字（XP = base + 數字 × per）
+   *    - 主線（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
+   *      每週任務自動計進度，撳入去有詳情視窗（列出邊啲已完成／未完成）。
+   *    - 支線（side）：永久保存，存 `side` 的已完成 id 陣列。
+   *    - 懸賞 / 支線 / 每週：完成要經「交付證明」：填數字（XP = base + 數字 × per）
    *      ＋ 一句話復盤或截圖，再右滑交付；交付後鎖定，唔可以一鍵取消。
+   *    - 交付成功會按 studyMin 自動寫一筆 Study Room 溫習時數紀錄（subject 科目）。
    *    - 支線金幣 = 已完成支線 items[].reward 總和；XP 總數存 `xp`，
    *      每 100 XP 升一級；交付紀錄存 `proofs[proofKey]`（含截圖縮圖）。
    *    - 每週（cfg.groups）沿用原本 groups / periodKey / calcStreak。
@@ -938,6 +941,84 @@
     return Math.max(1, Math.round(metric.base + n * metric.per));
   }
 
+  /* ── 溫習時數：完成任務自動加一筆 Study Room 打卡紀錄 ─────────────────
+   *  紀錄格式同 study-room.js 一樣：{ ts, subject, ms }，另加 label（任務名）
+   *  同 source: 'task'；存 localStorage `ciallo:studyRoom:v1`。
+   *  如果有登入雲端同步（window.StudySync），會先拉最新雲端紀錄再追加，
+   *  避免蓋走其他裝置嘅打卡；離線時本機照記，並通知 Study Room 即時重畫。
+   * ──────────────────────────────────────────────────────────────────── */
+  const STUDY_LOG_KEY = 'ciallo:studyRoom:v1';
+
+  /* 交付證明／時數：item.studyMin > cat.studyMin > group.studyMin（0 = 唔計） */
+  function resolveStudy(item, cat, group) {
+    function minuteOf(src) {
+      if (src && src.studyMin !== undefined && src.studyMin !== null && src.studyMin !== '') {
+        return Math.max(0, Number(src.studyMin) || 0);
+      }
+      return null;
+    }
+    let minutes = minuteOf(item);
+    if (minutes === null) minutes = minuteOf(cat);
+    if (minutes === null) minutes = minuteOf(group);
+    if (minutes === null) minutes = 0;
+    const subject = (item && item.subject) || (cat && cat.subject) ||
+      (group && group.subject) || '其他';
+    return { minutes: minutes, subject: subject };
+  }
+
+  function readStudyLogLocal() {
+    try {
+      const raw = localStorage.getItem(STUDY_LOG_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+
+  function writeStudyLogLocal(logs) {
+    try { localStorage.setItem(STUDY_LOG_KEY, JSON.stringify(logs)); return true; }
+    catch (e) { return false; }
+  }
+
+  function emitStudyLog(logs) {
+    try {
+      document.dispatchEvent(new CustomEvent('ciallo:studylog-updated', { detail: { logs: logs } }));
+    } catch (e) { /* ignore */ }
+  }
+
+  function creditStudy(study, title) {
+    if (!study || !(study.minutes > 0)) return;
+    const rec = {
+      ts: Date.now(),
+      subject: study.subject || '其他',
+      ms: Math.round(study.minutes * 60000),
+      label: title || '',
+      source: 'task'
+    };
+    const local = readStudyLogLocal();
+    local.push(rec);
+    writeStudyLogLocal(local);
+    emitStudyLog(local);
+
+    /* 有登入雲端同步：fetch → 追加 → save（避免蓋走其他裝置嘅紀錄） */
+    const SYNC = (typeof window !== 'undefined') ? window.StudySync : null;
+    if (!SYNC || typeof SYNC.isLoggedIn !== 'function' || !SYNC.isLoggedIn()) return;
+    Promise.resolve().then(function () {
+      return SYNC.fetchLog();
+    }).then(function (r) {
+      let logs = local.slice();
+      if (r && r.ok && Array.isArray(r.logs)) {
+        const dup = r.logs.some(function (x) {
+          return x && x.ts === rec.ts && x.subject === rec.subject && x.ms === rec.ms && x.label === rec.label;
+        });
+        logs = r.logs.slice();
+        if (!dup) logs.push(rec);
+      }
+      writeStudyLogLocal(logs);
+      emitStudyLog(logs);
+      return SYNC.saveLog(logs);
+    }).catch(function () { /* 本機已記錄，下次開 Study Room 再同步 */ });
+  }
+
   /* 長按 1.5 秒按鈕：進度環跑完 + 充能音效先觸發 onComplete */
   function makeHoldButton(opts) {
     const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -1124,6 +1205,23 @@
         text: '基礎 ' + metric.base + ' XP ＋ 每 1 ' + metric.unit + ' × ' + metric.per + ' XP（跟數字浮動計算）'
       })
     ]));
+
+    /* 1b) 會計入嘅溫習時數 */
+    const study = opts.study || null;
+    if (study) {
+      if (study.minutes > 0) {
+        dialog.appendChild(el('p', { class: 'qb-study-credit' }, [
+          el('span', { 'aria-hidden': 'true', text: '⏱ ' }),
+          el('span', { text: '交付後自動計入溫習時數：' }),
+          el('strong', { text: (study.subject || '其他') + ' · ' + study.minutes + ' 分鐘' })
+        ]));
+      } else {
+        dialog.appendChild(el('p', { class: 'qb-study-credit is-off' }, [
+          el('span', { 'aria-hidden': 'true', text: '⏱ ' }),
+          el('span', { text: '呢項唔計入溫習時數' })
+        ]));
+      }
+    }
 
     /* 2) 一句話復盤 / 截圖 */
     const noteInput = el('textarea', {
@@ -1441,6 +1539,7 @@
               title: it.text,
               tag: catLabel(it.cat),
               metric: resolveMetric(it, g),
+              study: resolveStudy(it, catOf(it.cat), g),
               markDone: function (s) {
                 const r = s[dayKey];
                 if (!r || typeof r !== 'object') return;
@@ -1638,6 +1737,7 @@
               title: item.text,
               tag: g.title || '',
               metric: resolveMetric(item, g),
+              study: resolveStudy(item, null, g),
               markDone: function (s) {
                 const arr = Array.isArray(s[storeKey]) ? s[storeKey] : [];
                 if (arr.indexOf(item.id) < 0) arr.push(item.id);
@@ -1738,6 +1838,7 @@
               title: item.text,
               tag: g.title || '',
               metric: resolveMetric(item, g),
+              study: resolveStudy(item, null, g),
               markDone: function (s) {
                 const arr = Array.isArray(s[key]) ? s[key] : [];
                 if (arr.indexOf(item.id) < 0) arr.push(item.id);
@@ -1771,6 +1872,309 @@
     }
 
     paint();
+    return card;
+  }
+
+  /* ── 主線任務：唔可以手動交付，進度由每日懸賞／每週任務自動計 ───────── */
+  function collectBountyDone() {
+    const s = readTaskStore();
+    const map = {};
+    Object.keys(s).forEach(function (k) {
+      if (k.indexOf('bounty:') !== 0) return;
+      const r = s[k];
+      if (!r || !Array.isArray(r.done)) return;
+      const day = k.slice('bounty:'.length);
+      r.done.forEach(function (id) {
+        if (map[id]) return;
+        const proof = (s.proofs && s.proofs[k + ':' + id]) || null;
+        map[id] = { date: day, proof: proof };
+      });
+    });
+    return map;
+  }
+
+  function collectBountyDays() {
+    const s = readTaskStore();
+    const map = {};
+    Object.keys(s).forEach(function (k) {
+      if (k.indexOf('bounty:') !== 0) return;
+      const r = s[k];
+      if (!r || !Array.isArray(r.done)) return;
+      const day = k.slice('bounty:'.length);
+      r.done.forEach(function (id) {
+        if (!map[id]) map[id] = [];
+        map[id].push({ date: day, proof: (s.proofs && s.proofs[k + ':' + id]) || null });
+      });
+    });
+    Object.keys(map).forEach(function (id) {
+      map[id].sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    });
+    return map;
+  }
+
+  function collectPeriodDone(cycle, itemId) {
+    const s = readTaskStore();
+    const prefix = cycle === 'weekly' ? 'weekly:' : (cycle === 'monthly' ? 'monthly:' : 'daily:');
+    const out = [];
+    Object.keys(s).forEach(function (k) {
+      if (k.indexOf(prefix) !== 0) return;
+      const arr = s[k];
+      if (!Array.isArray(arr)) return;
+      if (itemId && arr.indexOf(itemId) < 0) return;
+      out.push({
+        period: k.slice(prefix.length),
+        proof: (s.proofs && s.proofs[k + ':' + itemId]) || null
+      });
+    });
+    out.sort(function (a, b) { return a.period < b.period ? -1 : (a.period > b.period ? 1 : 0); });
+    return out;
+  }
+
+  /* 將主線 item.auto 變成進度＋逐項清單（詳情視窗同卡片共用） */
+  function describeMainItem(item, cfg) {
+    const auto = (item && item.auto) || {};
+    const target = Math.max(1, Number(auto.target) || 1);
+    const kind = auto.kind || '';
+    const unit = auto.unit || '';
+    const bcfg = cfg.bounty || {};
+    let sourceLabel = '';
+    let requirement = '';
+    let slots = [];
+
+    function proofMeta(p) {
+      if (!p) return '';
+      const bits = [];
+      if (p.n) bits.push(p.n + ' ' + (p.unit || ''));
+      if (p.xp) bits.push('+' + p.xp + ' XP');
+      return bits.join(' · ');
+    }
+
+    if (kind === 'dailyCat') {
+      const cat = (bcfg.cats || []).filter(function (c) { return c.id === auto.cat; })[0] || null;
+      const poolItems = (bcfg.pool || []).filter(function (it) { return it.cat === auto.cat; });
+      const doneMap = collectBountyDone();
+      sourceLabel = '每日懸賞 · ' + ((cat && cat.label) || auto.cat || '');
+      requirement = '完成每日懸賞入面嘅 ' + ((cat && cat.label) || auto.cat || '') + ' 項目';
+      poolItems.forEach(function (it) {
+        const rec = doneMap[it.id];
+        slots.push({
+          text: it.text,
+          done: !!rec,
+          date: rec ? rec.date : '',
+          proof: rec ? rec.proof : null,
+          meta: rec ? proofMeta(rec.proof) : ''
+        });
+      });
+      while (slots.length < target) {
+        slots.push({ text: '（未加入嘅項目）', done: false, date: '', proof: null, meta: '' });
+      }
+      if (slots.length > target) slots = slots.slice(0, target);
+    } else if (kind === 'weeklyPeriods') {
+      const groups = cfg.groups || [];
+      const grp = groups.filter(function (g) { return (g.id || g.cycle) === auto.group; })[0] ||
+        groups.filter(function (g) { return (g.cycle || 'daily') === 'weekly'; })[0] || null;
+      const cycle = (grp && grp.cycle) || 'weekly';
+      const itemId = auto.item || '';
+      const itemCfg = ((grp && grp.items) || []).filter(function (it) { return it.id === itemId; })[0] || null;
+      const list = collectPeriodDone(cycle, itemId || null);
+      sourceLabel = (grp && grp.title) || '每週任務';
+      requirement = (itemCfg && itemCfg.text) || '每週任務';
+      list.slice(0, target).forEach(function (rec, i) {
+        slots.push({
+          text: '第 ' + (i + 1) + (unit ? ' ' + unit : ' 次') + ' · 完成於 ' + rec.period,
+          done: true,
+          date: rec.period,
+          proof: rec.proof,
+          meta: proofMeta(rec.proof)
+        });
+      });
+      while (slots.length < target) {
+        slots.push({
+          text: '第 ' + (slots.length + 1) + (unit ? ' ' + unit : ' 次') + ' · 未完成',
+          done: false, date: '', proof: null, meta: ''
+        });
+      }
+      slots = slots.slice(0, target);
+    } else if (kind === 'dailyDays') {
+      const it = (bcfg.pool || []).filter(function (x) { return x.id === auto.id; })[0] || null;
+      const list = (collectBountyDays()[auto.id] || []);
+      sourceLabel = '每日懸賞 · ' + ((it && it.text) || auto.id || '');
+      requirement = (it && it.text) || '每日懸賞';
+      list.slice(0, target).forEach(function (rec, i) {
+        slots.push({
+          text: (i + 1) + '. 完成於 ' + rec.date,
+          done: true,
+          date: rec.date,
+          proof: rec.proof,
+          meta: proofMeta(rec.proof)
+        });
+      });
+      while (slots.length < target) {
+        slots.push({ text: (slots.length + 1) + '. 未完成', done: false, date: '', proof: null, meta: '' });
+      }
+      slots = slots.slice(0, target);
+    } else {
+      sourceLabel = '未設定每日／每週任務來源';
+      requirement = '喺 data.js 幫呢個主線加 auto 設定';
+    }
+
+    const count = Math.min(target, slots.filter(function (x) { return x.done; }).length);
+    return {
+      id: item.id, text: item.text, note: item.note || '',
+      kind: kind, target: target, unit: unit, count: count,
+      done: count >= target,
+      sourceLabel: sourceLabel, requirement: requirement, slots: slots
+    };
+  }
+
+  /* 主線詳情視窗：撳主線任何一列即可打開 */
+  function openMainDetail(item, cfg) {
+    const info = describeMainItem(item, cfg);
+    const prevFocus = document.activeElement;
+    const overlay = el('div', { class: 'qb-overlay' });
+    const dialog = el('div', {
+      class: 'qb-modal qb-detail', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'qb-detail-title'
+    });
+    function onKey(ev) {
+      if (ev.key === 'Escape') { ev.preventDefault(); close(); }
+    }
+    function close() {
+      if (!overlay.parentNode) return;
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('is-qb-modal');
+      overlay.parentNode.removeChild(overlay);
+      if (prevFocus && prevFocus.focus) {
+        try { prevFocus.focus(); } catch (e) { /* ignore */ }
+      }
+    }
+    const closeBtn = el('button', { type: 'button', class: 'qb-modal__close', 'aria-label': '關閉詳情', text: '✕' });
+    closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) close(); });
+
+    dialog.appendChild(el('div', { class: 'qb-modal__head' }, [
+      el('div', {}, [
+        el('p', { class: 'daily__kicker', text: 'MAIN QUEST · DETAIL' }),
+        el('h3', { class: 'qb-modal__title', id: 'qb-detail-title', text: item.text })
+      ]),
+      closeBtn
+    ]));
+    if (item.note) dialog.appendChild(el('p', { class: 'qb-detail__note', text: item.note }));
+
+    const pct = info.target ? Math.round(info.count / info.target * 100) : 0;
+    dialog.appendChild(el('div', { class: 'qb-detail__progress' }, [
+      el('div', { class: 'qb-detail__nums' }, [
+        el('span', { class: 'qb-detail__big', text: info.count + ' / ' + info.target + (info.unit ? ' ' + info.unit : '') }),
+        el('span', { class: 'qb-detail__pct', text: pct + '%' + (info.done ? ' · 已完成' : '') })
+      ]),
+      el('div', {
+        class: 'daily__track', role: 'progressbar', 'aria-label': '主線進度',
+        'aria-valuemin': '0', 'aria-valuemax': String(info.target), 'aria-valuenow': String(info.count)
+      }, [
+        el('div', { class: 'daily__fill', style: 'width:' + pct + '%' })
+      ])
+    ]));
+
+    dialog.appendChild(el('p', { class: 'qb-detail__source', text: '來源：' + info.sourceLabel }));
+    dialog.appendChild(el('p', { class: 'qb-detail__req', text: '條件：' + info.requirement }));
+
+    const list = el('ul', { class: 'qb-detail__list' });
+    info.slots.forEach(function (sl) {
+      const metaParts = [];
+      if (sl.meta) metaParts.push(sl.meta);
+      if (sl.proof && sl.proof.note) metaParts.push('「' + sl.proof.note + '」');
+      const body = el('div', { class: 'qb-detail__body' }, [
+        el('span', { class: 'qb-detail__text', text: sl.text })
+      ]);
+      if (metaParts.length) body.appendChild(el('span', { class: 'qb-detail__meta', text: metaParts.join(' · ') }));
+      list.appendChild(el('li', { class: 'qb-detail__item' + (sl.done ? ' is-done' : '') }, [
+        el('span', { class: 'qb-detail__mark', 'aria-hidden': 'true', text: sl.done ? '✓' : '○' }),
+        body
+      ]));
+    });
+    dialog.appendChild(el('div', { class: 'qb-detail__listwrap' }, [list]));
+    dialog.appendChild(el('p', { class: 'qb-modal__foot', text: '⚠ 主線唔可以手動交付：進度自動由每日懸賞／每週任務計算。' }));
+
+    document.addEventListener('keydown', onKey);
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+    document.body.classList.add('is-qb-modal');
+    setTimeout(function () { try { closeBtn.focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+
+  /* [★] 主線卡：顯示自動進度，點任何一列睇詳情（冇交付掣） */
+  function buildMainGroup(g, cfg, api) {
+    const items = g.items || [];
+    const card = el('section', { class: 'daily__group qb-group qb-main', 'data-cycle': 'persistent' });
+
+    function paint() {
+      card.innerHTML = '';
+      const infos = items.map(function (it) { return describeMainItem(it, cfg); });
+      const doneMain = infos.filter(function (i) { return i.done; }).length;
+      const totalCount = infos.reduce(function (n, i) { return n + i.count; }, 0);
+      const totalTarget = infos.reduce(function (n, i) { return n + i.target; }, 0);
+      const all = items.length > 0 && doneMain === items.length;
+      card.classList.toggle('is-complete', all);
+
+      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'MAIN QUEST' }));
+      card.appendChild(el('h3', { class: 'daily__group-title' }, [
+        el('span', { class: 'qb-badge qb-badge--main', 'aria-hidden': 'true', text: g.icon || '★' }),
+        el('span', { text: g.title || '主線任務' }),
+        el('span', { class: 'qb-count', text: doneMain + ' / ' + items.length })
+      ]));
+      if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
+
+      const pct = totalTarget ? totalCount / totalTarget * 100 : 0;
+      card.appendChild(el('div', { class: 'daily__bar' }, [
+        el('div', { class: 'daily__bar-head' }, [
+          el('span', { class: 'daily__bar-label', text: 'MAIN PROGRESS' }),
+          el('span', { class: 'daily__pct', text: totalCount + ' / ' + totalTarget })
+        ]),
+        el('div', {
+          class: 'daily__track', role: 'progressbar', 'aria-label': '主線總進度',
+          'aria-valuemin': '0', 'aria-valuemax': String(totalTarget), 'aria-valuenow': String(totalCount)
+        }, [
+          el('div', { class: 'daily__fill', style: 'width:' + pct + '%' })
+        ])
+      ]));
+
+      const list = el('ul', { class: 'qb-mainlist' });
+      infos.forEach(function (info, idx) {
+        const item = items[idx];
+        const p = info.target ? Math.round(info.count / info.target * 100) : 0;
+        const row = el('button', {
+          type: 'button',
+          class: 'qb-mainrow' + (info.done ? ' is-done' : ''),
+          'aria-label': info.text + '（' + info.count + ' / ' + info.target + '）— 撳入去睇詳情'
+        });
+        row.appendChild(el('span', { class: 'qb-mainrow__top' }, [
+          el('span', { class: 'qb-mainrow__title', text: info.text }),
+          el('span', { class: 'qb-mainrow__go', 'aria-hidden': 'true', text: (info.done ? '✓ ' : '') + '詳情 ▸' })
+        ]));
+        row.appendChild(el('span', { class: 'qb-mainrow__bar' }, [
+          el('span', { class: 'qb-mainrow__fill', style: 'width:' + p + '%' })
+        ]));
+        row.appendChild(el('span', { class: 'qb-mainrow__meta' }, [
+          el('span', { class: 'qb-mainrow__count', text: info.count + ' / ' + info.target + (info.unit ? ' ' + info.unit : '') }),
+          el('span', { class: 'qb-mainrow__src', text: info.sourceLabel })
+        ]));
+        if (info.note) row.appendChild(el('span', { class: 'qb-note', text: info.note }));
+        row.addEventListener('click', function () { openMainDetail(item, cfg); });
+        list.appendChild(el('li', { class: 'qb-mainitem' }, [row]));
+      });
+      card.appendChild(list);
+
+      const doneBox = el('div', { class: 'daily__done', hidden: true }, [
+        el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
+        el('h4', { class: 'daily__done-title', text: g.doneTitle || '主線全部完成' }),
+        el('p', { class: 'daily__done-text', text: g.doneText || '' })
+      ]);
+      card.appendChild(doneBox);
+      doneBox.hidden = !all;
+      if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
+    }
+
+    paint();
+    if (api && api.registerCard) api.registerCard(paint);
     return card;
   }
 
@@ -1891,20 +2295,35 @@
       return { ok: true, xp: proof.xp, total: nextXp };
     }
 
+    /* 任何卡片交付成功後，全部已登記嘅卡（例如主線）即時重畫 */
+    const cardPaints = [];
+    function registerCard(fn) { if (typeof fn === 'function') cardPaints.push(fn); }
+    function refreshCards() {
+      cardPaints.forEach(function (fn) { try { fn(); } catch (e) { /* ignore */ } });
+    }
+
     function askProof(o) {
       openProofModal({
         title: o.title,
         tag: o.tag,
         metric: o.metric,
+        study: o.study,
         onComplete: function (proof) {
           const res = tryComplete(o.proofKey, proof, o.markDone);
-          if (res.ok && o.after) o.after();
+          if (res.ok) {
+            creditStudy(o.study, o.title);
+            if (o.after) o.after();
+            refreshCards();
+          }
           return res;
         }
       });
     }
 
-    const api = { askProof: askProof, getProof: getProof, refreshWallet: refreshWallet };
+    const api = {
+      askProof: askProof, getProof: getProof, refreshWallet: refreshWallet,
+      registerCard: registerCard
+    };
 
     /* ── 音效開關 ── */
     const soundBtn = el('button', { type: 'button', class: 'qb-sound', title: '切換任務音效' });
@@ -1949,11 +2368,7 @@
 
     /* [★] 主線／[?] 支線／[🗓] 每週（grid） */
     const grid = el('div', { class: 'daily__grid qb-grid' });
-    if (cfg.main) {
-      grid.appendChild(buildPersistentGroup(cfg.main, {
-        storeKey: 'main', className: 'qb-main', badgeClass: 'qb-badge--main', barLabel: 'MAIN PROGRESS'
-      }, api));
-    }
+    if (cfg.main) grid.appendChild(buildMainGroup(cfg.main, cfg, api));
     if (cfg.side) {
       grid.appendChild(buildPersistentGroup(cfg.side, {
         storeKey: 'side', className: 'qb-side', badgeClass: 'qb-badge--side', barLabel: 'SIDE PROGRESS'

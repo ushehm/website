@@ -659,17 +659,23 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 想改日數：改 `data.js` 的 `studyRoom.chartDays`（山峰圖日數）
   同 `studyRoom.streakGoal`（連續環目標）。
 - `prefers-reduced-motion` 時山峰升起動畫會關掉。
-- 全部只存喺瀏覽器 `localStorage`（key `ciallo:studyRoom:v1`），**唔會上傳**。
+- 本機快取存喺瀏覽器 `localStorage`（key `ciallo:studyRoom:v1`）；有登入同步就以雲端為準（見同步章節）。
+- **完成任務自動計入時數**：交付每日懸賞／支線／每週任務成功後，會按 `data.js` 嘅
+  `studyMin`（分鐘）同 `subject`（科目）自動加一筆打卡紀錄（例如「背單字 15 分鐘」→
+  `英文 · 15 分`，`label` 記任務名、`source: 'task'`）。Study Room 會即時重畫
+  今日／本週／累計、山峰圖同清單；有登入同步會先拉雲端最新紀錄再追加，唔會蓋走其他裝置嘅打卡。
+  休息／整理書枱呢類設 `studyMin: 0` 就唔計。
 - 想加／改科目：改 `data.js` 的 `studyRoom.subjects`。
 
 ### 任務欄（Study Room 頁）
 
 「📜 溫習任務欄」模仿遊戲任務欄，分四類：
 
-- **[!] 每日懸賞（Daily Quests）**：懸賞池共 29 個（背單字 15 分鐘、翻譯三段英文句子、
-  歷史 11 本書每本一個、中文 16 篇範文每篇一個）。
+- **[!] 每日懸賞（Daily Quests）**：懸賞池共 30 個（背單字 15 分鐘、翻譯三段英文句子、
+  做一份 DSE 歷屆試題、歷史 11 本書每本一個、中文 16 篇範文每篇一個）。
   **每日只有 3 個槽位**；槽位滿咗就接唔到新懸賞。
-- **[★] 主線任務（Main Quest）**：長期大目標，永久保存。
+- **[★] 主線任務（Main Quest）**：長期大目標，**唔可以手動交付**。進度自動由每日懸賞／
+  每週任務計算（見下），撳任何一列會打開詳情視窗，睇齊邊啲已完成／未完成、日期同交付紀錄。
 - **[?] 支線委託（Side Quests）**：零碎雜事，每項有 `reward`，交付後金幣永久累積。
 - **[🗓] 每週任務（Weekly）**：每週一香港 00:00 重置，顯示連續達成週數。
 
@@ -678,12 +684,14 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - **長按接取（Hold to Accept）**：懸賞唔係點一下就接。要按住按鈕 **1.5 秒**，
   圓形進度環跑完、伴隨低沉機械充能音效，先會鎖入「進行中」佔用槽位。
   中途放手會取消並回彈，唔會接取。接咗就佔住槽位，冇「放棄」掣。
-- **交付證明（Proof of Work）**：任何任務（懸賞／主線／支線／每週）都冇 checkbox 一鍵完成。
+- **交付證明（Proof of Work）**：懸賞／支線／每週都冇 checkbox 一鍵完成（主線唔使交付）。
   按「交付」會彈出結算視窗，要填：
   1. **硬指標數字**（例如今日背咗幾多個生字／溫習咗幾多頁／作文寫咗幾多字），
      XP 會跟數字浮動計算：`XP = base + 數字 × per`（由 `metric` 設定，即時預覽）。
   2. **一句話復盤 或 截圖上傳**（至少一樣）。截圖可以拖入去或撳掣揀圖，
      會自動壓縮成細 JPEG 存在交付紀錄；用 `×` 可以移除。
+- **交付同時計入溫習時數**：結算視窗會寫明「交付後自動計入溫習時數：科目 · N 分鐘」
+  （`studyMin: 0` 嘅項目寫「呢項唔計入溫習時數」）；成功交付後自動寫入 Study Room 打卡紀錄。
 - **右滑交付（Slide to Complete）**：最後要捉住拉霸由左拉到右（≥90%）再放手，
   先會交付成功；點最右邊或拉一半放手都唔算。放開時會播放清脆結算音效、
   XP 條暴漲＋浮出 `+N XP`（跨 100 XP 會 LEVEL UP）。亦支援鍵盤：
@@ -694,34 +702,55 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - **音效**：全部用 Web Audio 即時合成（無外部檔案）——充能低頻、鎖定機械聲、
   結算三連音、XP 掃頻。右上角「🔊 音效／🔇 靜音」可以開關（存 `ciallo:tasks:sound`）。
 
+#### 主線自動進度
+
+主線每項用 `auto` 設定來源，畫面上冇「交付」掣，卡片進度列同詳情視窗都係即時由
+已完成紀錄計出嚟：
+
+| `auto.kind` | 計法 | 目前設定 |
+| :-- | :-- | :-- |
+| `dailyCat` | 對應 `bounty.cats[].id` 嘅懸賞，逐個不重複項目計（跨日累積） | 中文 16 篇（`chinese`）、歷史 11 本（`history`） |
+| `weeklyPeriods` | 對應每週 group 嘅指定項目，每完成一個週期（一週）計 1 | 英文 10 篇作文（`weekly` / `eng-essay`） |
+| `dailyDays` | 指定懸賞項目每完成一日計 1（同一項可重複累積） | DSE 10 份試題（`routine-dse-paper`） |
+
+- `auto.target` 係目標數量、`auto.unit` 係單位（篇／本／份）。
+- 每日懸賞或每週任務一交付，主線卡片即時重畫（唔使刷新）。
+- 詳情視窗列出目標數量嘅格子：已完成顯示日期、交付數字同 XP、復盤句子；未完成灰顯。
+- 舊版本手動交付嘅 `main` id 陣列已唔再使用（保留喺 localStorage 唔影響）。
+
 #### 改任務 / 加新週期
 
 主要改 `data.js` 的 `dailyTasks`：
 
 | 位置 | 內容 |
 | :-- | :-- |
-| `bounty.pool[]` | 懸賞池：`{ id, cat, text, metric? }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`） |
+| `bounty.pool[]` | 懸賞池：`{ id, cat, text, metric?, subject?, studyMin? }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`） |
 | `bounty.acceptCount` | 每日槽位數（預設 3） |
 | `bounty.cats[].metric` / `item.metric` | 該類／該項交付證明的指標：`{ q, unit, base, per }`（item 優先） |
-| `main.items[]` | 主線任務：`{ id, text, note?, metric? }` |
-| `side.items[]` | 支線委託：`{ id, text, reward, metric? }`（`reward` 係金幣） |
-| `groups[]` | 其他週期任務（每週／每月等），欄位同舊版 |
+| `bounty.cats[].studyMin` / `item.studyMin` | 完成後計入溫習時數嘅分鐘數（item > cat；0 = 唔計） |
+| `bounty.cats[].subject` / `item.subject` | 打卡紀錄嘅科目（對應 `studyRoom.subjects`） |
+| `main.items[]` | 主線任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.group`+`auto.item` / `auto.id`） |
+| `side.items[]` | 支線委託：`{ id, text, reward, metric?, subject?, studyMin? }`（`reward` 係金幣） |
+| `groups[]` | 其他週期任務（每週／每月等），欄位同舊版；可用 `subject` / `studyMin` 統一設定該組 |
 
 - 每個 `id` 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
 - `metric`：`q` 係問題文字、`unit` 係單位、`base` 係基礎 XP、`per` 係每 1 單位加幾多 XP。
   冇寫就 fallback 去 `cat.metric` / group `metric`，最後預設 `{ q:'今日實際做咗幾多？', unit:'次', base:10, per:1 }`。
-- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric`）。
+- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `subject` / `studyMin`）。
+- `studyMin` / `subject` 可直接寫喺 item，或寫喺上層 cat / group 做預設；都冇寫就唔計時數（subject 預設「其他」）。
 - 如果想加「一次性」任務，用 `cycle: 'once'` — key 固定不變，永遠不重置。
 
 #### 資料與重置
 
 - 全部存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`：
   - 每日懸賞：`bounty:YYYY-MM-DD` → `{ accepted: [id], done: [id] }`（香港日期）
-  - 主線／支線：`main`、`side` → 已完成 id 陣列（永久）
+  - 支線：`side` → 已完成 id 陣列（永久）；主線進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
   - 其他週期：`weekly:YYYY-MM-DD`（該週週一）／`daily:YYYY-MM-DD`／`monthly:YYYY-MM`
-  - `xp`：總經驗值；`proofs`：以 `proofKey`（例如 `bounty:2026-12-22:routine-vocab-15`、
-    `main:main-zh-16`、`side:side-notes`、`weekly:2026-12-21:eng-essay`）存
+  - `xp`：總經驗值（主線唔會再加 XP）；`proofs`：以 `proofKey`（例如 `bounty:2026-12-22:routine-vocab-15`、
+    `side:side-notes`、`weekly:2026-12-21:eng-essay`）存
     `{ n, unit, xp, note, shot, at }`；`shot` 係壓縮後嘅 JPEG dataURL。
+  - 任務交付成功亦會喺 `ciallo:studyRoom:v1` 加一筆
+    `{ ts, subject, ms, label, source: 'task' }`（`ms = studyMin × 60000`）。
 - 寫入失敗（例如 localStorage 爆滿）而又有截圖時，會自動退回唔存截圖再試；仲失敗先報錯。
 - 所有日期用**香港時間**計算。清空瀏覽器資料會重置。
 - 每日懸賞連續紀錄：今日未完成唔打斷之前連續紀錄，由昨日往前數每日都要接滿 3 個並全部交付。
