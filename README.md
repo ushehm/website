@@ -672,10 +672,12 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 「📜 溫習任務欄」模仿遊戲任務欄，分四類：
 
-- **[!] 每日懸賞（Daily Quests）**：懸賞池共 29 個（例行 2 個：背單字 15 分鐘、
-  翻譯三段英文句子；歷史 11 本書每本一個；中文 16 篇範文每篇一個）。
-  **每日 3 個槽位**，預設用**加權隨機**自動抽 3 個畀你（見下），亦可以切去「✋ 自選」
-  自己長按揀。DSE 試題已全部搬去每週任務。
+- **[!] 每日懸賞（Daily Quests）**：懸賞池共 **32 個**（例行 4 個：背單字 15 分鐘、
+  翻譯三段英文句子、**跟讀英語 10 分鐘**、**聽一段英文 Podcast**；歷史 11 本書每本一個；
+  中文 17 個：16 篇範文＋**閱讀一篇文言文，然後查五個文言字詞**）。
+  **每日 3 個槽位**，**每項每日最多完成 3 次**（每次交付獨立計 XP、Study Room 時數同 proof），
+  預設用**加權隨機**自動抽 3 個畀你（見下），亦可以切去「✋ 自選」自己長按揀。
+  DSE 試題已全部搬去每週任務。
 - **[★] 終極任務（Ultimate Quests／里程碑）**：長期大目標，**唔可以手動交付**。
   進度自動由每日懸賞／每週任務計算（見下）：
   - 中文 16 篇範文（每日懸賞）、歷史 11 本筆記（每日懸賞）、英文 10 篇 Paper 2 作文（每週任務）。
@@ -683,7 +685,10 @@ targetISO: '2027-04-08T00:00:00+08:00'
     **階段一 25%／階段二 50%／階段三 75%／階段四 100% 全制霸**四個里程碑，
     進度條會跟每週任務交付即時更新；**唔限年份順序**，可以自由揀任何年份操練。
     卡片直接顯示五科進度條＋階段，撳科目可以打開詳情視窗睇齊該科每份試卷狀態。
-- **[?] 支線委託（Side Quests）**：零碎雜事，每項有 `reward`，交付後金幣永久累積。
+- **[?] 支線委託（Side Quests）**：只保留生活／休息類 3 項 —— **休息 10 分鐘，唔睇螢幕（+5 🪙）、
+  跑步 10 分鐘（+10 🪙）、飲水（+5 🪙）**；**每項都可以無限次重複完成**（再做再計 XP、再賺金幣；
+  金幣永久累積，全部 `studyMin: 0` 唔計溫習時數）。舊版已下架項目（整理筆記、生字卡、框架溫習紙、
+  重做錯題、整理書枱）唔再顯示，但之前賺落嘅金幣會用 `side.legacyRewards` 照計，唔會少咗。
 - **[🗓] 每週任務（Weekly）**：每週一香港凌晨 5:00 重設計數；全寬目錄，共 **181 項**
   （英文每週作文 1 項＋五科 2012–2026 DSE 共 180 份試卷），**每項都可以重複交付**。
   **預設係收合狀態**，只顯示標題列（總項數、總時數、已交付項數）同「展開 ▾」按鈕，
@@ -696,14 +701,13 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 - 每項任務有 `estMin`（預計完成所需分鐘，用於顯示／總時數加總）同 `studyMin`
   （交付後計入 Study Room 溫習時數嘅分鐘；`estMin` 唔寫就 fallback `studyMin`）。
-- 已修正不合理時數：
-  - 支線「睇完《歷史科框架溫習紙》」：20 → **7 分鐘**（快速瀏覽框架）。
-  - 支線「整理錯題本／溫習筆記」20 → **15 分鐘**；「重做上次錯嘅題目」20 → **15 分鐘**；
-    「更新英文生字卡」**10 分鐘**。
-  - 支線「整理書枱，清走雜物」：`estMin: 5`、`studyMin: 0`（需時 5 分鐘但唔計溫習時數）。
-  - 支線「休息 10 分鐘，唔睇螢幕」：`estMin: 10`、`studyMin: 0`（休息唔計溫習時數）。
-  - 「每週英文作文（Paper 2 Part A＋Part B）」：45 → **90 分鐘**。
-  - 每日懸賞：背單字 15、翻譯三段 15、歷史筆記每本 20、中文範文每篇 20 分鐘。
+- 已修正不合理時數（v5 歷史修正：框架溫習紙由 20 → 7 分鐘、錯題／筆記 15 分鐘、生字卡 10 分鐘、
+  書枱 5 分鐘、休息 10 分鐘；每週英文作文 45 → 90 分鐘）：
+  - 現時支線只保留：休息 10 分鐘（`estMin: 10`）、跑步 10 分鐘（`estMin: 10`）、飲水（`estMin: 1`），
+    三項都 `studyMin: 0`（唔計溫習時數，只賺 XP 同金幣）。
+  - 每日懸賞：背單字 15、翻譯三段 15、跟讀英語 10、聽 Podcast 20、歷史筆記每本 20、
+    中文範文每篇 20、文言文查字詞 20 分鐘。
+  - 每週英文作文（Paper 2 Part A＋Part B）90 分鐘；DSE 五科時間表見下。
 - 文案統一：支線同歷史書單「歷史科框架温習紙」異體字改返「**溫**習紙」；
   修正「主線全部完成」等文案為「終極任務」、統一「喺 data.js 嘅…」用字；
   可重複交付項目嘅結算視窗底部提示改為「每次交付都會計 XP 同溫習時數；呢項任務之後可以再交付」，
@@ -728,7 +732,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
   - **🎲 隨機**：每日自動由懸賞池按權重抽出 3 個**不重複**項目放入槽位（你唔使揀，
     直接交付）。旁邊有「🎲 重抽未交付」：保留已交付同**自選必做**，只重抽「隨機抽中
     而未交付」嗰啲；重載頁面會保持已抽到嘅選項，唔會重新洗牌。
-  - **✋ 自選**：唔自動抽，下面顯示懸賞池（29 項，可按分類篩選），
+  - **✋ 自選**：唔自動抽，下面顯示懸賞池（32 項，可按分類篩選：例行 4／歷史 11／中文範文 17），
     要**長按 1.5 秒**接取入槽位。切去自選時已交付嘅會保留，隨機抽中而未交付嘅放走；
     **自選接取咗嘅係必做**（記喺 `manual` 陣列），冇「放棄」掣。
   - 由自選切返隨機：**保留已交付＋自選必做**（唔會唔見），再用隨機補滿空槽；
@@ -757,15 +761,28 @@ targetISO: '2027-04-08T00:00:00+08:00'
      會自動壓縮成細 JPEG 存在交付紀錄；用 `×` 可以移除。
 - **交付同時計入溫習時數**：結算視窗會寫明「交付後自動計入溫習時數：科目 · N 分鐘」
   （`studyMin: 0` 嘅項目寫「呢項唔計入溫習時數（預計需時 N 分鐘）」）；成功交付後自動寫入
-  Study Room 打卡紀錄。可重複交付項目嘅視窗底部會寫「每次交付都會計 XP 同溫習時數；
-  呢項任務之後可以再交付」，唔會同「交付後鎖定」矛盾。
+  Study Room 打卡紀錄。可重複交付項目嘅視窗底部會寫明每次交付計 XP／時數同剩餘次數
+  （每日懸賞：「呢項懸賞每日最多完成 3 次（今次係第 N 次，仲有 X 次）」；支線：「並再賺 N 金幣；
+  呢項委託可以無限次再交付」），唔會同鎖定規則矛盾。
 - **右滑交付（Slide to Complete）**：最後要捉住拉霸由左拉到右（≥90%）再放手，
   先會交付成功；點最右邊或拉一半放手都唔算。放開時會播放清脆結算音效、
   XP 條暴漲＋浮出 `+N XP`（跨 100 XP 會 LEVEL UP）。亦支援鍵盤：
   聚焦滑桿後按右箭頭／`End`。
-- **交付後鎖定（每日懸賞／支線）**：交付後變成「🔒 已交付 · +N XP」，唔可以取消或重複領取；
+- **每日懸賞每項可完成 3 次（v9）**：已接取槽位初始顯示「隨機抽中 · 0 / 3」或「自選・必做 · 0 / 3」；
+  交付第 1 次後變「已交付 1 / 3 · 可再交付」、掣變「再交付」；第 3 次後變
+  「🔒 已完成 3 / 3」鎖定，槽位加 `is-done` 綠框。頂部進度條同標題統計總交付次數
+  （3 格 × 3 次 = `N / 9`）；3 格各做滿 3 次先算「全清」（`今日 3 個懸賞 ×3 全清！`）。
+  每次交付都要重新填數字＋復盤／截圖，獨立 proofKey（第 1 次 `bounty:日:id`，第 2／3 次加
+  `#2`／`#3`），XP 同 Study Room 時數逐次累加；`done` 只記 id 一次（連續紀錄、終極任務
+  「每日懸賞」里程碑唔會重複計）。
+- **支線可重複完成（v9）**：`side.repeatable: true`，每項有「🔁 可重複完成」標籤，
+  交付後變「🔁 已交付 ×N · 可再交付」、掣變「再交付」，**冇上限**；每次交付獨立 proofKey
+  （`side:side-break`、`#2`、`#3`…），XP 逐次加，`reward` 金幣亦逐次加
+  （錢包 = 每項交付次數 × reward ＋ `legacyRewards` 舊項目）。支線進度 `N / 3`
+  同「支線全部試過！」done box 只計試過幾多項，唔會鎖住再交付（`studyMin: 0` 唔計時數）。
+- **交付後鎖定（每日懸賞做滿 3 次後）**：做滿 3 次先變「🔒 已完成 3 / 3」，唔可以取消；
   每日懸賞會隨**香港時間凌晨 05:00** 換新一日（04:59 仍屬前一日）。
-  每週任務唔鎖定，可以重複交付（見下）。
+  每週任務同支線唔鎖定，可以重複交付（見下）。
 - **XP／等級**：總 XP 存 `xp`，每 100 XP 升一級；頂部有 LV、XP 條、總計 XP。
 - **音效**：全部用 Web Audio 即時合成（無外部檔案）——充能低頻、鎖定機械聲、
   結算三連音、XP 掃頻。右上角「🔊 音效／🔇 靜音」可以開關（存 `ciallo:tasks:sound`）。
@@ -841,6 +858,16 @@ targetISO: '2027-04-08T00:00:00+08:00'
   - 凌晨 5 點換日：用假時鐘（HK 2026-12-28 週一）測 04:30 → `bounty:2026-12-27`／
     `weekly:2026-12-21`；05:05 → `bounty:2026-12-28`／`weekly:2026-12-28`，
     進度讀返對應日／週；全程 0 runtime 錯誤、手機 390 無溢出。
+  - **v9 重複完成跨裝置**：A 接「跟讀英語 10 分鐘」交付 2 次（bounty repeats=2、proof #1/#2、XP 30）
+    ＋休息 1 次（side repeats=1、XP 45、金幣 5）→ 雲端 → B focus 拉取見到「已交付 2 / 3」同
+    支線「已交付 ×1」→ B 做跟讀第 3 次（即鎖定 `🔒 已完成 3 / 3`）＋休息第 2 次 → 雲端
+    bounty repeats=3／side repeats=2、proof #3／#2、XP 75 → A focus 即時同步見到鎖定、金幣 10、
+    兩部裝置各有 3 筆任務打卡紀錄；0 runtime 錯誤。
+  - **v9 其他實測（單機）**：3 格 × 3 次共 9 次交付 → `9 / 9`、done box、連續紀錄 1 天、
+    9 個 proofKey、9 筆 Study Room 時數；自選模式懸賞池 32 項（例行 4／歷史 11／中文 17），
+    長按接取 3 個新懸賞、切返隨機保留自選、每項做得 3 次；支線休息 4 次／跑步 1 次／飲水 2 次 →
+    金幣 40、proof `#4`／`#2`、可無限再交付；注入舊下架支線 id 後重載金幣由 40 → 130
+    （保留舊賺 90）；手機 390px 無橫向溢出。
 
 #### 終極任務自動進度
 
@@ -878,8 +905,9 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 | 位置 | 內容 |
 | :-- | :-- |
-| `bounty.pool[]` | 懸賞池：`{ id, cat, text, metric?, subject?, studyMin?, estMin?, weight? }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`）；`weight` 選填（預設 1，隨機模式用） |
+| `bounty.pool[]` | 懸賞池：`{ id, cat, text, metric?, subject?, studyMin?, estMin?, maxCompletions?, weight? }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`）；`weight` 選填（預設 1，隨機模式用） |
 | `bounty.acceptCount` | 每日槽位數（預設 3，亦係隨機模式每日抽幾個） |
+| `bounty.maxCompletions` | 每項懸賞每日最多完成幾多次（預設 **3**；個別 item 可用 `maxCompletions` override） |
 | `bounty.weighting` | 加權隨機參數：`{ yesterdayFactor, decay, recentDays, recentPenalty, neverBonus, sameBatchPenalty, minWeight }`（見上） |
 | `bounty.cats[].weight` | 分類基準權重（例行 1.8 / 歷史 1.15 / 中文 1） |
 | `bounty.cats[].metric` / `item.metric` | 該類／該項交付證明的指標：`{ q, unit, base, per }`（item 優先） |
@@ -887,13 +915,14 @@ targetISO: '2027-04-08T00:00:00+08:00'
 | `item.estMin` | 預計所需分鐘（結算視窗顯示；每週目錄總時數按佢加總；`estMinutesOf` 優先讀 `estMin`，冇就 fallback `resolveStudy`） |
 | `bounty.cats[].subject` / `item.subject` | 打卡紀錄嘅科目（對應 `studyRoom.subjects`） |
 | `main.items[]` | 終極任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.group`+`auto.item` / `auto.items[]` / `auto.stages[]`） |
-| `side.items[]` | 支線委託：`{ id, text, reward, estMin?, metric?, subject?, studyMin? }`（`reward` 係金幣） |
+| `side.items[]` | 支線委託：`{ id, text, reward, estMin?, metric?, subject?, studyMin? }`（`reward` 係金幣）；`side.repeatable: true` 令每項可無限重複完成；`side.legacyRewards` 係舊下架 id → 金幣對照表（保留舊金幣） |
 | `groups[]` | 其他週期任務（每週／每月等），欄位同舊版；可用 `subject` / `studyMin` / `estMin` 統一設定該組；`repeatable: true` 令該組每項可重複交付；`layout: 'catalog'` 用每週目錄版面（分組、展開細節、總時數、已交付沉底綠框） |
 
 - 每個 `id` 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
 - `metric`：`q` 係問題文字、`unit` 係單位、`base` 係基礎 XP、`per` 係每 1 單位加幾多 XP。
   冇寫就 fallback 去 `cat.metric` / group `metric`，最後預設 `{ q:'今日實際做咗幾多？', unit:'次', base:10, per:1 }`。
-- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `subject` / `studyMin` / `estMin`）。
+- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `subject` / `studyMin` / `estMin`）；`side.repeatable: true` 時自動可以無限再交付（想某項唔准重複就用 `item.repeatable: false` override）。
+- 想改每日懸賞每項可做幾多次：改 `bounty.maxCompletions`（預設 3）；想個別項目唔同就喺 item 加 `maxCompletions`。
 - `studyMin` / `subject` 可直接寫喺 item，或寫喺上層 cat / group 做預設；都冇寫就唔計時數（subject 預設「其他」）。
 - 如果想加「一次性」任務，用 `cycle: 'once'` — key 固定不變，永遠不重置。
 - 每週 `repeatable: true` 時，交付掣會變「再交付」；想某一項唔准重複就要拆去另一個
@@ -923,25 +952,32 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 全部存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`（登入後同步去雲端
   `/store?key=study/tasks.json`，見上「跨裝置雲端同步」）：
   - 每日懸賞：`bounty:YYYY-MM-DD` → `{ accepted: [id], done: [id], manual: [id], mode: 'random' | 'manual', at }`
-    （香港任務日，凌晨 05:00 換日；`manual` = 自選接取必做；`at` = 最後操作時間，用於同步合併。
+    （香港任務日，凌晨 05:00 換日；`manual` = 自選接取必做；`at` = 最後操作時間，用於同步合併；
+    `done` 只記首次交付 id，每項最多 3 次交付次數存 `repeats['bounty:YYYY-MM-DD:item-id']`。
     舊紀錄冇 `manual` 時：`mode: 'manual'` 或冇 mode 就當 accepted 全部係自選）
   - 模式偏好：另有 `ciallo:tasks:bounty-mode`（`random` / `manual`），舊紀錄冇 `mode` 會跟偏好推斷
-  - 支線：`side` → 已完成 id 陣列（永久）；終極任務進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
+  - 支線：`side` → 已完成過 id 陣列（永久；保留舊下架 id）；重複交付次數存
+    `repeats['side:item-id']`；金幣由各項 `repeats` 次數 × `reward` ＋ `legacyRewards` 舊 id 即時計算；
+    終極任務進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
   - 其他週期：`weekly:YYYY-MM-DD`（該週週一，不重複 id 陣列）／`daily:YYYY-MM-DD`／`monthly:YYYY-MM`
-  - 每週重複交付次數：`repeats['weekly:YYYY-MM-DD:item-id'] = N`（總交付次數）；
+  - 重複交付次數：`repeats['<period>:<id>'] = N`（總交付次數）；週期 key 包括
+    `weekly:YYYY-MM-DD`、每日 `bounty:YYYY-MM-DD`、永久支線 `side`。第 1 次 proofKey 係
+    `<period>:<id>`，第 2 次起係 `#2`、`#3`…；舊資料冇 `repeats` 會由 `proofs` 後備推算。
     每週目錄各項嘅累計交付／XP／首次日期／各週次數由所有 `weekly:*` key 即時推算
     （`collectWeeklyItemStats`）；DSE 里程碑由 `calcDseMilestones` 按科目首次交付份數推算
-  - `xp`：總經驗值（終極任務唔會再加 XP）；`proofs`：以 `proofKey`（例如 `bounty:2026-12-22:routine-vocab-15`、
-    `side:side-notes`、`weekly:2026-12-21:eng-essay`，重複交付 `weekly:2026-12-21:eng-essay#2`、
-    `weekly:2026-12-21:dse-2026-zh-p1#2`）存 `{ n, unit, xp, note, shot, at }`；
-    `shot` 係壓縮後嘅 JPEG dataURL。
+  - `xp`：總經驗值（終極任務唔會再加 XP）；`proofs`：以 `proofKey`（例如
+    `bounty:2026-12-22:routine-shadow-10`、`bounty:2026-12-22:routine-shadow-10#2`
+    （每日第 2 次）、`side:side-break`、`side:side-break#2`（支線再交付）、
+    `weekly:2026-12-21:eng-essay#2`、`weekly:2026-12-21:dse-2026-zh-p1#2`）存
+    `{ n, unit, xp, note, shot, at }`；`shot` 係壓縮後嘅 JPEG dataURL。
   - 任務交付成功亦會喺 `ciallo:studyRoom:v1` 加一筆
     `{ ts, subject, ms, label, source: 'task' }`（`ms = studyMin × 60000`）。
 - 寫入失敗（例如 localStorage 爆滿）而又有截圖時，會自動退回唔存截圖再試；仲失敗先報錯。
 - 所有任務日期用**香港時間凌晨 05:00 換日**計算（`TASK_RESET_HOUR = 5`：先減 5 小時再取
   香港日期；每日懸賞、`daily`／`weekly`／`monthly` 週期 key、連續紀錄全部一致）。
   04:59 仍屬前一日／上一週，05:00 先換新。清空瀏覽器資料會重置本機（雲端保留，登入後拉返）。
-- 每日懸賞連續紀錄：今日未完成唔打斷之前連續紀錄，由昨日往前數每日都要接滿 3 個並全部交付。
+- 每日懸賞連續紀錄：今日未完成唔打斷之前連續紀錄，由昨日往前數每日都要接滿 3 個並各完成至少 1 次
+  （唔要求做滿 3 次；全清 done box 先要 3 格各做滿 3 次）。
 - 舊版（有 checkbox 嘅版本）已完成 id 會照顯示為已交付，但冇 proof／XP 紀錄。
 - ⚠️ 卡片嘅部份內容係喺未插進文件前建好，用該卡片自己 `querySelector`，
   唔用 `document.getElementById()`。結算視窗係 `document.body` 下面嘅 fixed overlay。

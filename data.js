@@ -780,11 +780,11 @@ const SITE_DATA = {
    *  模仿遊戲任務欄，分四類：
    *    [!] 每日懸賞（bounty）  —— 預設加權隨機模式：每日按權重自動抽 3 個槽位；
    *                                撳「自選」可以改返手動長按接取（每日 3 個槽位），
-   *                                香港每日凌晨 05:00 重置。越近完成過，下次抽中權重越低。
+   *                                香港每日凌晨 05:00 重置；每項每日最多完成 maxCompletions 次（預設 3）。越近完成過，下次抽中權重越低。
    *    [★] 終極任務（milestones）—— 長期大目標，唔可以手動交付；進度由每日懸賞／每週任務
    *                                自動計算（item.auto）；DSE 按五科各自 25%／50%／75%／100%
    *                                分四個階段，點科目可以睇齊每份試卷狀態
-   *    [?] 支線委託（side）    —— 零碎雜事，完成賺金幣（reward）
+   *    [?] 支線委託（side）    —— 休息／跑步／飲水，每項可重複完成，賺金幣（reward）
    *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重設計數；共 181 項（英文作文 1 項
    *                                ＋ DSE 五科 2012–2026 共 180 份試卷，每份可重複交付）。
    *                                已交付過嘅項目會沉到列表最底並加綠色邊框。
@@ -807,7 +807,7 @@ const SITE_DATA = {
     kicker: 'QUEST BOARD',
     title: '溫習任務欄',
     icon: '📜',
-    description: '每日 3 個懸賞槽位（加權隨機／自選），交付證明賺 XP；終極任務由每日／每週任務自動推進，支線賺金幣。每週任務收錄五科 2012–2026 DSE 試卷，完成會計入溫習時數。',
+    description: '每日 3 個懸賞槽位（加權隨機／自選），每項每日最多完成 3 次，每次交付證明都賺 XP 同時數；終極任務由每日／每週任務自動推進，支線賺金幣。每週任務收錄五科 2012–2026 DSE 試卷。',
     walletIcon: '🪙',
     walletLabel: '金幣',
     streakLabel: '連續達成',
@@ -817,8 +817,9 @@ const SITE_DATA = {
       kicker: 'DAILY QUESTS',
       title: '每日懸賞',
       icon: '!',
-      description: '每日 3 個懸賞槽位：預設「隨機」按權重自動抽（越近完成過越難再抽中，未做過會加權，可隨時重抽未交付）；亦可切去「自選」長按接取。自選接取係必做，切返隨機或重抽都會保留。交付證明賺 XP，做完計入溫習時數。',
+      description: '每日 3 個懸賞槽位，每項每日最多完成 3 次（每次交付都計 XP 同溫習時數）。預設「隨機」按權重自動抽（越近完成過越難再抽中，未做過會加權，可隨時重抽未交付）；亦可切去「自選」長按接取。自選接取係必做，切返隨機或重抽都會保留。',
       acceptCount: 3,
+      maxCompletions: 3,   // 每項懸賞每日最多可以交付幾多次（每次獨立計 XP 同溫習時數）
       /* 隨機模式權重（詳見上面說明）*/
       weighting: {
         yesterdayFactor: 0.15, // 昨日完成過：權重 ×0.15
@@ -830,11 +831,11 @@ const SITE_DATA = {
         minWeight: 0.01        // 權重下限
       },
       poolTitle: '懸賞池',
-      doneTitle: '今日 3 個懸賞全清！',
-      doneText: '每日懸賞全部交付，連續紀錄繼續保持。',
+      doneTitle: '今日 3 個懸賞 ×3 全清！',
+      doneText: '每日懸賞全部完成 3 次，連續紀錄繼續保持。',
       streakLabel: '連續接滿 3 個懸賞',
       streakUnit: '天',
-      resetHint: '每日香港時間凌晨 5:00 重置（槽位、已接同交付紀錄會清空）',
+      resetHint: '每日香港時間凌晨 5:00 重置（槽位、已接、交付次數同紀錄會清空）',
       cats: [
         { id: 'routine', label: '例行', weight: 1.8, subject: '英文', studyMin: 15 },
         { id: 'history', label: '歷史', weight: 1.15, metric: { q: '今日溫習咗幾多頁？', unit: '頁', base: 12, per: 1 }, subject: '歷史', studyMin: 20 },
@@ -842,8 +843,10 @@ const SITE_DATA = {
       ],
       pool: [
         /* ── 例行公事（DSE 試題已搬去每週任務做細項）── */
-        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 }, studyMin: 15 },
-        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 }, studyMin: 15 },
+        { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 }, estMin: 15, studyMin: 15 },
+        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 }, estMin: 15, studyMin: 15 },
+        { id: 'routine-shadow-10', cat: 'routine', text: '跟讀英語 10 分鐘', metric: { q: '今日跟讀咗幾多分鐘？', unit: '分鐘', base: 10, per: 1 }, estMin: 10, studyMin: 10 },
+        { id: 'routine-podcast',  cat: 'routine', text: '聽一段英文 Podcast', metric: { q: '今日聽咗幾多分鐘 Podcast？', unit: '分鐘', base: 12, per: 1 }, estMin: 20, studyMin: 20 },
 
         /* ── 歷史 11 本書，每本一個懸賞 ── */
         { id: 'hist-ww1',        cat: 'history', text: '溫習歷史：《第一次世界大戰》' },
@@ -858,7 +861,8 @@ const SITE_DATA = {
         { id: 'hist-hk-city',    cat: 'history', text: '溫習歷史：《香港作為國際城市的發展》' },
         { id: 'hist-hk-politics', cat: 'history', text: '溫習歷史：《香港政治及行政轉變》' },
 
-        /* ── 中文 16 篇範文，每篇一個懸賞 ── */
+        /* ── 中文 16 篇範文，每篇一個懸賞；另加文言文查字詞 ── */
+        { id: 'zh-classical-5', cat: 'chinese', text: '閱讀一篇文言文，然後查五個文言字詞', metric: { q: '今日查咗幾多個文言字詞？', unit: '個', base: 12, per: 2 }, estMin: 20, studyMin: 20 },
         { id: 'zh-lunyu',   cat: 'chinese', text: '溫習中文範文：《論語》〈論仁、論孝、論君子〉' },
         { id: 'zh-mengzi',  cat: 'chinese', text: '溫習中文範文：《孟子》〈魚我所欲也〉' },
         { id: 'zh-zhuangzi', cat: 'chinese', text: '溫習中文範文：《莊子》〈逍遙遊〉（節錄）' },
@@ -922,25 +926,31 @@ const SITE_DATA = {
       ]
     },
 
-    /* [?] 支線委託：零碎雜事，完成賺金幣（永久保存） */
+    /* [?] 支線委託：只保留休息／生活習慣類，每項可重複完成（永久保存） */
     side: {
       kicker: 'SIDE QUESTS',
       title: '支線委託',
       icon: '?',
-      description: '零碎雜事，做完拎額外金幣。金幣會永久累積。',
-      doneTitle: '支線全部清完！',
-      doneText: '零碎嘢都執齊，金幣入袋。',
-      resetHint: '永久保存；交付後鎖定；想加新委託就喺 data.js 嘅 dailyTasks.side.items 加',
+      description: '休息、跑步、飲水等生活小習慣，每項都可以無限次重複完成（再做再賺 XP 同金幣）；金幣永久累積。',
+      doneTitle: '支線全部試過！',
+      doneText: '休息、跑步、飲水都做過；想再做可以繼續重複交付賺金幣。',
+      resetHint: '永久保存；每項可重複完成（交付次數同紀錄永久累積）；想加新委託就喺 data.js 嘅 dailyTasks.side.items 加',
+      repeatable: true,
       metric: { q: '呢項委託實際做咗幾多？', unit: '次', base: 10, per: 2 },
       subject: '其他',
-      studyMin: 10,
+      studyMin: 0,
+      /* 舊版已下架支線（只保留休息）之前賺落嘅金幣照計，唔會突然少咗 */
+      legacyRewards: {
+        'side-notes': 20, 'side-flashcards': 15, 'side-framework': 25,
+        'side-redo-mistakes': 20, 'side-desk': 10
+      },
       items: [
-        { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20, estMin: 15, studyMin: 15 },
-        { id: 'side-flashcards', text: '更新英文生字卡', reward: 15, subject: '英文', estMin: 10, studyMin: 10 },
-        { id: 'side-framework', text: '睇完《歷史科框架溫習紙》', reward: 25, subject: '歷史', estMin: 7, studyMin: 7 },
-        { id: 'side-redo-mistakes', text: '重做上次錯嘅題目', reward: 20, estMin: 15, studyMin: 15 },
-        { id: 'side-desk', text: '整理書枱，清走雜物', reward: 10, estMin: 5, studyMin: 0 },
-        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5, estMin: 10, studyMin: 0 }
+        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5, estMin: 10, studyMin: 0,
+          metric: { q: '今次休息咗幾多分鐘？', unit: '分鐘', base: 5, per: 1 } },
+        { id: 'side-run-10', text: '跑步 10 分鐘', reward: 10, estMin: 10, studyMin: 0,
+          metric: { q: '今次跑咗幾多分鐘？', unit: '分鐘', base: 10, per: 1 } },
+        { id: 'side-water', text: '飲水', reward: 5, estMin: 1, studyMin: 0,
+          metric: { q: '今次飲咗幾多杯水？', unit: '杯', base: 5, per: 2 } }
       ]
     },
 

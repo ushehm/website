@@ -4355,7 +4355,10 @@ body[data-study-page="rest"] .page { position: relative; z-index: 1; }
 .qb-slot__main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .qb-slot__top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .qb-slot__state { font-size: .64rem; font-weight: 700; color: var(--gold); letter-spacing: .04em; }
-.qb-slot.is-done { border-color: rgba(164, 208, 7, .35); }
+.qb-slot.is-done { border-color: rgba(164, 208, 7, .42); }
+.qb-slot.is-done .qb-slot__state { color: #c9f16a; }
+.qb-slot.is-repeat { border-color: rgba(102, 192, 244, .42); }
+.qb-slot.is-repeat .qb-slot__state { color: var(--accent); }
 
 /* 交付／已鎖定／已交付 */
 .qb-deliver {

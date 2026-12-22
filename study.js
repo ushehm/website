@@ -998,20 +998,21 @@
    *      （越近完成過權重越低，昨日完成 ×yesterdayFactor；依日數逐步回升）自動抽滿；
    *      可切去「自選」長按 1.5 秒接取。自選接取（manual）係必做：切返隨機／重抽都保留；
    *      隨機抽中而未交付嘅先可以重抽換走。狀態存
-   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], manual: [id], mode, at }。
+   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], manual: [id], mode, at }；
+   *      每項每日最多 maxCompletions 次（預設 3），交付次數存 repeats['bounty:YYYY-MM-DD:id']。
    *    - 主線／終極任務（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
    *      每週任務自動計進度，撳入去有詳情視窗。DSE 用 kind: 'dseMilestones'，按五科
    *      累計交付比例分 25%／50%／75%／100% 四階段，進度由每週試卷首次交付即時累計。
-   *    - 支線（side）：永久保存，存 `side` 的已完成 id 陣列。
+   *    - 支線（side）：永久保存；repeatable: true 每項可無限重複完成，次數存 repeats['side:id']。
    *    - 懸賞 / 支線：完成要經「交付證明」：填數字（XP = base + 數字 × per）
-   *      ＋ 一句話復盤或截圖，再右滑交付；交付後鎖定，唔可以一鍵取消。
+   *      ＋ 一句話復盤或截圖，再右滑交付；懸賞做滿每日 3 次先鎖定，支線可無限再交付。
    *    - 每週目錄（groups，repeatable: true + layout: 'catalog'）：每項交付後可再交付；
    *      第 2 次起 proofKey = `period:item#2`、`#3`…，次數存 `repeats[period:item]`；
    *      已交付過一次嘅項目會沉到列表最底 + 綠色邊框；總學習時數 = 全部項目 estMin 總和；
    *      本期交付次數用於每週計數，累計首次交付用於終極任務里程碑。
    *      每次交付都計 XP 同時數，主線「英文 10 篇」逐次計。
    *    - 交付成功會按 studyMin 自動寫一筆 Study Room 溫習時數紀錄（subject 科目）。
-   *    - 支線金幣 = 已完成支線 items[].reward 總和；XP 總數存 `xp`，
+   *    - 支線金幣 = 每項已交付次數 × items[].reward（舊下架項目用 legacyRewards 保留）；XP 總數存 `xp`，
    *      每 100 XP 升一級；交付紀錄存 `proofs[proofKey]`（含截圖縮圖）。
    *    - 每週（cfg.groups）沿用原本 groups / periodKey / calcStreak。
    * ──────────────────────────────────────────────────────────────────── */
@@ -1586,11 +1587,22 @@
   }
 
   function calcCoins(sideCfg) {
-    const done = readIdList('side');
+    const s = readTaskStore();
+    const done = Array.isArray(s.side) ? s.side : [];
     const items = (sideCfg && sideCfg.items) || [];
-    return items.reduce(function (sum, it) {
-      return sum + (done.indexOf(it.id) >= 0 ? (+it.reward || 0) : 0);
-    }, 0);
+    const current = {};
+    let total = 0;
+    items.forEach(function (it) {
+      current[it.id] = true;
+      const n = repeatCountFromStore(s, 'side', it.id);
+      total += n * (+it.reward || 0);
+    });
+    /* 舊版已下架支線（例如整理筆記）賺落嘅金幣照計，唔會因為下架而少咗 */
+    const legacy = (sideCfg && sideCfg.legacyRewards) || {};
+    Object.keys(legacy).forEach(function (id) {
+      if (!current[id] && done.indexOf(id) >= 0) total += +legacy[id] || 0;
+    });
+    return total;
   }
 
   /* 交付證明指標：item.metric > group.metric > 預設 */
@@ -1989,9 +2001,9 @@
     dialog.appendChild(slideTrack);
     dialog.appendChild(el('p', {
       class: 'qb-modal__foot',
-      text: opts.repeatable
+      text: opts.repeatHint || (opts.repeatable
         ? '⚠ 每次交付都會計 XP 同溫習時數；呢項任務之後可以再交付。'
-        : '⚠ 交付後會鎖定，唔可以取消或重複領取。'
+        : '⚠ 交付後會鎖定，唔可以取消或重複領取。')
     }));
 
     function setP(v, animate) {
@@ -2118,6 +2130,8 @@
   /* [!] 每日懸賞卡：3 個槽位 + 懸賞池（長按接取；交付證明後鎖定） */
   function buildBountyCard(g, api) {
     const required = (+g.acceptCount) || 3;
+    const maxTimes = (g.maxCompletions !== undefined && isFinite(+g.maxCompletions) && +g.maxCompletions >= 1)
+      ? Math.floor(+g.maxCompletions) : 3;
     const cats = g.cats || [];
     const pool = g.pool || [];
     const poolById = {};
@@ -2132,6 +2146,18 @@
     const dayKey = 'bounty:' + ymd(hkParts(0));
     const card = el('section', { class: 'daily__group qb-group qb-bounty', 'data-cycle': 'daily' });
     let filter = 'all';
+
+    function limitOf(item) {
+      const v = item && +item.maxCompletions;
+      return (isFinite(v) && v >= 1) ? Math.floor(v) : maxTimes;
+    }
+
+    /* 某項懸賞今日已交付次數：repeats['bounty:日:item'] 同 proofs（#2、#3…）；舊資料 done 保底 1 次 */
+    function countOf(rec, id) {
+      let n = repeatCountFromStore(readTaskStore(), dayKey, id);
+      if (!n && rec && Array.isArray(rec.done) && rec.done.indexOf(id) >= 0) n = 1;
+      return Math.min(limitOf(poolById[id]), Math.max(0, n));
+    }
 
     function clean(rec) {
       /* 夾走唔存在或重複嘅懸賞 id；舊資料多過槽位數就截走（優先保留已交付／自選必做） */
@@ -2224,7 +2250,7 @@
       if (mode === 'random') {
         const rr = el('button', {
           type: 'button', class: 'qb-mode__reroll', text: '🎲 重抽未交付',
-          title: '只重抽隨機抽中而未交付嘅任務；自選接取嘅必做唔會被換走'
+          title: '只重抽隨機抽中而未交付嘅任務；已交付同自選接取嘅必做唔會被換走'
         });
         rr.addEventListener('click', reroll);
         bar.appendChild(rr);
@@ -2249,7 +2275,7 @@
         }),
         el('p', {
           class: 'qb-weight__hint',
-          text: '唔啱可以撳「🎲 重抽未交付」（只換走隨機抽中而未交付嘅）；或者切去「✋ 自選」長按揀任務——自選接取係必做，切返隨機或者重抽都會保留，唔會唔見；交付後先鎖定。'
+          text: '唔啱可以撳「🎲 重抽未交付」（只換走隨機抽中而未交付嘅）；或者切去「✋ 自選」長按揀任務——自選接取係必做，切返隨機或者重抽都會保留，唔會唔見。每項懸賞每日最多完成 ' + maxTimes + ' 次，做滿先鎖定。'
         })
       ]);
     }
@@ -2259,10 +2285,14 @@
       const rec = loadRecord();
       const mode = rec.mode;
       const accepted = rec.accepted;
-      const done = rec.done;
-      const doneCount = accepted.filter(function (id) { return done.indexOf(id) >= 0; }).length;
+      const limitFor = function (id) { return limitOf(poolById[id]); };
+      const countFor = function (id) { return countOf(rec, id); };
+      const doneCount = accepted.filter(function (id) { return countFor(id) > 0; }).length;
       const full = accepted.length >= required;
-      const allDone = full && doneCount === accepted.length;
+      const totalTarget = accepted.reduce(function (sum, id) { return sum + limitFor(id); }, 0) +
+        Math.max(0, required - accepted.length) * maxTimes;
+      const totalDone = accepted.reduce(function (sum, id) { return sum + countFor(id); }, 0);
+      const allDone = full && accepted.every(function (id) { return countFor(id) >= limitFor(id); });
 
       card.classList.toggle('is-complete', allDone);
 
@@ -2277,21 +2307,21 @@
 
       card.appendChild(el('div', { class: 'daily__bar' }, [
         el('div', { class: 'daily__bar-head' }, [
-          el('span', { class: 'daily__bar-label', text: 'BOUNTY PROGRESS' }),
-          el('span', { class: 'daily__pct', text: doneCount + ' / ' + required })
+          el('span', { class: 'daily__bar-label', text: 'BOUNTY PROGRESS · 每項 ' + maxTimes + ' 次' }),
+          el('span', { class: 'daily__pct', text: totalDone + ' / ' + totalTarget })
         ]),
         el('div', {
           class: 'daily__track', role: 'progressbar', 'aria-label': '每日懸賞進度',
-          'aria-valuemin': '0', 'aria-valuemax': String(required), 'aria-valuenow': String(doneCount)
+          'aria-valuemin': '0', 'aria-valuemax': String(totalTarget), 'aria-valuenow': String(totalDone)
         }, [
           el('div', {
             class: 'daily__fill',
-            style: 'width:' + Math.min(100, required ? doneCount / required * 100 : 0) + '%'
+            style: 'width:' + Math.min(100, totalTarget ? totalDone / totalTarget * 100 : 0) + '%'
           })
         ])
       ]));
 
-      /* ── 懸賞槽位（一日 3 格，接咗就佔住）── */
+      /* ── 懸賞槽位（一日 3 格；每格每日最多完成 maxTimes 次，每次獨立交付）── */
       const slots = el('div', { class: 'qb-slots' });
       for (let i = 0; i < required; i++) {
         const id = accepted[i];
@@ -2303,30 +2333,56 @@
           continue;
         }
         const it = poolById[id];
-        const isDone = done.indexOf(id) >= 0;
-        const proofKey = dayKey + ':' + id;
-        const proof = api.getProof(proofKey);
+        const count = countFor(id);
+        const limit = limitFor(id);
+        const maxed = count >= limit;
+        const isDone = count > 0;
+        const base = dayKey + ':' + id;
+
+        const modeState = mode === 'random'
+          ? (rec.manual.indexOf(id) >= 0 ? '自選・必做' : '隨機抽中')
+          : '進行中・必做';
+        const stateText = isDone
+          ? '已交付 ' + count + ' / ' + limit + (maxed ? ' · 完成' : ' · 可再交付')
+          : modeState + ' · 0 / ' + limit;
 
         let action = null;
-        if (isDone) {
+        if (maxed) {
           action = el('span', {
             class: 'qb-locked',
-            text: '🔒 已交付' + (proof ? ' · +' + proof.xp + ' XP' : '')
+            text: '🔒 已完成 ' + count + ' / ' + limit
           });
         } else {
-          const deliver = el('button', { type: 'button', class: 'qb-deliver', text: '交付' });
+          const ordinal = count + 1;
+          const deliver = el('button', {
+            type: 'button',
+            class: 'qb-deliver' + (count > 0 ? ' qb-deliver--repeat' : ''),
+            text: count > 0 ? '再交付' : '交付',
+            title: '第 ' + ordinal + ' / ' + limit + ' 次交付'
+          });
           deliver.addEventListener('click', function () {
+            const cur = countOf(loadRecord(), id);
+            const curLimit = limitOf(it);
+            if (cur >= curLimit) { paint(); return; }
+            const ord = cur + 1;
+            const cat = catOf(it.cat) || g;
+            const study = resolveStudy(it, catOf(it.cat), g);
             api.askProof({
-              proofKey: proofKey,
-              title: it.text,
+              proofKey: proofKeyFor(base, ord),
+              title: it.text + (ord > 1 ? '（第 ' + ord + ' 次）' : ''),
               tag: catLabel(it.cat),
-              metric: resolveMetric(it, catOf(it.cat) || g),
-              study: resolveStudy(it, catOf(it.cat), g),
+              metric: resolveMetric(it, cat, g),
+              study: study,
+              repeatable: true,
+              repeatHint: '⚠ 每次交付都會計 XP' + (study.minutes > 0 ? '同溫習時數' : '') +
+                '；呢項懸賞每日最多完成 ' + curLimit + ' 次（今次係第 ' + ord + ' 次，仲有 ' + (curLimit - ord) + ' 次）。',
               markDone: function (s) {
                 const r = s[dayKey];
                 if (!r || typeof r !== 'object') return;
                 if (!Array.isArray(r.done)) r.done = [];
                 if (r.done.indexOf(id) < 0) r.done.push(id);
+                if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
+                s.repeats[base] = Math.max(Number(s.repeats[base]) || 0, ord);
               },
               after: paint
             });
@@ -2334,17 +2390,14 @@
           action = deliver;
         }
 
-        slots.appendChild(el('div', { class: 'qb-slot is-filled' + (isDone ? ' is-done' : '') }, [
+        slots.appendChild(el('div', {
+          class: 'qb-slot is-filled' + (maxed ? ' is-done' : (isDone ? ' is-repeat' : ''))
+        }, [
           el('span', { class: 'qb-slot__no', 'aria-hidden': 'true', text: pad2(i + 1) }),
           el('div', { class: 'qb-slot__main' }, [
             el('div', { class: 'qb-slot__top' }, [
               el('span', { class: 'qb-tag', text: catLabel(it.cat) }),
-              !isDone ? el('span', {
-                class: 'qb-slot__state',
-                text: mode === 'random'
-                  ? (rec.manual.indexOf(id) >= 0 ? '自選・必做' : '隨機抽中')
-                  : '進行中・必做'
-              }) : null
+              el('span', { class: 'qb-slot__state', text: stateText })
             ]),
             el('span', { class: 'daily__text', text: it.text })
           ]),
@@ -2353,15 +2406,20 @@
       }
       card.appendChild(slots);
 
+      let statusText;
+      if (allDone) {
+        statusText = '今日 ' + required + ' 個懸賞全部完成 ' + maxTimes + ' 次（共 ' + totalDone + ' 次交付）！';
+      } else if (full) {
+        statusText = '已交付 ' + totalDone + ' / ' + totalTarget + ' 次；每項懸賞每日最多完成 ' + maxTimes +
+          ' 次，仲可以再交付 ' + Math.max(0, totalTarget - totalDone) + ' 次（每次交付都計 XP 同時數）。';
+      } else if (mode === 'random') {
+        statusText = '仲差 ' + (required - accepted.length) + ' 個槽位未抽（隨機模式會自動補滿，亦可撳「🎲 重抽未交付」）。';
+      } else {
+        statusText = '仲差 ' + (required - accepted.length) + ' 個槽位未接 —— 每日只有 ' + required + ' 個槽位，按住懸賞掣 1.5 秒接取。';
+      }
       card.appendChild(el('p', {
         class: 'qb-status' + (full ? ' is-full' : ''),
-        text: allDone
-          ? '今日 ' + required + ' 個懸賞全部交付！'
-          : (full
-            ? required + ' 個槽位已滿，交付證明完成懸賞（交付後鎖定）。'
-            : (mode === 'random'
-              ? '仲差 ' + (required - accepted.length) + ' 個槽位未抽（隨機模式會自動補滿，亦可撳「🎲 重抽未交付」）。'
-              : '仲差 ' + (required - accepted.length) + ' 個槽位未接 —— 每日只有 ' + required + ' 個槽位，按住懸賞掣 1.5 秒接取。'))
+        text: statusText
       }));
 
       if (allDone) {
@@ -2418,10 +2476,15 @@
         }
         items.forEach(function (it) {
           const isAcc = accepted.indexOf(it.id) >= 0;
-          const isDone = done.indexOf(it.id) >= 0;
+          const cnt = isAcc ? countFor(it.id) : 0;
+          const lim = limitFor(it.id);
+          const isDone = cnt > 0;
           let action;
           if (isAcc) {
-            action = el('span', { class: 'qb-locked qb-locked--sm', text: isDone ? '已完成' : '進行中' });
+            action = el('span', {
+              class: 'qb-locked qb-locked--sm',
+              text: isDone ? '已交付 ' + cnt + ' / ' + lim : '進行中'
+            });
           } else if (full) {
             action = el('span', { class: 'qb-locked qb-locked--sm', text: '槽位已滿' });
           } else {
@@ -2467,6 +2530,8 @@
   }
 
   /* [★] 主線 / [?] 支線：永久清單，交付證明後鎖定 */
+  /* [★] 主線 / [?] 支線：永久清單；g.repeatable = true 時每項可無限重複交付
+   * （次數存 repeats['side:item']，第 2 次起 proofKey = side:item#2…，每次獨立計 XP／金幣）。 */
   function buildPersistentGroup(g, opts, api) {
     opts = opts || {};
     const storeKey = opts.storeKey;
@@ -2475,11 +2540,18 @@
       class: 'daily__group qb-group ' + (opts.className || ''),
       'data-cycle': 'persistent'
     });
+    if (g.repeatable) card.dataset.repeatable = 'true';
 
     function paint() {
       card.innerHTML = '';
-      const done = readIdList(storeKey);
-      const doneCount = items.filter(function (it) { return done.indexOf(it.id) >= 0; }).length;
+      const store = readTaskStore();
+      const counts = {};
+      let doneCount = 0;
+      items.forEach(function (it) {
+        const n = repeatCountFromStore(store, storeKey, it.id);
+        counts[it.id] = n;
+        if (n > 0) doneCount++;
+      });
       const all = items.length > 0 && doneCount === items.length;
       card.classList.toggle('is-complete', all);
 
@@ -2509,42 +2581,70 @@
 
       const list = el('ul', { class: 'daily__list' });
       items.forEach(function (item) {
-        const isDone = done.indexOf(item.id) >= 0;
-        const proofKey = storeKey + ':' + item.id;
-        const proof = api.getProof(proofKey);
+        const repeatable = item.repeatable !== undefined ? !!item.repeatable : !!g.repeatable;
+        const count = counts[item.id] || 0;
+        const isDone = count > 0;
+        const base = storeKey + ':' + item.id;
+        const lastProof = count > 0 ? api.getProof(proofKeyFor(base, count)) : null;
 
         const body = el('span', { class: 'qb-item__body' }, [
           el('span', { class: 'daily__text', text: item.text })
         ]);
         if (item.reward) body.appendChild(el('span', { class: 'qb-reward', text: '+' + item.reward + ' 🪙' }));
         if (item.note) body.appendChild(el('span', { class: 'qb-note', text: item.note }));
+        if (repeatable) {
+          body.appendChild(el('span', {
+            class: 'qb-repeat' + (count > 0 ? ' is-on' : ''),
+            text: count > 0 ? '🔁 已交付 ×' + count + ' · 可再交付' : '🔁 可重複完成'
+          }));
+        }
 
         let action;
-        if (isDone) {
+        if (isDone && !repeatable) {
           action = el('span', {
             class: 'qb-locked',
-            text: '🔒 已交付' + (proof ? ' · +' + proof.xp + ' XP' : '')
+            text: '🔒 已交付' + (lastProof ? ' · +' + lastProof.xp + ' XP' : '')
           });
         } else {
-          action = el('button', { type: 'button', class: 'qb-deliver', text: '交付' });
+          action = el('button', {
+            type: 'button',
+            class: 'qb-deliver' + (repeatable && count > 0 ? ' qb-deliver--repeat' : ''),
+            text: repeatable && count > 0 ? '再交付' : '交付'
+          });
           action.addEventListener('click', function () {
+            const curStore = readTaskStore();
+            const cur = repeatCountFromStore(curStore, storeKey, item.id);
+            const ordinal = cur + 1;
+            const study = resolveStudy(item, null, g);
             api.askProof({
-              proofKey: proofKey,
-              title: item.text,
+              proofKey: proofKeyFor(base, ordinal),
+              title: item.text + (repeatable && ordinal > 1 ? '（第 ' + ordinal + ' 次）' : ''),
               tag: g.title || '',
               metric: resolveMetric(item, g),
-              study: resolveStudy(item, null, g),
+              study: study,
+              repeatable: repeatable,
+              repeatHint: repeatable
+                ? '⚠ 每次交付都會計 XP' + (study.minutes > 0 ? '同溫習時數' : '') +
+                  (item.reward ? '，並再賺 ' + item.reward + ' 金幣' : '') + '；呢項委託可以無限次再交付。'
+                : '',
               markDone: function (s) {
                 const arr = Array.isArray(s[storeKey]) ? s[storeKey] : [];
                 if (arr.indexOf(item.id) < 0) arr.push(item.id);
                 s[storeKey] = arr;
+                if (repeatable) {
+                  if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
+                  s.repeats[base] = Math.max(Number(s.repeats[base]) || 0, ordinal);
+                }
               },
               after: paint
             });
           });
         }
 
-        list.appendChild(el('li', { class: 'daily__item qb-row' + (isDone ? ' is-done' : '') }, [
+        list.appendChild(el('li', {
+          class: 'daily__item qb-row' + (isDone ? (repeatable ? ' is-repeat' : ' is-done') : ''),
+          dataset: { id: item.id }
+        }, [
           el('div', { class: 'qb-row__main' }, [body]),
           action
         ]));
@@ -3645,6 +3745,7 @@
         metric: o.metric,
         study: o.study,
         repeatable: !!o.repeatable,
+        repeatHint: o.repeatHint || '',
         onComplete: function (proof) {
           const res = tryComplete(o.proofKey, proof, o.markDone);
           if (res.ok) {
