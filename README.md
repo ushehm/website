@@ -1462,11 +1462,37 @@ study-room-sync bucket → study-room/logs.json
 `english/progress.json`，**電腦同 iPad 同步**。Worker 有 `/store` 端點，
 用白名單 key 限制，防止路徑遍歷。
 
-## 自訂任務（相片憑證 + AI 文字紀錄）— 環境已搭好，待做介面
+## 自訂任務（相片憑證 + AI 文字紀錄）— 環境＋零輸入上傳頁已完成
 
 目標：一個**零輸入**上傳頁——用戶只係上傳／影一張相做完成憑證，唔使打任務名、唔使寫復盤；
 AI 睇圖判斷「今次做咗咩工作／行為」，自動寫成純文字紀錄永久保存。
 相片只係暫存，辨識完即刻刪（R2 lifecycle 3 日後備清除），所以 R2 唔會爆。
+
+**點樣入去**：`study.html` 專區卡「📷 自訂任務」或 `study-room.html` 標題列「📷 自訂任務 ↗」
+→ `custom-task.html`（頁首／頁尾由 `study.js` `data-study-page="custom"` 產生）。
+要先喺 Study Room 登入同步（token 存 `localStorage['ciallo:studySync:token']`）；未登入／
+token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣停用。
+
+### 頁面功能（`custom-task.html` + `custom-task.js`，v6）
+
+- **零文字輸入**：頁面冇任何 textarea／text input，唯一輸入係隱藏 file input。
+  兩個掣「📷 影相」（`capture="environment"`）同「🖼 揀相片」，桌面可以拖放相片落虛線區。
+- **前端壓縮**：`createImageBitmap`（fallback `<img>`）→ canvas 最長邊 ≤1600px →
+  JPEG 品質 0.72 → 0.6 → 0.5 → 0.42（縮到 85%）→ 0.36（縮到 70%），盡量 ≤600KB、
+  一定 <2MB；透明 PNG 先填白底。輸出真 JPEG（`image/jpeg`）先 POST `/proofs/upload`。
+- **狀態提示**（`#ct-status`，`aria-live`）：壓縮緊／上傳緊／「已上傳！AI 會自動辨識…」／
+  各類錯誤（非圖片、>25MB、解碼失敗、壓縮後仍過大、401 登入過期、413、415、網絡）；
+  預覽縮圖顯示壓縮後尺寸同大小，成功後約 1.4 秒自動清走（唔會留相喺頁面）。
+- **待 AI 辨識**（`GET /proofs/pending`）：顯示張數、時間（香港時間）、大小、狀態；
+  每次上載成功、切返分頁／focus、或撳「🔄 重新整理」都會更新。
+- **文字紀錄**（`GET /records?limit=100`）：新至舊卡片顯示日期時間（香港）、
+  `activity`、`model`、信心百分比、`text`、`#tags`；每條有「🗑 刪除」，
+  經 `window.confirm` 確認後 `DELETE /records?id=` 並即時重載；空狀態／載入中／
+  401 過期／失敗都有提示；紀錄文字全部用 `textContent` 插入（唔用 innerHTML）。
+- token 過期（任何 API 回 401）→ 標題列轉「登入已過期或無效」＋重新登入連結，
+  上載掣停用；重新登入後切返分頁／focus 會自動解除並重新載入資料。
+- 樣式 `.ct-*`（`style.css` 尾段）：沿用深色面板風格、手機 390px 無橫向溢出、
+  `prefers-reduced-motion` 停用過渡。
 
 ### 已部署嘅環境（2026-12-22）
 
@@ -1491,8 +1517,19 @@ AI 睇圖判斷「今次做咗咩工作／行為」，自動寫成純文字紀�
     喺 `tools/custom-task-agent/.env` 填 `VISION_API_KEY` 後可用，已用 `--mock` 驗證流程）
   - 詳細 API、格式、WorkBuddy 定時任務 prompt 同待辦清單：
     **`tools/custom-task-agent/README.md`**
-- **未做（交其他 Agent）**：`custom-task.html` 零輸入上傳頁（前端 canvas 壓縮 JPEG）、
-  文字紀錄時間線頁、WorkBuddy 国内版定時掃描任務設定。
+- **已完成（v6）**：`custom-task.html` 零輸入上傳頁（前端 canvas 壓縮 JPEG）、
+  文字紀錄時間線同一頁；`data.js` 加 `study.subjects`「自訂任務」卡同 `customTask` 頁首設定；
+  `study.js` 加 `data-study-page="custom"` 頁首／頁尾分支；`study-room.html` 標題列加
+  「自訂任務」入口；`style.css` 加 `.ct-*` 樣式。
+- **仍待做**：AI 定時掃描（交 AntiGravity：本機定時跑，模型憑證由佢決定；
+  只需呼叫 `/proofs/pending`、`/proofs/image`、`/proofs/recognize`，詳見
+  `tools/custom-task-agent/README.md`）。
+- **實測（Electron + CDP，mock Worker）**：未登入／已登入狀態、零文字輸入框、
+  真實 JPEG 檔案 input 上傳（1071×1600、169KB）、12.9MB 2400×1600 噪聲 PNG 壓縮成
+  1600×1067 JPEG 556KB 上傳、非圖片被拒、待辨識清單 1 張、模擬 AI 寫紀錄後
+  紀錄卡顯示（activity／model／信心／tags／時間）、刪除紀錄、401 過期提示與 focus 恢復、
+  手機 390 無溢出、`study.html` 8 張卡有「自訂任務」、Study Room 標題列入口可見；
+  0 runtime 錯誤，截圖核對正常。
 
 ## 休息區（`rest.html`）
 

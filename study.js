@@ -9,6 +9,7 @@
  *    <body data-study-page="room">                 → Study Room（study-room.html，頁首＋任務欄）
  *    <body data-study-page="rest">                 → 休息區（rest.html，頁首）
  *    <body data-study-page="workspace">            → 工作區（workspace.html，頁首；分頁由 workspace.js 處理）
+ *    <body data-study-page="custom">               → 自訂任務（custom-task.html，頁首；內容由 custom-task.js 處理）
  *
  *  所有文字與書單都來自 data.js：
  *    study.subjects  中轉頁要列哪些專區
@@ -254,6 +255,8 @@
       f.appendChild(el('p', { class: 'footer__credits', text: '聽下歌，休息夠再返去溫習。' }));
     } else if (PAGE === 'workspace') {
       f.appendChild(el('p', { class: 'footer__credits', text: '小工具：到站預報、CS2 XP 計算器。' }));
+    } else if (PAGE === 'custom') {
+      f.appendChild(el('p', { class: 'footer__credits', text: '相片只作 AI 辨識用，辨識後即刪；文字紀錄永久保留。' }));
     } else if (SUBJECT) {
       f.appendChild(el('p', {
         class: 'footer__credits',
@@ -3413,6 +3416,9 @@
     } else if (PAGE === 'workspace') {
       const cfg = (D && D.workspace) || { title: '工作區' };
       renderHeader(cfg, 'study.html', '← 回到溫習');
+    } else if (PAGE === 'custom') {
+      const cfg = (D && D.customTask) || { title: '自訂任務' };
+      renderHeader(cfg, 'study-room.html', '← 回到 Study Room');
     } else {
       renderHeader(
         SUBJECT || { title: '找不到專區' },

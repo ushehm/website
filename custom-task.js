@@ -1,0 +1,633 @@
+/* ============================================================================
+ *  custom-task.js — 自訂任務：零輸入相片上載 + 文字紀錄時間線
+ * ----------------------------------------------------------------------------
+ *  只喺 custom-task.html 載入（<body data-study-page="custom">）。
+ *  頁首／頁尾由 study.js 產生；呢個檔案負責 #custom-task-app：
+ *    1. 登入狀態（重用 StudySync token localStorage['ciallo:studySync:token']）
+ *    2. 影相／揀相／拖放 → 前端 canvas 壓縮 JPEG ≤1600px、<2MB → POST /proofs/upload
+ *    3. 待 AI 辨識清單（GET /proofs/pending）
+ *    4. 文字紀錄時間線（GET /records、DELETE /records?id=）
+ *  頁面上冇任何文字輸入框（唯一輸入係隱藏 file input）。
+ *  所有文字用 textContent 插入，唔用 innerHTML 塞紀錄內容。
+ * ========================================================================== */
+(function () {
+  'use strict';
+
+  const D = (typeof SITE_DATA !== 'undefined') ? SITE_DATA : null;
+  const CFG = (D && D.customTask) || {};
+  const SR = (D && D.studyRoom) || {};
+  const API = String(SR.syncApiUrl || '').replace(/\/$/, '');
+  const TOKEN_KEY = 'ciallo:studySync:token';
+  const MAX_UPLOAD = 2 * 1024 * 1024;     /* Worker 硬上限 2MB */
+  const MAX_INPUT = 25 * 1024 * 1024;     /* 原始檔上限（壓縮前） */
+  const MAX_SIDE = 1600;                  /* 壓縮後最長邊 */
+  const PENDING_SHOW = 8;                 /* 待辨識清單最多顯示幾行 */
+
+  const root = document.getElementById('custom-task-app');
+  if (!root) return;
+
+  function el(tag, attrs, kids) {
+    const n = document.createElement(tag);
+    if (attrs) {
+      for (const k in attrs) {
+        const v = attrs[k];
+        if (v === null || v === undefined || v === false) continue;
+        if (k === 'class') n.className = v;
+        else if (k === 'text') n.textContent = v;
+        else if (k === 'dataset') { for (const d in v) n.dataset[d] = v[d]; }
+        else n.setAttribute(k, v);
+      }
+    }
+    (kids || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    });
+    return n;
+  }
+
+  const pad2 = function (n) { return String(n).padStart(2, '0'); };
+
+  function getToken() {
+    try { return localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; }
+  }
+
+  function fmtSize(bytes) {
+    const b = Number(bytes) || 0;
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + ' MB';
+    if (b >= 1024) return Math.round(b / 1024) + ' KB';
+    return b + ' B';
+  }
+
+  /* 任何 timestamp → 香港時間字串 YYYY-MM-DD HH:mm */
+  function hkDateTime(value) {
+    if (!value) return '';
+    const d = new Date(value);
+    if (isNaN(d.getTime())) return '';
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(d);
+    const g = function (t) { return (parts.find(function (p) { return p.type === t; }) || {}).value || ''; };
+    return g('year') + '-' + g('month') + '-' + g('day') + ' ' + g('hour') + ':' + g('minute');
+  }
+
+  function recDateTime(rec) {
+    if (!rec) return '';
+    if (rec.date && rec.time) return rec.date + ' ' + String(rec.time).slice(0, 5);
+    return hkDateTime(rec.at);
+  }
+
+  /* ── API 小工具：自動帶 Bearer token，統一錯誤分類 ───────────────────── */
+  async function apiFetch(path, options) {
+    const token = getToken();
+    if (!token) return { ok: false, auth: true, error: '請先喺 Study Room 登入同步。' };
+    if (!API) return { ok: false, error: '未設定同步 API 網址。' };
+    const opts = Object.assign({}, options || {});
+    opts.headers = Object.assign({}, opts.headers || {}, { Authorization: 'Bearer ' + token });
+    let res;
+    try {
+      res = await fetch(API + path, opts);
+    } catch (e) {
+      return { ok: false, network: true, error: '連唔到雲端，請檢查網絡。' };
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* 忽略 */ }
+    if (!res.ok) {
+      return {
+        ok: false, status: res.status, auth: res.status === 401,
+        error: (data && data.error) || ('HTTP ' + res.status)
+      };
+    }
+    return Object.assign({ ok: true }, data || {});
+  }
+
+  /* ── 相片壓縮：canvas JPEG，最長邊 ≤1600px、盡量 ≤600KB、一定 <2MB ──── */
+  function loadImageFallback(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+
+  async function decodeImage(file) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        return await createImageBitmap(file, { imageOrientation: 'from-image' });
+      } catch (e) { /* 試 fallback */ }
+    }
+    try { return await loadImageFallback(file); } catch (e) { throw new Error('decode'); }
+  }
+
+  function canvasBlob(canvas, quality) {
+    return new Promise(function (resolve) {
+      try {
+        canvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', quality);
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  async function compressImage(file) {
+    if (!file) throw new Error('empty');
+    if (file.type && !/^image\//i.test(file.type)) throw new Error('type');
+    if (file.size > MAX_INPUT) throw new Error('big');
+
+    const src = await decodeImage(file);
+    const sw = src.width || src.naturalWidth || 0;
+    const sh = src.height || src.naturalHeight || 0;
+    if (!sw || !sh) {
+      if (src && src.close) { try { src.close(); } catch (e) { /* 忽略 */ } }
+      throw new Error('decode');
+    }
+
+    const baseScale = Math.min(1, MAX_SIDE / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * baseScale));
+    const h = Math.max(1, Math.round(sh * baseScale));
+    const attempts = [
+      { q: 0.72, s: 1 }, { q: 0.6, s: 1 }, { q: 0.5, s: 1 },
+      { q: 0.42, s: 0.85 }, { q: 0.36, s: 0.7 }
+    ];
+    let best = null;
+    try {
+      for (let i = 0; i < attempts.length; i++) {
+        const a = attempts[i];
+        const cw = Math.max(1, Math.round(w * a.s));
+        const ch = Math.max(1, Math.round(h * a.s));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('compress');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(src, 0, 0, cw, ch);
+        const blob = await canvasBlob(canvas, a.q);
+        if (!blob) continue;
+        if (!best || blob.size < best.blob.size) {
+          best = { blob: blob, width: cw, height: ch, quality: a.q };
+        }
+        if (blob.size <= 600 * 1024) break;
+      }
+    } finally {
+      if (src && src.close) { try { src.close(); } catch (e) { /* 忽略 */ } }
+    }
+    if (!best || !best.blob || best.blob.size > MAX_UPLOAD) throw new Error('compress');
+    return best;
+  }
+
+  function friendlyError(err) {
+    const m = err && err.message;
+    if (m === 'type') return '只接受相片檔案（JPG／PNG 等）。';
+    if (m === 'big') return '相片太大（上限 25MB），請揀細啲嘅相。';
+    if (m === 'decode') return '讀唔到呢張相（格式唔支援）。請試 JPG 或 PNG。';
+    if (m === 'compress') return '壓縮唔到相片（或者壓完仍然太大），請試另一張。';
+    if (m === 'empty') return '冇揀到相片。';
+    return '處理相片失敗，請再試。';
+  }
+
+  async function uploadProof(blob) {
+    const token = getToken();
+    if (!token) return { ok: false, auth: true, error: '請先去 Study Room 登入同步，返嚟再上載。' };
+    let res;
+    try {
+      res = await fetch(API + '/proofs/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/jpeg', 'Authorization': 'Bearer ' + token },
+        body: blob
+      });
+    } catch (e) {
+      return { ok: false, network: true, error: '連唔到雲端，請檢查網絡。' };
+    }
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* 忽略 */ }
+    if (!res.ok) {
+      if (res.status === 401) return { ok: false, auth: true, error: '登入已過期，請去 Study Room 重新登入。' };
+      if (res.status === 413) return { ok: false, error: '相片太大（伺服器上限 2MB）。' };
+      if (res.status === 415) return { ok: false, error: '伺服器只接受 JPEG 相片。' };
+      return { ok: false, status: res.status, error: (data && data.error) || ('上傳失敗（HTTP ' + res.status + '）') };
+    }
+    return { ok: true, data: data || {} };
+  }
+
+  /* ── 狀態 ─────────────────────────────────────────────────────────────── */
+  let uploading = false;
+  let authError = false;
+  let lastToken = getToken();
+  let uploadSeq = 0;
+  let previewUrl = '';
+  let pendingSeq = 0;
+  let recordsSeq = 0;
+  let refreshTimer = null;
+
+  /* ── 登入狀態列 ───────────────────────────────────────────────────────── */
+  const authBar = el('div', { class: 'ct-auth', role: 'status' });
+
+  /* ── 上載卡片 ─────────────────────────────────────────────────────────── */
+  const uploadCard = el('section', { class: 'ct-card ct-card--upload', 'aria-labelledby': 'ct-upload-title' });
+  uploadCard.appendChild(el('div', { class: 'ct-card__head' }, [
+    el('h2', { class: 'ct-card__title', id: 'ct-upload-title' }, [
+      el('span', { 'aria-hidden': 'true', text: '📷' }),
+      el('span', { text: '上載相片憑證' })
+    ]),
+    el('p', { class: 'ct-card__desc', text: '影低你而家做緊嘅嘢，唔使打字：揀相／影相之後自動壓縮上傳，AI 會喺背景辨識。相片辨識完即刪，唔會保留。' })
+  ]));
+
+  const camInput = el('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'ct-file', id: 'ct-cam-input', tabindex: '-1', 'aria-hidden': 'true' });
+  const pickInput = el('input', { type: 'file', accept: 'image/*', class: 'ct-file', id: 'ct-pick-input', tabindex: '-1', 'aria-hidden': 'true' });
+  camInput.hidden = true;
+  pickInput.hidden = true;
+
+  const cameraBtn = el('button', { type: 'button', class: 'ct-btn ct-btn--primary ct-big', id: 'ct-camera-btn' }, [
+    el('span', { 'aria-hidden': 'true', text: '📷' }),
+    el('span', { text: '影相' })
+  ]);
+  const pickBtn = el('button', { type: 'button', class: 'ct-btn ct-btn--ghost ct-big', id: 'ct-pick-btn' }, [
+    el('span', { 'aria-hidden': 'true', text: '🖼' }),
+    el('span', { text: '揀相片' })
+  ]);
+  uploadCard.appendChild(el('div', { class: 'ct-actions' }, [cameraBtn, pickBtn]));
+
+  const previewImg = el('img', { class: 'ct-preview__img', alt: '已揀選相片預覽' });
+  const previewMeta = el('span', { class: 'ct-preview__meta', text: '' });
+  const preview = el('div', { class: 'ct-preview' }, [previewImg, previewMeta]);
+  preview.hidden = true;
+  uploadCard.appendChild(preview);
+
+  const drop = el('div', {
+    class: 'ct-drop', id: 'ct-drop', role: 'button', tabindex: '0',
+    'aria-label': '拖放相片到呢度，或者撳呢度揀相片'
+  }, [
+    el('span', { class: 'ct-drop__icon', 'aria-hidden': 'true', text: '🖼' }),
+    el('span', { class: 'ct-drop__text', text: '拖一張相入嚟，或者撳上面「影相／揀相片」' }),
+    el('span', { class: 'ct-drop__hint', text: '上傳前自動壓縮成 JPEG（最長邊 ≤1600px、< 2MB）；相片辨識後即刪。' })
+  ]);
+  uploadCard.appendChild(drop);
+
+  const statusEl = el('p', { class: 'ct-status', id: 'ct-status', role: 'status', 'aria-live': 'polite' });
+  uploadCard.appendChild(statusEl);
+  uploadCard.appendChild(camInput);
+  uploadCard.appendChild(pickInput);
+
+  /* ── 待 AI 辨識卡片 ───────────────────────────────────────────────────── */
+  const pendingCountEl = el('span', { class: 'ct-badge', id: 'ct-pending-count', text: '—' });
+  const pendingRefreshBtn = el('button', { type: 'button', class: 'ct-btn ct-btn--sm ct-btn--ghost', id: 'ct-pending-refresh', text: '🔄 重新整理' });
+  const pendingBody = el('div', { class: 'ct-pending', id: 'ct-pending' });
+  const pendingCard = el('section', { class: 'ct-card', 'aria-labelledby': 'ct-pending-title' }, [
+    el('div', { class: 'ct-card__head ct-card__head--row' }, [
+      el('h2', { class: 'ct-card__title', id: 'ct-pending-title' }, [
+        el('span', { 'aria-hidden': 'true', text: '⏳' }),
+        el('span', { text: '待 AI 辨識' })
+      ]),
+      el('div', { class: 'ct-card__tools' }, [pendingCountEl, pendingRefreshBtn])
+    ]),
+    pendingBody
+  ]);
+
+  /* ── 文字紀錄卡片 ─────────────────────────────────────────────────────── */
+  const recordsMetaEl = el('span', { class: 'ct-muted', id: 'ct-records-meta', text: '' });
+  const recordsRefreshBtn = el('button', { type: 'button', class: 'ct-btn ct-btn--sm ct-btn--ghost', id: 'ct-records-refresh', text: '🔄 重新整理' });
+  const recordsBody = el('div', { class: 'ct-records', id: 'ct-records' });
+  const recordsCard = el('section', { class: 'ct-card', 'aria-labelledby': 'ct-records-title' }, [
+    el('div', { class: 'ct-card__head ct-card__head--row' }, [
+      el('h2', { class: 'ct-card__title', id: 'ct-records-title' }, [
+        el('span', { 'aria-hidden': 'true', text: '📝' }),
+        el('span', { text: '文字紀錄' })
+      ]),
+      el('div', { class: 'ct-card__tools' }, [recordsMetaEl, recordsRefreshBtn])
+    ]),
+    recordsBody
+  ]);
+
+  root.appendChild(authBar);
+  root.appendChild(uploadCard);
+  root.appendChild(pendingCard);
+  root.appendChild(recordsCard);
+
+  /* ── 狀態小工具 ───────────────────────────────────────────────────────── */
+  function setStatus(kind, text) {
+    statusEl.className = 'ct-status' + (kind ? ' is-' + kind : '') + (text ? '' : ' is-empty');
+    statusEl.textContent = text || '';
+  }
+
+  function clearPreview() {
+    if (previewUrl) {
+      try { URL.revokeObjectURL(previewUrl); } catch (e) { /* 忽略 */ }
+      previewUrl = '';
+    }
+    previewImg.removeAttribute('src');
+    previewMeta.textContent = '';
+    preview.hidden = true;
+  }
+
+  function showPreview(file) {
+    clearPreview();
+    try {
+      previewUrl = URL.createObjectURL(file);
+      previewImg.src = previewUrl;
+      previewMeta.textContent = '已揀選：' + (file.name || '相片') + ' · ' + fmtSize(file.size) + '（上傳前會自動壓縮）';
+      preview.hidden = false;
+    } catch (e) {
+      clearPreview();
+    }
+  }
+
+  function canUpload() {
+    return !!getToken() && !authError;
+  }
+
+  function setBusy(b) {
+    const ok = canUpload();
+    uploadCard.classList.toggle('is-busy', b);
+    uploadCard.setAttribute('aria-busy', b ? 'true' : 'false');
+    cameraBtn.disabled = b || !ok;
+    pickBtn.disabled = b || !ok;
+    drop.classList.toggle('is-disabled', b || !ok);
+    drop.setAttribute('aria-disabled', (b || !ok) ? 'true' : 'false');
+  }
+
+  function renderAuth() {
+    authBar.innerHTML = '';
+    if (canUpload()) {
+      authBar.className = 'ct-auth is-ok';
+      authBar.appendChild(el('span', { class: 'ct-auth__dot', 'aria-hidden': 'true', text: '●' }));
+      authBar.appendChild(el('span', { class: 'ct-auth__text', text: '已登入同步' }));
+      authBar.appendChild(el('span', { class: 'ct-auth__hint', text: '相片上傳到雲端暫存（最多 3 日），AI 辨識完即刪。' }));
+    } else {
+      authBar.className = 'ct-auth is-guest';
+      authBar.appendChild(el('span', { class: 'ct-auth__dot', 'aria-hidden': 'true', text: '●' }));
+      authBar.appendChild(el('span', { class: 'ct-auth__text', text: authError ? '登入已過期或無效' : '未登入同步' }));
+      authBar.appendChild(el('span', {
+        class: 'ct-auth__hint',
+        text: authError ? '請去 Study Room 重新登入，返嚟就可以繼續。' : '請先去 Study Room 登入，返嚟就可以影相／上載。'
+      }));
+      authBar.appendChild(el('a', { class: 'ct-btn ct-btn--sm ct-btn--primary', href: 'study-room.html', text: '去 Study Room 登入 →' }));
+    }
+    setBusy(uploading);
+  }
+
+  function checkTokenFresh() {
+    const t = getToken();
+    if (t !== lastToken) {
+      lastToken = t;
+      authError = false;
+    }
+  }
+
+  /* ── 相片處理主流程 ───────────────────────────────────────────────────── */
+  function handleFile(file) {
+    if (!file || uploading) return;
+    const seq = ++uploadSeq;
+    if (!canUpload()) {
+      setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。');
+      return;
+    }
+    if (file.type && !/^image\//i.test(file.type)) {
+      setStatus('err', friendlyError({ message: 'type' }));
+      return;
+    }
+    if (file.size > MAX_INPUT) {
+      setStatus('err', friendlyError({ message: 'big' }));
+      return;
+    }
+
+    uploading = true;
+    setBusy(true);
+    clearPreview();
+    showPreview(file);
+    setStatus('busy', '壓縮緊相片…');
+
+    (async function () {
+      try {
+        const out = await compressImage(file);
+        if (seq !== uploadSeq) return;
+        previewMeta.textContent = '壓縮後：' + out.width + '×' + out.height + ' · ' + fmtSize(out.blob.size) + ' · JPEG';
+        setStatus('busy', '上傳緊相片…');
+        const r = await uploadProof(out.blob);
+        if (seq !== uploadSeq) return;
+        if (!r.ok) {
+          if (r.auth) { authError = true; renderAuth(); loadPending(); loadRecords(); }
+          setStatus('err', r.error || '上傳失敗，請再試。');
+          return;
+        }
+        setStatus('ok', '已上傳！AI 會自動辨識，之後喺下面「文字紀錄」睇到結果。');
+        await Promise.all([loadPending(), loadRecords()]);
+        setTimeout(function () {
+          if (seq === uploadSeq && !uploading) clearPreview();
+        }, 1400);
+      } catch (err) {
+        if (seq === uploadSeq) setStatus('err', friendlyError(err));
+      } finally {
+        if (seq === uploadSeq) {
+          uploading = false;
+          setBusy(false);
+        }
+      }
+    })();
+  }
+
+  /* ── 待 AI 辨識清單 ───────────────────────────────────────────────────── */
+  async function loadPending() {
+    if (!canUpload()) {
+      pendingCountEl.textContent = '—';
+      pendingBody.innerHTML = '';
+      pendingBody.appendChild(el('p', {
+        class: 'ct-muted',
+        text: authError ? '登入已過期，請去 Study Room 重新登入。' : '登入同步後先可以睇待辨識相片。'
+      }));
+      return;
+    }
+    const seq = ++pendingSeq;
+    const r = await apiFetch('/proofs/pending?limit=200');
+    if (seq !== pendingSeq) return;
+    if (!r.ok) {
+      if (r.auth) { authError = true; renderAuth(); }
+      pendingCountEl.textContent = '—';
+      pendingBody.innerHTML = '';
+      pendingBody.appendChild(el('p', { class: 'ct-msg is-err', text: r.auth ? '登入已過期，請去 Study Room 重新登入。' : '載入待辨識清單失敗：' + r.error }));
+      return;
+    }
+    const items = Array.isArray(r.items) ? r.items : [];
+    const total = (typeof r.total === 'number') ? r.total : items.length;
+    pendingCountEl.textContent = total + ' 張';
+    pendingBody.innerHTML = '';
+    if (!items.length) {
+      pendingBody.appendChild(el('p', { class: 'ct-muted', text: '暫時冇待辨識相片。上載之後會顯示喺呢度，等 AI 辨識完就會自動消失。' }));
+      return;
+    }
+    const ul = el('ul', { class: 'ct-pendlist' });
+    items.slice(0, PENDING_SHOW).forEach(function (it) {
+      const when = hkDateTime(it.uploadedAt || it.uploaded);
+      ul.appendChild(el('li', { class: 'ct-pendrow' }, [
+        el('span', { class: 'ct-pendrow__dot', 'aria-hidden': 'true', text: '📷' }),
+        el('span', { class: 'ct-pendrow__time', text: when || '剛剛上載' }),
+        el('span', { class: 'ct-pendrow__size', text: fmtSize(it.size) }),
+        el('span', { class: 'ct-pendrow__state', text: '等 AI 辨識' })
+      ]));
+    });
+    pendingBody.appendChild(ul);
+    if (items.length > PENDING_SHOW) {
+      pendingBody.appendChild(el('p', { class: 'ct-muted', text: '仲有 ' + (items.length - PENDING_SHOW) + ' 張未顯示。' }));
+    }
+    pendingBody.appendChild(el('p', { class: 'ct-muted ct-muted--sm', text: 'AI 未跑時相片最多留 3 日，之後會自動刪除。' }));
+  }
+
+  /* ── 文字紀錄時間線 ───────────────────────────────────────────────────── */
+  function buildRecord(rec) {
+    const li = el('li', { class: 'ct-rec', dataset: { id: rec.id || '' } });
+    const delBtn = el('button', {
+      type: 'button', class: 'ct-btn ct-btn--sm ct-btn--danger ct-rec__del',
+      text: '🗑 刪除', 'aria-label': '刪除呢條文字紀錄'
+    });
+    const head = el('div', { class: 'ct-rec__head' }, [
+      el('span', { class: 'ct-rec__time', text: recDateTime(rec) || '時間不詳' }),
+      rec.activity ? el('span', { class: 'ct-chip ct-chip--act', text: rec.activity }) : null,
+      rec.model ? el('span', { class: 'ct-chip', text: rec.model }) : null,
+      (typeof rec.confidence === 'number') ? el('span', { class: 'ct-chip', text: '信心 ' + Math.round(rec.confidence * 100) + '%' }) : null,
+      delBtn
+    ]);
+    li.appendChild(head);
+    li.appendChild(el('p', { class: 'ct-rec__text', text: rec.text || '' }));
+    const tags = Array.isArray(rec.tags) ? rec.tags.filter(function (t) { return typeof t === 'string' && t; }) : [];
+    if (tags.length) {
+      const tagBox = el('div', { class: 'ct-rec__tags' });
+      tags.forEach(function (t) { tagBox.appendChild(el('span', { class: 'ct-chip ct-chip--tag', text: '# ' + t })); });
+      li.appendChild(tagBox);
+    }
+    const errEl = el('p', { class: 'ct-msg is-err ct-rec__err', role: 'alert' });
+    errEl.hidden = true;
+    li.appendChild(errEl);
+    if (rec.at) li.dataset.at = String(rec.at);
+
+    delBtn.addEventListener('click', async function () {
+      if (!rec.id) return;
+      if (!window.confirm('確定刪除呢條文字紀錄？刪除後不能復原。')) return;
+      delBtn.disabled = true;
+      const oldText = delBtn.textContent;
+      delBtn.textContent = '刪除中…';
+      errEl.hidden = true;
+      const r = await apiFetch('/records?id=' + encodeURIComponent(rec.id), { method: 'DELETE' });
+      if (!r.ok) {
+        delBtn.disabled = false;
+        delBtn.textContent = oldText;
+        if (r.auth) { authError = true; renderAuth(); loadPending(); loadRecords(); return; }
+        errEl.textContent = '刪除失敗：' + r.error;
+        errEl.hidden = false;
+        return;
+      }
+      await loadRecords();
+    });
+    return li;
+  }
+
+  async function loadRecords() {
+    if (!canUpload()) {
+      recordsMetaEl.textContent = '';
+      recordsBody.innerHTML = '';
+      recordsBody.appendChild(el('p', {
+        class: 'ct-muted',
+        text: authError ? '登入已過期，請去 Study Room 重新登入。' : '登入同步後先可以睇文字紀錄。'
+      }));
+      return;
+    }
+    const seq = ++recordsSeq;
+    recordsBody.innerHTML = '';
+    recordsBody.appendChild(el('p', { class: 'ct-muted', text: '載入中…' }));
+    const r = await apiFetch('/records?limit=100');
+    if (seq !== recordsSeq) return;
+    if (!r.ok) {
+      if (r.auth) { authError = true; renderAuth(); }
+      recordsMetaEl.textContent = '';
+      recordsBody.innerHTML = '';
+      recordsBody.appendChild(el('p', { class: 'ct-msg is-err', text: r.auth ? '登入已過期，請去 Study Room 重新登入。' : '載入文字紀錄失敗：' + r.error }));
+      return;
+    }
+    const recs = Array.isArray(r.records) ? r.records : [];
+    recordsMetaEl.textContent = recs.length ? ('最近 ' + recs.length + ' 條 · 相片已自動刪除') : '相片只作辨識用，已自動刪除';
+    recordsBody.innerHTML = '';
+    if (!recs.length) {
+      recordsBody.appendChild(el('p', { class: 'ct-empty', text: '仲未有紀錄。上載相片之後，AI 辨識完就會出現喺呢度。' }));
+      return;
+    }
+    const ul = el('ul', { class: 'ct-recs' });
+    recs.forEach(function (rec) { ul.appendChild(buildRecord(rec)); });
+    recordsBody.appendChild(ul);
+  }
+
+  /* ── 事件綁定 ─────────────────────────────────────────────────────────── */
+  cameraBtn.addEventListener('click', function () {
+    if (!canUpload()) { setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。'); return; }
+    camInput.click();
+  });
+  pickBtn.addEventListener('click', function () {
+    if (!canUpload()) { setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。'); return; }
+    pickInput.click();
+  });
+  camInput.addEventListener('change', function () {
+    const f = camInput.files && camInput.files[0];
+    camInput.value = '';
+    if (f) handleFile(f);
+  });
+  pickInput.addEventListener('change', function () {
+    const f = pickInput.files && pickInput.files[0];
+    pickInput.value = '';
+    if (f) handleFile(f);
+  });
+
+  drop.addEventListener('click', function () {
+    if (!canUpload()) { setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。'); return; }
+    pickInput.click();
+  });
+  drop.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    ev.preventDefault();
+    drop.click();
+  });
+  ['dragenter', 'dragover'].forEach(function (type) {
+    drop.addEventListener(type, function (ev) {
+      ev.preventDefault();
+      if (!uploading && canUpload()) drop.classList.add('is-over');
+    });
+  });
+  drop.addEventListener('dragleave', function () { drop.classList.remove('is-over'); });
+  drop.addEventListener('drop', function (ev) {
+    ev.preventDefault();
+    drop.classList.remove('is-over');
+    const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+    if (f) handleFile(f);
+  });
+
+  pendingRefreshBtn.addEventListener('click', function () { if (!uploading) loadPending(); });
+  recordsRefreshBtn.addEventListener('click', function () { if (!uploading) loadRecords(); });
+
+  function refreshAll() {
+    checkTokenFresh();
+    authError = false;
+    renderAuth();
+    if (!canUpload()) {
+      loadPending();
+      loadRecords();
+      return;
+    }
+    loadPending();
+    loadRecords();
+  }
+
+  function scheduleRefresh() {
+    if (uploading) return;
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(function () {
+      if (!uploading) refreshAll();
+    }, 250);
+  }
+  window.addEventListener('focus', scheduleRefresh);
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) scheduleRefresh();
+  });
+
+  /* 啟動 */
+  renderAuth();
+  loadPending();
+  loadRecords();
+})();

@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>自訂任務 — ciallo</title>
+<meta name="description" content="自訂任務：上載相片憑證，AI 自動辨識並寫低文字紀錄。">
+<meta name="theme-color" content="#171a21">
+<meta name="color-scheme" content="dark">
+
+<!--
+  自訂任務（獨立分頁 custom-task.html）
+  ----------------------------------------------------------------------------
+  零輸入上傳頁＋文字紀錄時間線（custom-task.js）。
+  頁首／頁尾由 study.js（data-study-page="custom" 分支）產生。
+  上載相片憑證 → Worker POST /proofs/upload（暫存 temp-proofs/，3 日到期）；
+  AI 背景辨識後經 POST /proofs/recognize 寫入 records/ 並即時刪除相片。
+  需要先喺 Study Room 登入同步（Authorization: Bearer token）。
+  頁面上唔會有文字輸入框：唯一互動係影相／揀相／拖放／重新整理／刪除紀錄。
+-->
+
+<link rel="icon" href="images/favicon.ico">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
+<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-study-page="custom">
+
+<div class="page">
+
+  <header class="subhead">
+    <div class="subhead__top">
+      <a class="subhead__back" id="sub-back" href="study-room.html">← 回到 Study Room</a>
+      <a class="subhead__action" href="study-room.html">
+        <span aria-hidden="true">⏱</span> Study Room <span class="subhead__action-arrow" aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <h1 class="subhead__title" id="sub-title"></h1>
+    <p class="subhead__sub" id="sub-sub"></p>
+    <p class="subhead__desc" id="sub-desc"></p>
+  </header>
+
+  <main>
+
+    <!-- 自訂任務：上載相片＋待辨識＋文字紀錄（由 custom-task.js 產生）-->
+    <section id="custom-task-app" aria-label="自訂任務：上載相片憑證同文字紀錄"></section>
+
+    <noscript>
+      <p class="reader__hint">這個頁面需要 JavaScript 才能上載相片同睇文字紀錄。請開啟 JavaScript 後重新整理。</p>
+    </noscript>
+  </main>
+
+  <footer class="footer" id="sub-footer"></footer>
+</div>
+
+<script src="data.js"></script>
+<script src="study.js"></script>
+<script src="sync-client.js"></script>
+<script src="custom-task.js"></script>
+<script src="erosion.js"></script>
+</body>
+</html>
