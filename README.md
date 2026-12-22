@@ -12,13 +12,15 @@ D:\My website\
 ├─ study.html              ← ★ 溫習中轉頁（列出有哪些專區）
 ├─ rest.html               ← ★ 休息區（聽主頁 My Favorite Music）
 ├─ rest.js                 ← 休息區的音樂播放器（功能同主頁一樣）
+├─ workspace.html          ← ★ 工作區（獨立分頁：到站預報＋CS2 XP 計算器）
+├─ workspace.js            ← 工作區分頁切換（#bus / #cs2 深鏈、記住上次分頁）
 ├─ chinese.html            ← ★ 中文專區
 ├─ history.html            ← ★ 歷史專區
 ├─ data.js                 ← ★ 所有內容都在這裡，你只需要改這個檔案
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
-├─ study.js                ← 溫習相關三頁共用的程式
-├─ cs2-xp.js               ← CS2 XP 計算器（掛載於 `/study` 工作區）
-├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於 `/study` 工作區）
+├─ study.js                ← 溫習相關頁面共用的程式（頁首／中轉頁卡片／任務欄）
+├─ cs2-xp.js               ← CS2 XP 計算器（掛載於工作區 workspace.html）
+├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於工作區 workspace.html）
 ├─ novels.js               ← 小說內文（很長，所以從 data.js 拆出來）
 ├─ erosion.js              ← 貪饕侵蝕氛圍特效（全站一次；設定在 data.js 的 erosion）
 ├─ style.css               ← 樣式，顏色集中在最上面的 :root；全部頁面共用
@@ -1290,7 +1292,7 @@ study-room-sync bucket → study-room/logs.json
 
 ## 休息區（`rest.html`）
 
-溫習中轉頁 `study.html` 的專區卡片最尾多咗一張「**♪ 休息區**」，
+溫習中轉頁 `study.html` 的專區卡片多咗一張「**♪ 休息區**」（卡尾隔籬就係「⚒ 工作區」），
 點入去就係一個安靜嘅音樂播放器，播嘅就係主頁的 **My Favorite Music**
 （同一個 `data.js` → `music` 資料，加歌、改歌名都係改嗰度）。
 
@@ -1314,17 +1316,24 @@ study-room-sync bucket → study-room/logs.json
 - 主頁 `script.js` 順手修咗一個小 bug：切去第二張專輯後撳第一首，
   以前會誤當成「再撳同一首」而暫停舊歌，而家會正確播放新專輯第一首。
 
-## 工作區（`study.html#workspace`）
+## 工作區（`workspace.html`，獨立分頁）
 
-溫習中轉頁 `study.html` 新增了一個獨立的「**工作區**」分區（頁首有「⚒ 工作區」錨點）。
-工作區內有兩個分頁，用 localStorage key `ciallo:study:workspace-tab` 記住上次揀邊個：
+溫習中轉頁 `study.html` 的專區卡片多咗一張「**⚒ 工作區**」，就喺「♪ 休息區」旁邊。
+同休息區一樣，工作區係**獨立分頁** `workspace.html`（唔再係 `/study` 入面的一個 section）：
+
+- **頁首／頁尾**：由 `study.js` 的 `data-study-page="workspace"` 分支產生，
+  文字在 `data.js` → `workspace`（`title` / `subtitle` / `description`）。
+- **中轉頁卡片**：`data.js` → `study.subjects`（`key: 'workspace'`、`icon: '⚒'`、
+  `page: 'workspace.html'`、`meta: '2 個工具'`）。
+- **分頁切換**：`workspace.js`，用 localStorage key `ciallo:study:workspace-tab` 記住上次揀邊個：
 
 | 分頁 | 內容 |
 | :-- | :-- |
 | ⌖ CS2 XP 計算器（預設） | 由**主頁搬入**。原本主頁的 `#sec-cs2-xp` 區塊、導覽列項目與 `cs2-xp.js` 載入都已移除；`cs2-xp.js` 的計算邏輯本身冇改，只係改為掛載到 `#cs2-xp-content` |
 | 🚌 到站預報 | 香港公共交通實時到站（見下） |
 
-深層連結：`/study#bus` 直接開到站預報、`/study#cs2` 開計算器（即使上次記住的是另一個分頁）。
+深層連結：`workspace.html#bus` 直接開到站預報、`workspace.html#cs2` 開計算器
+（即使上次記住的是另一個分頁）。
 
 ### 🚌 香港公共交通到站預報（`hkbus-eta.js`）
 
@@ -1354,18 +1363,21 @@ study-room-sync bucket → study-room/logs.json
 
 #### 效能與離線
 
-- **按需載入**：工作區預設係 CS2 分頁，**唔會**下載約 8 MB 的路線資料。只有切去「到站預報」分頁、喺到站預報輸入、或者網址係 `#bus`，先會開始下載。
+- **按需載入**：工作區預設係 CS2 分頁，**唔會**下載約 8 MB 的路線資料。只有切去「到站預報」分頁、喺到站預報輸入、或者網址係 `workspace.html#bus`，先會開始下載。
 - **IndexedDB 每日快取**：DB `ciallo-hkbus`、store `kv`、key `routeFareList`，存 `{text, savedAt, lastModified}`；
   用香港日期（`Asia/Hong_Kong`）判斷係咪同日，同日直接由快取建索引，唔使重新下載。
 - **過期快取**：跨日先重新下載並顯示進度；下載失敗會**降級用舊資料**並顯示「暫用舊資料」；完全冇快取又連唔到就顯示錯誤＋「重試」。
 
 ### 改動範圍一覽
 
-- `study.html`：加頁首錨點、`#workspace` 分區（兩個 tab 與面板）、載入 `hkbus-eta.js` 同 `cs2-xp.js`。
-- `study.js`：加 `initWorkspace()`（tab 切換、鍵盤左右鍵、`#bus`／`#cs2` hash 深鏈、localStorage 記憶、hashchange）。
+- `workspace.html`（新）：獨立工作區分頁，內含兩個 tab 與面板；載入 `data.js`、`hkbus-eta.js`、`cs2-xp.js`、`study.js`、`workspace.js`、`erosion.js`。
+- `workspace.js`（新）：由 `study.js` 搬出的分頁切換（tab 點擊、鍵盤左右鍵、`#bus`／`#cs2` hash 深鏈、localStorage 記憶、hashchange）。
+- `data.js`：`study.subjects` 加「⚒ 工作區」卡（喺「♪ 休息區」旁邊，`meta` 可直接寫卡片副標）；新增 `workspace` 頁首設定。
+- `study.html`：移除 `#workspace` 分區、頁首「⚒ 工作區」錨點與 `hkbus-eta.js`／`cs2-xp.js` 載入（回復只載入 `data.js`＋`study.js`）。
+- `study.js`：移除 `initWorkspace()`；新增 `PAGE === 'workspace'` 頁首分支；`renderHub()` 支援卡片 `meta` 覆寫。
 - `index.html`／`script.js`：刪主頁 CS2 XP 區塊、`cs2-xp.js` 載入與導覽項目。
-- `cs2-xp.js`：只更新頂部註解，邏輯不變。
-- `style.css`：新增 `.wk*` 與 `.hkb*` 樣式（含手機版與 `prefers-reduced-motion`）。
+- `cs2-xp.js`／`hkbus-eta.js`：只更新頂部註解，邏輯不變。
+- `style.css`：沿用先前新增的 `.wk*` 與 `.hkb*` 樣式（含手機版與 `prefers-reduced-motion`）。
 
 
 ## 部署到 Cloudflare（`.assetsignore` 很重要）

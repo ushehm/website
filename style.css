@@ -3786,7 +3786,7 @@ body[data-study-page="rest"] .page { position: relative; z-index: 1; }
 .cs2xp__goal-val b { color: var(--gold); }
 
 /* ============================================================================
- *  工作區（study.html 中轉頁）— 分頁 + 到站預報 + CS2 XP（由主頁搬入）
+ *  工作區（workspace.html 獨立分頁；由 study.html 卡片進入）— 分頁 + 到站預報 + CS2 XP
  * ----------------------------------------------------------------------------
  *  .wk*       工作區外框、分頁
  *  .hkb*      到站預報（hkbus-eta.js 動態產生）

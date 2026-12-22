@@ -30,9 +30,6 @@
     <div class="subhead__top">
       <a class="subhead__back" id="sub-back" href="index.html">← 回到主頁</a>
       <!-- 時間表 / Study Room（獨立分頁，帶離開本頁的箭頭）-->
-      <a class="subhead__action" href="#workspace">
-        <span aria-hidden="true">⚒</span> 工作區
-      </a>
       <a class="subhead__action" href="timetable.html">
         <span aria-hidden="true">📅</span> 時間表 <span class="subhead__action-arrow" aria-hidden="true">↗</span>
       </a>
@@ -52,35 +49,6 @@
 
     <div id="study-list"></div>
 
-    <!-- 工作區：小工具分頁（由 study.js 切換；到站預報首次搜尋先下載路線資料）-->
-    <section id="workspace" class="section wk" aria-labelledby="workspace-title">
-      <div class="section__head">
-        <h2 class="section__title" id="workspace-title"><span class="section__icon" aria-hidden="true">⚒</span>工作區</h2>
-        <p class="section__desc">小工具：香港公共交通實時到站預報、CS2 經驗值（XP）計算器。</p>
-      </div>
-
-      <div class="wk__tabs" role="tablist" aria-label="工作區工具">
-        <button class="wk__tab" id="wk-tab-bus" type="button" role="tab" aria-controls="wk-panel-bus" aria-selected="false" data-tool="bus"><span aria-hidden="true">🚌</span> 到站預報</button>
-        <button class="wk__tab" id="wk-tab-cs2" type="button" role="tab" aria-controls="wk-panel-cs2" aria-selected="false" data-tool="cs2"><span aria-hidden="true">⌖</span> CS2 XP 計算器</button>
-      </div>
-
-      <div class="wk__panel" id="wk-panel-bus" role="tabpanel" aria-labelledby="wk-tab-bus" hidden>
-        <div class="wk__intro">
-          <h3 class="wk__tool-title">香港公共交通到站預報</h3>
-          <p class="wk__tool-desc">搜尋路線號碼 → 揀方向同車站 → 即時睇未來 3 班車、車費同備註。支援九巴、城巴、新大嶼山巴士、專線小巴、港鐵；輕鐵同港鐵巴士官方未提供實時到站，只顯示路線同車費。</p>
-        </div>
-        <div id="hkbus-app" class="hkbus-app"></div>
-      </div>
-
-      <div class="wk__panel" id="wk-panel-cs2" role="tabpanel" aria-labelledby="wk-tab-cs2" hidden>
-        <div class="wk__intro">
-          <h3 class="wk__tool-title">CS2 經驗值（XP）與升級計算器</h3>
-          <p class="wk__tool-desc">支援每週動態倍率階梯（4x / 2x / 1x / 0.175x）、跨門檻分段計算、多場連續模擬與每週掉落／服役勳章進度估算。</p>
-        </div>
-        <div id="cs2-xp-content"></div>
-      </div>
-    </section>
-
     <noscript>
       <p class="reader__hint">這個頁面需要 JavaScript 才能列出專區。請開啟 JavaScript 後重新整理。</p>
     </noscript>
@@ -90,8 +58,6 @@
 </div>
 
 <script src="data.js"></script>
-<script src="hkbus-eta.js"></script>
-<script src="cs2-xp.js"></script>
 <script src="study.js"></script>
 <script src="erosion.js"></script>
 </body>

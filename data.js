@@ -1048,6 +1048,14 @@ const SITE_DATA = {
         page: 'rest.html',
         description: '聽 My Favorite Music 放鬆一下，乜都唔好諗。',
         unit: '首音樂'
+      },
+      {
+        key: 'workspace',
+        name: '工作區',
+        icon: '⚒',
+        page: 'workspace.html',
+        description: '香港公共交通實時到站預報、CS2 經驗值計算器。',
+        meta: '2 個工具'
       }
     ]
   },
@@ -1092,6 +1100,19 @@ const SITE_DATA = {
     subtitle: 'Rest Area',
     description: '聽下《My Favorite Music》，乜都唔好諗，休息完先再溫習。',
     hint: '← → 換專輯　·　空白鍵 播放／暫停'
+  },
+
+  /* ──────────────────────────────────────────────────────────────────────
+   *  工作區（獨立分頁 workspace.html）
+   * ----------------------------------------------------------------------
+   *  小工具分頁：香港公共交通到站預報（hkbus-eta.js，第一次搜尋先下載
+   *  路線資料）、CS2 XP 計算器（cs2-xp.js，由主頁搬入）。
+   *  分頁切換與 #bus / #cs2 深鏈喺 workspace.js；頁首由 study.js 產生。
+   * ──────────────────────────────────────────────────────────────────── */
+  workspace: {
+    title: '工作區',
+    subtitle: 'Workspace',
+    description: '小工具：香港公共交通實時到站預報、CS2 經驗值（XP）計算器。'
   },
 
   /* ──────────────────────────────────────────────────────────────────────
