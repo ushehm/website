@@ -11,6 +11,100 @@
  *  改完直接重新整理瀏覽器即可，不需要重新啟動任何東西。
  * ========================================================================== */
 
+/* ──────────────────────────────────────────────────────────────────────
+ *  DSE 每週任務目錄（自動生成）
+ * ----------------------------------------------------------------------
+ *  依官方試卷結構，為 2012–2026 年五科共 180 份試卷各生成一個每週任務。
+ *  years 次序 = 每科列表次序（由最近年份開始）；UI 另外將已交付項目沉底。
+ *  改科目／卷別／時間：改下面 DSE_WEEKLY_SPEC 就可以，buildDseWeeklyItems()
+ *  會自動計 estMin / studyMin，主線里程碑目標亦會跟住 items 數量自動更新。
+ *  legacy：舊版「綜合卷」item id，累計進度會視為已完成該科同年兩卷。
+ * ──────────────────────────────────────────────────────────────────── */
+const DSE_WEEKLY_SPEC = {
+  years: [2026, 2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018, 2017, 2016, 2015, 2014, 2013, 2012],
+  subjects: [
+    {
+      id: 'zh', name: '中國語文', short: '中文', subject: '中文',
+      papers: [
+        { id: 'p1', label: '卷一', name: '閱讀', minutes: 90 },
+        { id: 'p2', label: '卷二', name: '寫作', minutes: 135 }
+      ]
+    },
+    {
+      id: 'eng', name: '英國語文', short: '英文', subject: '英文',
+      papers: [
+        { id: 'p1', label: 'Paper 1', name: 'Reading', minutes: 90 },
+        { id: 'p2', label: 'Paper 2', name: 'Writing', minutes: 120 },
+        { id: 'p3', label: 'Paper 3', name: 'Listening & Integrated Skills', minutes: 120 },
+        { id: 'p4', label: 'Paper 4', name: 'Speaking', minutes: 20 }
+      ]
+    },
+    {
+      id: 'math', name: '數學（必修部分）', short: '數學', subject: '數學',
+      papers: [
+        { id: 'p1', label: '卷一', name: '傳統題', minutes: 135 },
+        { id: 'p2', label: '卷二', name: '多項選擇題', minutes: 75 }
+      ]
+    },
+    {
+      id: 'hist', name: '歷史', short: '歷史', subject: '歷史',
+      papers: [
+        { id: 'p1', label: '卷一', name: '歷史資料題', minutes: 120 },
+        { id: 'p2', label: '卷二', name: '論述題', minutes: 90 }
+      ]
+    },
+    {
+      id: 'ths', name: '旅遊與款待', short: '旅款', subject: '旅遊與款待',
+      papers: [
+        { id: 'p1', label: '卷一', name: '資料回應題', minutes: 90 },
+        { id: 'p2', label: '卷二', name: '論述題', minutes: 105 }
+      ]
+    }
+  ],
+  legacy: {
+    'dse-2025-hist-comp': ['dse-2025-hist-p1', 'dse-2025-hist-p2'],
+    'dse-2024-hist-comp': ['dse-2024-hist-p1', 'dse-2024-hist-p2'],
+    'dse-2025-ths-comp': ['dse-2025-ths-p1', 'dse-2025-ths-p2']
+  }
+};
+
+function buildDseWeeklyItems() {
+  const items = [];
+  const legacyOf = {};
+  Object.keys(DSE_WEEKLY_SPEC.legacy).forEach(function (oldId) {
+    DSE_WEEKLY_SPEC.legacy[oldId].forEach(function (newId) {
+      if (!legacyOf[newId]) legacyOf[newId] = [];
+      legacyOf[newId].push(oldId);
+    });
+  });
+  DSE_WEEKLY_SPEC.subjects.forEach(function (sub) {
+    DSE_WEEKLY_SPEC.years.forEach(function (year) {
+      sub.papers.forEach(function (p) {
+        const id = 'dse-' + year + '-' + sub.id + '-' + p.id;
+        const item = {
+          id: id,
+          dse: true,
+          text: 'DSE ' + year + ' ' + sub.name + ' ' + p.label + '（' + p.name + '）',
+          metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 },
+          subject: sub.subject,
+          subjectId: sub.id,
+          subjectName: sub.name,
+          subjectShort: sub.short,
+          year: year,
+          paperId: p.id,
+          paperLabel: p.label,
+          paperName: p.name,
+          estMin: p.minutes,
+          studyMin: p.minutes
+        };
+        if (legacyOf[id]) item.legacy = legacyOf[id].slice();
+        items.push(item);
+      });
+    });
+  });
+  return items;
+}
+
 const SITE_DATA = {
 
   /* ──────────────────────────────────────────────────────────────────────
@@ -687,10 +781,13 @@ const SITE_DATA = {
    *    [!] 每日懸賞（bounty）  —— 預設加權隨機模式：每日按權重自動抽 3 個槽位；
    *                                撳「自選」可以改返手動長按接取（每日 3 個槽位），
    *                                香港每日 00:00 重置。越近完成過，下次抽中權重越低。
-   *    [★] 主線任務（main）    —— 長期大目標，唔可以手動交付；進度由每日懸賞／每週任務
-   *                                自動計算（item.auto），點入去可以睇詳情
+   *    [★] 終極任務（milestones）—— 長期大目標，唔可以手動交付；進度由每日懸賞／每週任務
+   *                                自動計算（item.auto）；DSE 按五科各自 25%／50%／75%／100%
+   *                                分四個階段，點科目可以睇齊每份試卷狀態
    *    [?] 支線委託（side）    —— 零碎雜事，完成賺金幣（reward）
-   *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重置；每項可重複交付（再做再賺 XP）
+   *    [🗓] 每週任務（groups 裡的 weekly）—— 每週一重設計數；共 181 項（英文作文 1 項
+   *                                ＋ DSE 五科 2012–2026 共 180 份試卷，每份可重複交付）。
+   *                                已交付過嘅項目會沉到列表最底並加綠色邊框。
    *
    *  ✏️ 改任務：直接改下面各陣列；id 定了不要改（改了舊進度會失效）。
    *  懸賞池 `bounty.pool` 每項：{ id, cat, text, metric?, subject?, studyMin?, weight? }，
@@ -700,15 +797,17 @@ const SITE_DATA = {
    *  同一次抽之中，同分類下一個 ×sameBatchPenalty。
    *  metric = 交付證明要填嘅硬指標：{ q, unit, base, per }（XP = base + 數字 × per）。
    *  唔寫就 fallback 去 cat.metric / group.metric；全部都可以逐項 override。
+   *  estMin = 預計完成所需分鐘（UI 顯示／每週總時數加總；唔寫就 fallback studyMin）；
    *  studyMin = 完成任務時自動寫入 Study Room 打卡紀錄嘅分鐘數（0 = 唔計）；
    *  subject = 對應 studyRoom.subjects 嘅科目名（唔寫就跟 cat.subject / group.subject）。
-   *  每週 group 設 repeatable: true → 每項交付後可以再交付，次數記喺 store.repeats。
+   *  每週 group 設 repeatable: true + layout: 'catalog' → 每項交付後可以再交付，
+   *  次數記喺 store.repeats；DSE 試卷由 DSE_WEEKLY_SPEC 自動生成（見檔案頂部）。
    *  ──────────────────────────────────────────────────────────────────── */
   dailyTasks: {
     kicker: 'QUEST BOARD',
     title: '溫習任務欄',
     icon: '📜',
-    description: '每日 3 個懸賞槽位，長按接取、交付證明賺 XP；主線由每日／每週任務自動推進，支線賺金幣。完成任務會計入溫習時數。',
+    description: '每日 3 個懸賞槽位（加權隨機／自選），交付證明賺 XP；終極任務由每日／每週任務自動推進，支線賺金幣。每週任務收錄五科 2012–2026 DSE 試卷，完成會計入溫習時數。',
     walletIcon: '🪙',
     walletLabel: '金幣',
     streakLabel: '連續達成',
@@ -779,42 +878,44 @@ const SITE_DATA = {
       ]
     },
 
-    /* [★] 主線任務：長期大目標，永久保存 */
+    /* [★] 終極任務（里程碑）：長期大目標，永久保存 */
     main: {
-      kicker: 'MAIN QUEST',
-      title: '主線任務',
+      kicker: 'ULTIMATE QUESTS',
+      title: '終極任務',
       icon: '★',
-      description: '長期大目標。唔使亦唔可以手動交付 —— 進度由每日懸賞同每週任務自動計算，點入去睇詳情。',
-      doneTitle: '主線全部完成！',
-      doneText: '所有大目標都自動清掉了。',
+      description: '長期大目標（里程碑）。唔使亦唔可以手動交付 —— 進度由每日懸賞同每週任務自動計算；DSE 五科試卷按各科累計完成比例分四階段，撳科目睇每份試卷詳情。',
+      doneTitle: '終極任務全部完成！',
+      doneText: '所有大目標都達成，真正全制霸。',
       resetHint: '進度由每日懸賞／每週任務自動累計，永久保存，冇得手動交付',
       items: [
         {
           id: 'main-zh-16', text: '中文：完成 16 篇範文第一輪溫習',
-          note: '每日懸賞完成一篇中文範文就自動 +1',
+          note: '每日懸賞完成一篇中文範文（隨機抽中或自選接取）就自動 +1',
           auto: { kind: 'dailyCat', cat: 'chinese', target: 16, unit: '篇' }
         },
         {
           id: 'main-hist-11', text: '歷史：完成 11 本筆記第一輪溫習',
-          note: '每日懸賞完成一本歷史筆記就自動 +1（中四級 5 本＋中五級 6 本）',
+          note: '每日懸賞完成一本歷史筆記（隨機抽中或自選接取）就自動 +1（中四級 5 本＋中五級 6 本）',
           auto: { kind: 'dailyCat', cat: 'history', target: 11, unit: '本' }
         },
         {
           id: 'main-eng-10', text: '英文：完成 10 篇 Paper 2 作文',
-          note: '每週任務完成一篇作文就自動 +1（每週任務可重複交付，一週寫幾篇計幾篇）',
+          note: '每週任務每交付一篇作文就自動 +1（可重複交付，一週寫幾篇計幾篇）',
           auto: { kind: 'weeklyPeriods', group: 'weekly', item: 'eng-essay', target: 10, unit: '篇' }
         },
         {
-          id: 'main-dse-papers', text: 'DSE：完成各科歷屆試題第一輪（由最近年份開始）',
-          note: '每週任務嘅 10 個 DSE 細項（由 2026／2025 最近年份開始）每完成一份就自動 +1',
+          id: 'main-dse-papers', text: 'DSE：完成五科（中文／英文／數學／歷史／旅遊與款待）2012–2026 歷屆試題',
+          note: '每週任務入面 180 份試卷，首次交付就自動計 1 份（重複交付同一份唔重複計）；自由選擇年份同科目，唔限次序；各科獨立分 25%／50%／75%／100% 四階段。',
           auto: {
-            kind: 'weeklyItems', group: 'weekly', target: 10, unit: '份',
-            requirement: '完成每週任務入面 10 個 DSE 細項（英文／數學／歷史／旅遊與款待，由最近年份開始）',
-            items: [
-              'dse-2026-ths-p1', 'dse-2026-ths-p2',
-              'dse-2025-eng-p1', 'dse-2025-math-p1', 'dse-2025-math-p2',
-              'dse-2025-hist-comp', 'dse-2025-ths-comp',
-              'dse-2024-math-p1', 'dse-2024-math-p2', 'dse-2024-hist-comp'
+            kind: 'dseMilestones',
+            group: 'weekly',
+            target: 180,
+            unit: '份',
+            stages: [
+              { pct: 25, label: '階段一' },
+              { pct: 50, label: '階段二' },
+              { pct: 75, label: '階段三' },
+              { pct: 100, label: '階段四', badge: '全制霸' }
             ]
           }
         }
@@ -829,17 +930,17 @@ const SITE_DATA = {
       description: '零碎雜事，做完拎額外金幣。金幣會永久累積。',
       doneTitle: '支線全部清完！',
       doneText: '零碎嘢都執齊，金幣入袋。',
-      resetHint: '永久保存；交付後鎖定；想加新委託就喺 data.js 的 dailyTasks.side.items 加',
+      resetHint: '永久保存；交付後鎖定；想加新委託就喺 data.js 嘅 dailyTasks.side.items 加',
       metric: { q: '呢項委託實際做咗幾多？', unit: '次', base: 10, per: 2 },
       subject: '其他',
       studyMin: 10,
       items: [
-        { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20, studyMin: 20 },
-        { id: 'side-flashcards', text: '更新英文生字卡', reward: 15, subject: '英文', studyMin: 10 },
-        { id: 'side-framework', text: '睇完《歷史科框架温習紙》', reward: 25, subject: '歷史', studyMin: 20 },
-        { id: 'side-redo-mistakes', text: '重做上次錯嘅題目', reward: 20, studyMin: 20 },
-        { id: 'side-desk', text: '整理書枱，清走雜物', reward: 10, studyMin: 0 },
-        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5, studyMin: 0 }
+        { id: 'side-notes', text: '整理錯題本／溫習筆記', reward: 20, estMin: 15, studyMin: 15 },
+        { id: 'side-flashcards', text: '更新英文生字卡', reward: 15, subject: '英文', estMin: 10, studyMin: 10 },
+        { id: 'side-framework', text: '睇完《歷史科框架溫習紙》', reward: 25, subject: '歷史', estMin: 7, studyMin: 7 },
+        { id: 'side-redo-mistakes', text: '重做上次錯嘅題目', reward: 20, estMin: 15, studyMin: 15 },
+        { id: 'side-desk', text: '整理書枱，清走雜物', reward: 10, estMin: 5, studyMin: 0 },
+        { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5, estMin: 10, studyMin: 0 }
       ]
     },
 
@@ -849,31 +950,23 @@ const SITE_DATA = {
         id: 'weekly',
         cycle: 'weekly',
         repeatable: true,
+        layout: 'catalog',
         kicker: 'WEEKLY QUEST',
         title: '每週任務',
         icon: '🗓️',
-        description: '每週一重置；每項都可以重複交付（再做會再計 XP 同時數）。DSE 細項跟 DSE 試卷庫「由最近年份開始」，每份一項。',
-        doneTitle: '本週溫習完成',
-        doneText: '這星期的任務都清掉了（想再練可以繼續重複交付）。',
+        description: '每週一重設計數；收錄英文作文同五科 2012–2026 DSE 共 180 份試卷，每項都可以重複交付（再做再計 XP 同時數）。全部任務所需時間會自動加總；已交付過嘅項目會沉到最底並加上綠色邊框。年份自由揀，唔限次序。',
+        doneTitle: '每週任務全部制霸！',
+        doneText: '五科 2012–2026 共 180 份試卷同英文作文全部首次交付完成；想再練可以繼續重複交付。',
+        streakLabel: '連續有交付',
         streakUnit: '週',
-        resetHint: '每週一香港時間 00:00 自動重置；每項可重複交付，交付後唔會鎖定',
+        resetHint: '每週一香港時間 00:00 重設計數；歷屆試題進度跨週累計，已交付項目一直留喺最底（綠色框），可隨時再交付',
         metric: { q: '篇作文寫咗幾多字？', unit: '字', base: 20, per: 0.1 },
         subject: '英文',
-        studyMin: 45,
+        studyMin: 90,
         items: [
-          { id: 'eng-essay', text: '每週：寫一篇英文 Part A + Part B 作文', note: '可重複交付：一週寫多篇會逐篇計 XP 同時數，主線「英文 10 篇」亦逐篇 +1' },
-
-          /* ── DSE 細項：由最近年份開始，10 份 = 第一輪（對應 DSE 試卷庫）── */
-          { id: 'dse-2026-ths-p1', text: '每週 DSE：2026 旅遊與款待 卷一', note: '最新年份 · 卷一', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '旅遊與款待', studyMin: 45 },
-          { id: 'dse-2026-ths-p2', text: '每週 DSE：2026 旅遊與款待 卷二', note: '最新年份 · 卷二', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '旅遊與款待', studyMin: 45 },
-          { id: 'dse-2025-eng-p1', text: '每週 DSE：2025 英文 Paper 1 閱讀', note: 'Reading Passage（對埋 Marking Scheme）', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '英文', studyMin: 60 },
-          { id: 'dse-2025-math-p1', text: '每週 DSE：2025 數學 P1', note: '2025 · Paper 1', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 60 },
-          { id: 'dse-2025-math-p2', text: '每週 DSE：2025 數學 P2', note: '2025 · Paper 2', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 45 },
-          { id: 'dse-2025-hist-comp', text: '每週 DSE：2025 歷史 綜合卷', note: '2025 · 整份試卷', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '歷史', studyMin: 90 },
-          { id: 'dse-2025-ths-comp', text: '每週 DSE：2025 旅遊與款待 綜合卷', note: '2025 · 卷一＋卷二（C 卷）', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '旅遊與款待', studyMin: 90 },
-          { id: 'dse-2024-math-p1', text: '每週 DSE：2024 數學 P1', note: '2024 · Paper 1', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 60 },
-          { id: 'dse-2024-math-p2', text: '每週 DSE：2024 數學 P2', note: '2024 · Paper 2', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '數學', studyMin: 45 },
-          { id: 'dse-2024-hist-comp', text: '每週 DSE：2024 歷史 綜合卷', note: '2024 · 整份試卷', metric: { q: '呢份試卷做咗幾多題？', unit: '題', base: 20, per: 1 }, subject: '歷史', studyMin: 90 }
+          { id: 'eng-essay', text: '每週英文作文：寫一篇 Paper 2 Part A＋Part B', note: '約 90 分鐘 · 可重複交付：一週寫多篇會逐篇計 XP 同時數，終極任務「英文 10 篇」逐篇 +1', estMin: 90, studyMin: 90 },
+          /* ── DSE 五科 2012–2026 共 180 份試卷：由 DSE_WEEKLY_SPEC 自動生成（見檔案頂部）── */
+          ...buildDseWeeklyItems()
         ]
       }
     ]
@@ -1427,7 +1520,7 @@ const SITE_DATA = {
       { level: '中五級', title: '香港作為國際城市的發展', note: '2025-2026',         size: '16.4 MB', file: 'history/s5-hk-international-city.pdf' },
       { level: '中五級', title: '香港政治及行政轉變',     note: '2025-2026',         size: '9.3 MB',  file: 'history/s5-hk-politics.pdf' },
 
-      { level: '其他',   title: '歷史科框架温習紙',       note: '',                  size: '1.5 MB',  file: 'history/revision-framework.pdf' }
+      { level: '其他',   title: '歷史科框架溫習紙',       note: '',                  size: '1.5 MB',  file: 'history/revision-framework.pdf' }
     ]
   }
 };

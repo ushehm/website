@@ -706,14 +706,17 @@
    *      權重越低，昨日完成 ×yesterdayFactor；依日數逐步回升）自動抽滿；可切去
    *      「自選」長按 1.5 秒接取。狀態存
    *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], mode: 'random'|'manual' }。
-   *    - 主線（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
-   *      每週任務自動計進度，撳入去有詳情視窗（列出邊啲已完成／未完成）。
+   *    - 主線／終極任務（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
+   *      每週任務自動計進度，撳入去有詳情視窗。DSE 用 kind: 'dseMilestones'，按五科
+   *      累計交付比例分 25%／50%／75%／100% 四階段，進度由每週試卷首次交付即時累計。
    *    - 支線（side）：永久保存，存 `side` 的已完成 id 陣列。
    *    - 懸賞 / 支線：完成要經「交付證明」：填數字（XP = base + 數字 × per）
    *      ＋ 一句話復盤或截圖，再右滑交付；交付後鎖定，唔可以一鍵取消。
-   *    - 每週任務（groups，repeatable: true）：每項交付後可以再交付；第 2 次起
-   *      proofKey = `period:item#2`、`#3`…，次數存 `repeats[period:item]`；
-   *      每次交付都計 XP 同時數，主線亦逐次計。
+   *    - 每週目錄（groups，repeatable: true + layout: 'catalog'）：每項交付後可再交付；
+   *      第 2 次起 proofKey = `period:item#2`、`#3`…，次數存 `repeats[period:item]`；
+   *      已交付過一次嘅項目會沉到列表最底 + 綠色邊框；總學習時數 = 全部項目 estMin 總和；
+   *      本期交付次數用於每週計數，累計首次交付用於終極任務里程碑。
+   *      每次交付都計 XP 同時數，主線「英文 10 篇」逐次計。
    *    - 交付成功會按 studyMin 自動寫一筆 Study Room 溫習時數紀錄（subject 科目）。
    *    - 支線金幣 = 已完成支線 items[].reward 總和；XP 總數存 `xp`，
    *      每 100 XP 升一級；交付紀錄存 `proofs[proofKey]`（含截圖縮圖）。
@@ -1099,6 +1102,162 @@
     return out;
   }
 
+  /* ── 任務時間／每週目錄累計統計 ─────────────────────────────────────── */
+  /* 預計完成時間：item.estMin 優先，唔寫就 fallback studyMin（crediting 時數） */
+  function estMinutesOf(item, group) {
+    if (item && item.estMin !== undefined && item.estMin !== null && item.estMin !== '' && isFinite(+item.estMin)) {
+      return Math.max(0, +item.estMin);
+    }
+    return resolveStudy(item, null, group).minutes;
+  }
+
+  function fmtDuration(min) {
+    const m = Math.max(0, Math.round(Number(min) || 0));
+    const h = Math.floor(m / 60);
+    const r = m % 60;
+    if (h > 0) return h + ' 小時' + (r > 0 ? ' ' + r + ' 分鐘' : '');
+    return r + ' 分鐘';
+  }
+
+  /* 每週連續活躍週數：每週至少交付過一項就算（唔使 181 項全清） */
+  function calcActiveWeekStreak(store) {
+    let n = 0;
+    for (let i = 0; i < 2000; i++) {
+      const done = store[periodKey('weekly', i)];
+      const has = Array.isArray(done) && done.length > 0;
+      if (has) { n++; continue; }
+      if (i === 0) continue;
+      break;
+    }
+    return n;
+  }
+
+  /* 每週目錄項目累計統計（跨所有 weekly:* 期）：
+   *   ever      曾經交付過（至少 1 次）→ 排去最底 + 綠色邊框
+   *   total     累計交付次數（同一期重複交付逐次計）
+   *   week      本期（本週）交付次數
+   *   xp        累計 XP
+   *   firstPeriod / lastPeriod / lastProof
+   * legacy：舊版「綜合卷」item id 交付過，會同時算覆蓋該科同年兩卷。 */
+  function collectWeeklyItemStats(items) {
+    const store = readTaskStore();
+    const curKey = periodKey('weekly', 0);
+    const periodKeys = Object.keys(store).filter(function (k) { return k.indexOf('weekly:') === 0; }).sort();
+    const itemById = {};
+    const legacyTargets = {};
+    items.forEach(function (it) {
+      itemById[it.id] = it;
+      (it.legacy || []).forEach(function (lid) {
+        if (!legacyTargets[lid]) legacyTargets[lid] = [];
+        legacyTargets[lid].push(it.id);
+      });
+    });
+    const stats = {};
+    items.forEach(function (it) {
+      stats[it.id] = {
+        id: it.id, ever: false, total: 0, week: 0, xp: 0,
+        firstPeriod: '', lastPeriod: '', periods: [], lastProof: null
+      };
+    });
+    periodKeys.forEach(function (k) {
+      const done = Array.isArray(store[k]) ? store[k] : [];
+      const period = k.slice('weekly:'.length);
+      done.forEach(function (id) {
+        const targets = itemById[id] ? [id] : (legacyTargets[id] || []);
+        if (!targets.length) return;
+        const n = Math.max(1, repeatCountFromStore(store, k, id));
+        const base = k + ':' + id;
+        let xpSum = 0;
+        let lastP = null;
+        for (let i = 1; i <= n; i++) {
+          const p = store.proofs && store.proofs[proofKeyFor(base, i)];
+          if (p) { xpSum += Math.max(0, Number(p.xp) || 0); lastP = p; }
+        }
+        targets.forEach(function (tid) {
+          const st = stats[tid];
+          st.ever = true;
+          st.total += n;
+          st.xp += xpSum;
+          if (k === curKey) st.week += n;
+          if (!st.firstPeriod) st.firstPeriod = period;
+          st.lastPeriod = period;
+          st.periods.push({ period: period, count: n, legacyId: id !== tid ? id : '', xp: xpSum });
+          if (lastP) st.lastProof = lastP;
+        });
+      });
+    });
+    return stats;
+  }
+
+  /* 主線 milestones：將每週 DSE 試卷按科分組、計四個階段 */
+  function calcDseMilestones(items, auto, stageCfg) {
+    const stats = collectWeeklyItemStats(items);
+    const stageList = (Array.isArray(stageCfg) && stageCfg.length) ? stageCfg : [25, 50, 75, 100];
+    const stageDefs = stageList.map(function (s, i) {
+      if (typeof s === 'number' || typeof s === 'string') {
+        return { pct: Math.max(1, Math.min(100, Number(s) || 0)), label: '階段' + (i + 1), badge: '' };
+      }
+      return {
+        pct: Math.max(1, Math.min(100, Number(s.pct) || 0)),
+        label: s.label || ('階段' + (i + 1)),
+        badge: s.badge || ''
+      };
+    });
+    const order = [];
+    const byId = {};
+    items.forEach(function (it) {
+      const sid = it.subjectId || it.subject || 'other';
+      if (!byId[sid]) {
+        byId[sid] = {
+          id: sid,
+          name: it.subjectName || it.subject || '其他',
+          short: it.subjectShort || it.subject || '其他',
+          items: []
+        };
+        order.push(sid);
+      }
+      byId[sid].items.push(it);
+    });
+    const subjects = order.map(function (sid) {
+      const sub = byId[sid];
+      let totalMin = 0;
+      let doneMin = 0;
+      let count = 0;
+      const papers = sub.items.map(function (it) {
+        const min = estMinutesOf(it, null);
+        const st = stats[it.id] || { ever: false, total: 0, week: 0, xp: 0, firstPeriod: '', lastPeriod: '', lastProof: null };
+        totalMin += min;
+        if (st.ever) { count++; doneMin += min; }
+        return {
+          id: it.id, text: it.text, year: it.year, paperLabel: it.paperLabel, paperName: it.paperName,
+          estMin: min, done: st.ever, week: st.week, totalDeliveries: st.total,
+          firstPeriod: st.firstPeriod, lastPeriod: st.lastPeriod, xp: st.xp, proof: st.lastProof
+        };
+      });
+      const total = papers.length;
+      const stages = stageDefs.map(function (def, i) {
+        const need = total > 0 ? Math.ceil(total * def.pct / 100) : 0;
+        const done = total > 0 && count >= need;
+        return {
+          no: i + 1, pct: def.pct, label: def.label, badge: def.badge,
+          need: need, done: done, remain: Math.max(0, need - count)
+        };
+      });
+      const nextStage = stages.filter(function (s) { return !s.done; })[0] || null;
+      return {
+        id: sid, name: sub.name, short: sub.short,
+        total: total, count: count, pct: total ? count / total * 100 : 0,
+        totalMin: totalMin, doneMin: doneMin,
+        stages: stages, nextStage: nextStage, papers: papers
+      };
+    });
+    const count = subjects.reduce(function (n, s) { return n + s.count; }, 0);
+    const total = subjects.reduce(function (n, s) { return n + s.total; }, 0);
+    const totalMin = subjects.reduce(function (n, s) { return n + s.totalMin; }, 0);
+    const doneMin = subjects.reduce(function (n, s) { return n + s.doneMin; }, 0);
+    return { subjects: subjects, count: count, total: total, totalMin: totalMin, doneMin: doneMin };
+  }
+
   function calcBountyStreak(required) {
     const s = readTaskStore();
     let n = 0;
@@ -1161,7 +1320,9 @@
     if (minutes === null) minutes = 0;
     const subject = (item && item.subject) || (cat && cat.subject) ||
       (group && group.subject) || '其他';
-    return { minutes: minutes, subject: subject };
+    const est = (item && item.estMin !== undefined && item.estMin !== null && item.estMin !== '' && isFinite(+item.estMin))
+      ? Math.max(0, +item.estMin) : minutes;
+    return { minutes: minutes, subject: subject, estimate: est };
   }
 
   function readStudyLogLocal() {
@@ -1416,7 +1577,7 @@
       } else {
         dialog.appendChild(el('p', { class: 'qb-study-credit is-off' }, [
           el('span', { 'aria-hidden': 'true', text: '⏱ ' }),
-          el('span', { text: '呢項唔計入溫習時數' })
+          el('span', { text: '呢項唔計入溫習時數' + (study.estimate > 0 ? '（預計需時 ' + study.estimate + ' 分鐘）' : '') })
         ]));
       }
     }
@@ -1516,7 +1677,12 @@
       knob
     ]);
     dialog.appendChild(slideTrack);
-    dialog.appendChild(el('p', { class: 'qb-modal__foot', text: '⚠ 交付後會鎖定，唔可以取消或重複領取。' }));
+    dialog.appendChild(el('p', {
+      class: 'qb-modal__foot',
+      text: opts.repeatable
+        ? '⚠ 每次交付都會計 XP 同溫習時數；呢項任務之後可以再交付。'
+        : '⚠ 交付後會鎖定，唔可以取消或重複領取。'
+    }));
 
     function setP(v, animate) {
       p = Math.max(0, Math.min(1, v));
@@ -2154,13 +2320,14 @@
               tag: g.title || '',
               metric: resolveMetric(item, g),
               study: resolveStudy(item, null, g),
+              repeatable: repeatable,
               markDone: function (s) {
                 const arr = Array.isArray(s[key]) ? s[key] : [];
                 if (arr.indexOf(item.id) < 0) arr.push(item.id);
                 s[key] = arr;
                 if (repeatable) {
                   if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
-                  s.repeats[base] = ordinal;
+                  s.repeats[base] = Math.max(Number(s.repeats[base]) || 0, ordinal);
                 }
               },
               after: paint
@@ -2197,6 +2364,334 @@
     return card;
   }
 
+  /* [🗓] 每週任務目錄（layout: 'catalog'）：英文作文＋五科 2012–2026 DSE 試卷。
+   *   - 按科目分組；每列點擊可展開細節（時間、年份卷別、交付紀錄、XP）。
+   *   - 凡是累計交付過一次嘅項目，一律移去列表最底「已交付」區，並加綠色邊框。
+   *   - 標題統計全部項目所需總時數（自動加總 estMin），另列已完成／未完成時數。
+   *   - 每項可重複交付；本期交付記 week 次數，累計首次交付計入終極任務里程碑。 */
+  function buildWeeklyCatalogCard(g, cfg, api) {
+    const cycle = g.cycle || 'weekly';
+    const items = g.items || [];
+    if (!items.length) return null;
+    const key = periodKey(cycle, 0);
+    const card = el('section', { class: 'daily__group qb-group qb-weekly', 'data-cycle': cycle });
+    if (g.repeatable) card.dataset.repeatable = 'true';
+    const expanded = {};
+    const secOpen = {};
+
+    function subjectBadge(item) {
+      if (item.dse) return item.subjectShort || item.subjectName || item.subject || 'DSE';
+      return item.subject || g.subject || '溫習';
+    }
+
+    function buildSections() {
+      const rev = [];
+      const subs = [];
+      const map = {};
+      items.forEach(function (it) {
+        if (it.dse) {
+          const sid = it.subjectId || 'dse';
+          if (!map[sid]) {
+            map[sid] = {
+              id: 'dse:' + sid, title: it.subjectName || it.subject || 'DSE',
+              short: it.subjectShort || '', isDse: true, items: []
+            };
+            subs.push(map[sid]);
+          }
+          map[sid].items.push(it);
+        } else {
+          rev.push(it);
+        }
+      });
+      const secs = [];
+      if (rev.length) secs.push({ id: 'rev', title: '溫習任務', short: '溫習', isDse: false, items: rev });
+      return secs.concat(subs);
+    }
+
+    function fmtProofTime(ts) {
+      const d = new Date(ts);
+      if (isNaN(d.getTime())) return '';
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) +
+        ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    }
+
+    function proofSummary(p) {
+      if (!p) return '';
+      const bits = [];
+      if (p.n !== undefined && p.n !== null && p.n !== '') bits.push('做咗 ' + p.n + ' ' + (p.unit || ''));
+      if (p.xp) bits.push('+' + p.xp + ' XP');
+      if (p.at) { const t = fmtProofTime(p.at); if (t) bits.push(t); }
+      if (p.note) bits.push('「' + p.note + '」');
+      return bits.join(' · ');
+    }
+
+    function cell(k, v) {
+      return el('div', { class: 'qb-inline__cell' }, [
+        el('span', { class: 'qb-inline__k', text: k }),
+        el('span', { class: 'qb-inline__v', text: v })
+      ]);
+    }
+
+    function buildInlineDetail(item, st, est) {
+      const ever = !!(st && st.ever);
+      const wrap = el('div', { class: 'qb-inline__body' });
+      const grid = el('div', { class: 'qb-inline__grid' });
+      if (item.dse) {
+        grid.appendChild(cell('科目', item.subjectName || item.subject || ''));
+        grid.appendChild(cell('年份／卷別', item.year + ' 年 · ' + item.paperLabel + '（' + item.paperName + '）'));
+      } else {
+        grid.appendChild(cell('類型', '每週溫習任務'));
+        grid.appendChild(cell('科目', item.subject || g.subject || '英文'));
+      }
+      grid.appendChild(cell('所需時間', fmtDuration(est) + '（' + est + ' 分鐘）'));
+      grid.appendChild(cell('累計交付', ever ? (st.total + ' 次 · 首次 ' + st.firstPeriod) : '未交付'));
+      grid.appendChild(cell('本週交付', (st && st.week ? st.week + ' 次' : '0 次')));
+      grid.appendChild(cell('累計 XP', (st && st.xp ? '+' + st.xp + ' XP' : '0 XP')));
+      wrap.appendChild(grid);
+      if (ever && st.periods && st.periods.length) {
+        const hist = st.periods.map(function (x) {
+          return x.period + ' ×' + x.count + (x.legacyId ? '（舊綜合卷）' : '');
+        }).join('、');
+        wrap.appendChild(el('p', { class: 'qb-inline__hist', text: '交付紀錄：' + hist }));
+      }
+      if (st && st.lastProof) {
+        const line = proofSummary(st.lastProof);
+        if (line) wrap.appendChild(el('p', { class: 'qb-inline__proof', text: '最近交付證明：' + line }));
+      }
+      wrap.appendChild(el('p', {
+        class: 'qb-inline__hint',
+        text: '每週一重設計數；累計進度同里程碑唔會歸零。可以隨時再交付賺 XP 同時數。'
+      }));
+      return wrap;
+    }
+
+    function buildRow(item, st) {
+      const ever = !!(st && st.ever);
+      const count = st ? st.total : 0;
+      const weekCount = st ? st.week : 0;
+      const repeatable = item.repeatable !== undefined ? !!item.repeatable : !!g.repeatable;
+      const est = estMinutesOf(item, g);
+      const inlineId = 'qb-inline-' + item.id;
+
+      const row = el('li', {
+        class: 'daily__item qb-weekrow' + (ever ? ' is-delivered' : ''),
+        dataset: { id: item.id }
+      });
+      const top = el('div', { class: 'qb-weekrow__top' });
+
+      const toggle = el('button', {
+        type: 'button', class: 'qb-item__toggle',
+        'aria-expanded': expanded[item.id] ? 'true' : 'false',
+        'aria-controls': inlineId
+      });
+      const body = el('span', { class: 'qb-item__body' });
+      body.appendChild(el('span', { class: 'daily__text', text: item.text }));
+      const meta = el('span', { class: 'qb-weekmeta' });
+      meta.appendChild(el('span', { class: 'qb-chip qb-chip--subj', text: subjectBadge(item) }));
+      meta.appendChild(el('span', { class: 'qb-chip qb-chip--time', text: '⏱ ' + fmtDuration(est) }));
+      if (repeatable) {
+        meta.appendChild(el('span', {
+          class: 'qb-repeat' + (ever ? ' is-on' : ''),
+          text: ever ? '🔁 已交付 ×' + count + ' · 可再交付' : '🔁 可重複交付'
+        }));
+      }
+      if (ever && weekCount > 0) meta.appendChild(el('span', { class: 'qb-chip qb-chip--week', text: '本週 ×' + weekCount }));
+      body.appendChild(meta);
+      if (item.note) body.appendChild(el('span', { class: 'qb-note', text: item.note }));
+      toggle.appendChild(body);
+      const caret = el('span', { class: 'qb-item__caret', 'aria-hidden': 'true', text: expanded[item.id] ? '▾' : '▸' });
+      toggle.appendChild(caret);
+
+      const deliver = el('button', {
+        type: 'button',
+        class: 'qb-deliver' + (repeatable && ever ? ' qb-deliver--repeat' : ''),
+        text: repeatable && ever ? '再交付' : '交付'
+      });
+      deliver.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const cur = repeatCountFromStore(readTaskStore(), key, item.id);
+        const ordinal = cur + 1;
+        const base = key + ':' + item.id;
+        api.askProof({
+          proofKey: proofKeyFor(base, ordinal),
+          title: item.text + (repeatable && ordinal > 1 ? '（第 ' + ordinal + ' 次）' : ''),
+          tag: g.title || '',
+          metric: resolveMetric(item, g),
+          study: resolveStudy(item, null, g),
+          repeatable: repeatable,
+          markDone: function (s) {
+            const arr = Array.isArray(s[key]) ? s[key] : [];
+            if (arr.indexOf(item.id) < 0) arr.push(item.id);
+            s[key] = arr;
+            if (repeatable) {
+              if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
+              s.repeats[base] = Math.max(Number(s.repeats[base]) || 0, ordinal);
+            }
+          },
+          after: paint
+        });
+      });
+
+      top.appendChild(toggle);
+      top.appendChild(deliver);
+      row.appendChild(top);
+
+      const inline = el('div', { class: 'qb-inline', id: inlineId, hidden: !expanded[item.id] });
+      if (expanded[item.id]) inline.appendChild(buildInlineDetail(item, st, est));
+      row.appendChild(inline);
+
+      toggle.addEventListener('click', function () {
+        const open = !expanded[item.id];
+        expanded[item.id] = open;
+        if (open) {
+          /* 第一次展開先建立細節 DOM（181 項都唔會預先塞爆版面） */
+          if (!inline.firstChild) inline.appendChild(buildInlineDetail(item, collectWeeklyItemStats([item])[item.id], est));
+          inline.hidden = false;
+        } else {
+          inline.hidden = true;
+        }
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        caret.textContent = open ? '▾' : '▸';
+      });
+      return row;
+    }
+
+    function paint() {
+      card.innerHTML = '';
+      const store = readTaskStore();
+      const stats = collectWeeklyItemStats(items);
+      const doneItems = items.filter(function (it) { return stats[it.id] && stats[it.id].ever; });
+      const pendingItems = items.filter(function (it) { return !(stats[it.id] && stats[it.id].ever); });
+      const doneCount = doneItems.length;
+      const total = items.length;
+      const all = total > 0 && doneCount === total;
+      const totalMin = items.reduce(function (n, it) { return n + estMinutesOf(it, g); }, 0);
+      const doneMin = doneItems.reduce(function (n, it) { return n + estMinutesOf(it, g); }, 0);
+      const pendingMin = Math.max(0, totalMin - doneMin);
+      const weekTotal = items.reduce(function (n, it) { return n + ((stats[it.id] && stats[it.id].week) || 0); }, 0);
+      const weekItems = items.filter(function (it) { return stats[it.id] && stats[it.id].week > 0; }).length;
+      const sections = buildSections();
+      const pctAll = total ? doneCount / total * 100 : 0;
+
+      card.classList.toggle('is-complete', all);
+
+      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'WEEKLY QUEST' }));
+      card.appendChild(el('h3', { class: 'daily__group-title' }, [
+        el('span', { class: 'daily__icon', 'aria-hidden': 'true', text: g.icon || '🗓️' }),
+        el('span', { text: g.title || '每週任務' }),
+        el('span', { class: 'qb-count', text: doneCount + ' / ' + total })
+      ]));
+      if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
+
+      /* ── 總學習時數面板（全部項目自動加總）── */
+      card.appendChild(el('div', { class: 'qb-hours' }, [
+        el('div', { class: 'qb-hours__hero' }, [
+          el('span', { class: 'qb-hours__label', text: '全部任務所需總時數' }),
+          el('strong', { class: 'qb-hours__total', text: fmtDuration(totalMin) }),
+          el('span', { class: 'qb-hours__sub', text: '共 ' + total + ' 項 · ' + totalMin.toLocaleString('en-US') + ' 分鐘' })
+        ]),
+        el('div', { class: 'qb-hours__grid' }, [
+          el('div', { class: 'qb-hours__cell is-done' }, [
+            el('span', { text: '已交付（累計）' }),
+            el('b', { text: doneCount + ' / ' + total + ' 項' }),
+            el('em', { text: fmtDuration(doneMin) })
+          ]),
+          el('div', { class: 'qb-hours__cell' }, [
+            el('span', { text: '未交付' }),
+            el('b', { text: (total - doneCount) + ' 項' }),
+            el('em', { text: fmtDuration(pendingMin) })
+          ]),
+          el('div', { class: 'qb-hours__cell' }, [
+            el('span', { text: '本週已交付' }),
+            el('b', { text: weekTotal + ' 次' }),
+            el('em', { text: weekItems + ' 項有交付' })
+          ])
+        ])
+      ]));
+
+      const chips = el('div', { class: 'qb-subjchips', 'aria-label': '各科所需時數同進度' });
+      sections.forEach(function (sec) {
+        const secMin = sec.items.reduce(function (n, it) { return n + estMinutesOf(it, g); }, 0);
+        const secDone = sec.items.filter(function (it) { return stats[it.id] && stats[it.id].ever; }).length;
+        const full = secDone === sec.items.length;
+        chips.appendChild(el('span', { class: 'qb-subjchip' + (full ? ' is-done' : '') }, [
+          el('b', { text: sec.title }),
+          el('span', { text: secDone + '/' + sec.items.length + ' 項' }),
+          el('em', { text: fmtDuration(secMin) })
+        ]));
+      });
+      card.appendChild(chips);
+
+      card.appendChild(el('div', { class: 'daily__bar' }, [
+        el('div', { class: 'daily__bar-head' }, [
+          el('span', { class: 'daily__bar-label', text: '累計交付進度（首次交付）' }),
+          el('span', { class: 'daily__pct', text: doneCount + ' / ' + total + ' · ' + Math.round(pctAll) + '%' })
+        ]),
+        el('div', {
+          class: 'daily__track', role: 'progressbar', 'aria-label': '每週任務累計進度',
+          'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(doneCount)
+        }, [
+          el('div', { class: 'daily__fill', style: 'width:' + pctAll + '%' })
+        ])
+      ]));
+
+      /* ── 未交付：按科目分組（已交付項目全部移去最底）── */
+      if (pendingItems.length) {
+        sections.forEach(function (sec) {
+          const pending = sec.items.filter(function (it) { return !(stats[it.id] && stats[it.id].ever); });
+          if (!pending.length) return;
+          const secMin = sec.items.reduce(function (n, it) { return n + estMinutesOf(it, g); }, 0);
+          const secDone = sec.items.length - pending.length;
+          const det = el('details', { class: 'qb-wsec', dataset: { sec: sec.id } });
+          det.open = secOpen[sec.id] !== false;
+          det.addEventListener('toggle', function () { secOpen[sec.id] = det.open; });
+          det.appendChild(el('summary', { class: 'qb-wsec__head' }, [
+            el('span', { class: 'qb-wsec__title', text: sec.title }),
+            el('span', {
+              class: 'qb-wsec__meta',
+              text: '未交付 ' + pending.length + ' 項 · 已交付 ' + secDone + ' / ' + sec.items.length + ' · 共 ' + fmtDuration(secMin)
+            })
+          ]));
+          const ul = el('ul', { class: 'daily__list qb-weeklist' });
+          pending.forEach(function (it) { ul.appendChild(buildRow(it, stats[it.id])); });
+          det.appendChild(ul);
+          card.appendChild(det);
+        });
+      }
+
+      /* ── 已交付：固定在列表最下方，綠色邊框標記 ── */
+      if (doneItems.length) {
+        const det = el('details', { class: 'qb-wsec qb-wsec--done', dataset: { sec: 'done' } });
+        det.open = secOpen.done !== false;
+        det.addEventListener('toggle', function () { secOpen.done = det.open; });
+        det.appendChild(el('summary', { class: 'qb-wsec__head' }, [
+          el('span', { class: 'qb-wsec__title', text: '✅ 已交付（移至最下方）' }),
+          el('span', { class: 'qb-wsec__meta', text: doneCount + ' 項 · ' + fmtDuration(doneMin) + ' · 綠色框 = 已交付過' })
+        ]));
+        const ul = el('ul', { class: 'daily__list qb-weeklist qb-weeklist--done' });
+        doneItems.forEach(function (it) { ul.appendChild(buildRow(it, stats[it.id])); });
+        det.appendChild(ul);
+        card.appendChild(det);
+      }
+
+      if (all) {
+        card.appendChild(el('div', { class: 'daily__done' }, [
+          el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
+          el('h4', { class: 'daily__done-title', text: g.doneTitle || '每週任務全部完成！' }),
+          el('p', { class: 'daily__done-text', text: g.doneText || '' }),
+          el('p', {
+            class: 'daily__streak',
+            text: (g.streakLabel || '連續有交付') + ' ' + calcActiveWeekStreak(store) + ' ' + (g.streakUnit || '週')
+          })
+        ]));
+      }
+      if (g.resetHint) card.appendChild(el('p', { class: 'daily__hint', text: g.resetHint }));
+    }
+
+    paint();
+    return card;
+  }
+
   /* ── 主線任務：唔可以手動交付，進度由每日懸賞／每週任務自動計 ───────── */
   function collectBountyDone() {
     const s = readTaskStore();
@@ -2215,35 +2710,17 @@
     return map;
   }
 
-  function collectBountyDays() {
-    const s = readTaskStore();
-    const map = {};
-    Object.keys(s).forEach(function (k) {
-      if (k.indexOf('bounty:') !== 0) return;
-      const r = s[k];
-      if (!r || !Array.isArray(r.done)) return;
-      const day = k.slice('bounty:'.length);
-      r.done.forEach(function (id) {
-        if (!map[id]) map[id] = [];
-        map[id].push({ date: day, proof: (s.proofs && s.proofs[k + ':' + id]) || null });
-      });
-    });
-    Object.keys(map).forEach(function (id) {
-      map[id].sort(function (a, b) { return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
-    });
-    return map;
-  }
-
-  /* 將主線 item.auto 變成進度＋逐項清單（詳情視窗同卡片共用） */
+  /* 將主線（終極任務）item.auto 變成進度＋逐項清單（詳情視窗同卡片共用） */
   function describeMainItem(item, cfg) {
     const auto = (item && item.auto) || {};
-    const target = Math.max(1, Number(auto.target) || 1);
+    let target = Math.max(1, Number(auto.target) || 1);
     const kind = auto.kind || '';
     const unit = auto.unit || '';
     const bcfg = cfg.bounty || {};
     let sourceLabel = '';
     let requirement = '';
     let slots = [];
+    let milestone = null;
 
     function proofMeta(p) {
       if (!p) return '';
@@ -2300,74 +2777,37 @@
         });
       }
       slots = slots.slice(0, target);
-    } else if (kind === 'weeklyItems') {
-      /* 主線由指定嘅多個每週細項自動計：每項累計有交付就當完成（重複交付同一項唔會重複計）*/
+    } else if (kind === 'dseMilestones') {
+      /* 終極任務：五科 2012–2026 歷屆試題，按每科累計首次交付份數計四個階段；
+       * 重複交付同一份唔重複計，亦唔規定年份次序。 */
       const groups = cfg.groups || [];
       const grp = groups.filter(function (g) { return (g.id || g.cycle) === auto.group; })[0] ||
         groups.filter(function (g) { return (g.cycle || 'daily') === 'weekly'; })[0] || null;
-      const cycle = (grp && grp.cycle) || 'weekly';
-      const prefix = cycle === 'weekly' ? 'weekly:' : (cycle === 'monthly' ? 'monthly:' : 'daily:');
-      const ids = Array.isArray(auto.items) ? auto.items : [];
-      const itemCfgById = {};
-      ((grp && grp.items) || []).forEach(function (it) { itemCfgById[it.id] = it; });
-      const s = readTaskStore();
-      const keys = Object.keys(s).filter(function (k) { return k.indexOf(prefix) === 0; }).sort();
+      const dseItems = ((grp && grp.items) || []).filter(function (it) { return it.dse === true; });
+      milestone = calcDseMilestones(dseItems, auto, auto.stages);
+      if (milestone.total > 0) target = milestone.total;
       sourceLabel = (grp && grp.title) || '每週任務';
-      requirement = auto.requirement || '完成每週任務入面指定嘅細項';
-      ids.forEach(function (id) {
-        let first = null;
-        for (let ki = 0; ki < keys.length; ki++) {
-          const k = keys[ki];
-          if (repeatCountFromStore(s, k, id) > 0) {
-            first = {
-              period: k.slice(prefix.length),
-              proof: (s.proofs && s.proofs[k + ':' + id]) || null
-            };
-            break;
-          }
-        }
-        const cfgIt = itemCfgById[id] || null;
-        slots.push({
-          text: (cfgIt && cfgIt.text) || id,
-          done: !!first,
-          date: first ? first.period : '',
-          proof: first ? first.proof : null,
-          meta: first ? proofMeta(first.proof) : ''
+      requirement = '五科 2012–2026 歷屆試題：每份首次交付計 1 份（重複交付同一份唔重複計）；可自由選擇年份同科目，唔限次序；各科獨立分 25%／50%／75%／100% 四階段。';
+      milestone.subjects.forEach(function (sub) {
+        sub.papers.forEach(function (p) {
+          slots.push({
+            text: p.text, done: p.done, date: p.firstPeriod, proof: p.proof,
+            meta: p.proof ? proofMeta(p.proof) : ''
+          });
         });
       });
-      while (slots.length < target) {
-        slots.push({ text: '（未加入嘅細項）', done: false, date: '', proof: null, meta: '' });
-      }
-      slots = slots.slice(0, target);
-    } else if (kind === 'dailyDays') {
-      const it = (bcfg.pool || []).filter(function (x) { return x.id === auto.id; })[0] || null;
-      const list = (collectBountyDays()[auto.id] || []);
-      sourceLabel = '每日懸賞 · ' + ((it && it.text) || auto.id || '');
-      requirement = (it && it.text) || '每日懸賞';
-      list.slice(0, target).forEach(function (rec, i) {
-        slots.push({
-          text: (i + 1) + '. 完成於 ' + rec.date,
-          done: true,
-          date: rec.date,
-          proof: rec.proof,
-          meta: proofMeta(rec.proof)
-        });
-      });
-      while (slots.length < target) {
-        slots.push({ text: (slots.length + 1) + '. 未完成', done: false, date: '', proof: null, meta: '' });
-      }
-      slots = slots.slice(0, target);
     } else {
       sourceLabel = '未設定每日／每週任務來源';
-      requirement = '喺 data.js 幫呢個主線加 auto 設定';
+      requirement = '喺 data.js 幫呢個終極任務加 auto 設定';
     }
 
-    const count = Math.min(target, slots.filter(function (x) { return x.done; }).length);
+    const count = milestone ? milestone.count : Math.min(target, slots.filter(function (x) { return x.done; }).length);
     return {
       id: item.id, text: item.text, note: item.note || '',
       kind: kind, target: target, unit: unit, count: count,
       done: count >= target,
-      sourceLabel: sourceLabel, requirement: requirement, slots: slots
+      sourceLabel: sourceLabel, requirement: requirement, slots: slots,
+      milestone: milestone
     };
   }
 
@@ -2445,7 +2885,185 @@
     setTimeout(function () { try { closeBtn.focus(); } catch (e) { /* ignore */ } }, 30);
   }
 
-  /* [★] 主線卡：顯示自動進度，點任何一列睇詳情（冇交付掣） */
+  /* 終極任務里程碑：單科詳情視窗（列出該科全部試卷同四個階段） */
+  function openMilestoneDetail(item, cfg, subjectId) {
+    const info = describeMainItem(item, cfg);
+    const ms = info.milestone;
+    const sub = ms && ms.subjects.filter(function (s) { return s.id === subjectId; })[0];
+    if (!sub) return;
+    const prevFocus = document.activeElement;
+    const overlay = el('div', { class: 'qb-overlay' });
+    const dialog = el('div', {
+      class: 'qb-modal qb-detail qb-milemodal', role: 'dialog', 'aria-modal': 'true',
+      'aria-labelledby': 'qb-mile-title'
+    });
+    function onKey(ev) { if (ev.key === 'Escape') { ev.preventDefault(); close(); } }
+    function close() {
+      if (!overlay.parentNode) return;
+      document.removeEventListener('keydown', onKey);
+      document.body.classList.remove('is-qb-modal');
+      overlay.parentNode.removeChild(overlay);
+      if (prevFocus && prevFocus.focus) { try { prevFocus.focus(); } catch (e) { /* ignore */ } }
+    }
+    const closeBtn = el('button', { type: 'button', class: 'qb-modal__close', 'aria-label': '關閉里程碑詳情', text: '✕' });
+    closeBtn.addEventListener('click', close);
+    overlay.addEventListener('click', function (ev) { if (ev.target === overlay) close(); });
+
+    dialog.appendChild(el('div', { class: 'qb-modal__head' }, [
+      el('div', {}, [
+        el('p', { class: 'daily__kicker', text: 'ULTIMATE QUEST · DSE MILESTONE' }),
+        el('h3', { class: 'qb-modal__title', id: 'qb-mile-title', text: sub.name + ' · 2012–2026 歷屆試題' })
+      ]),
+      closeBtn
+    ]));
+    if (item.note) dialog.appendChild(el('p', { class: 'qb-detail__note', text: item.note }));
+
+    const pct = sub.total ? Math.round(sub.count / sub.total * 100) : 0;
+    dialog.appendChild(el('div', { class: 'qb-detail__progress' }, [
+      el('div', { class: 'qb-detail__nums' }, [
+        el('span', { class: 'qb-detail__big', text: sub.count + ' / ' + sub.total + ' 份' }),
+        el('span', { class: 'qb-detail__pct', text: pct + '%' + (sub.count >= sub.total ? ' · 全制霸' : '') })
+      ]),
+      el('div', {
+        class: 'daily__track', role: 'progressbar', 'aria-label': sub.name + ' DSE 試卷進度',
+        'aria-valuemin': '0', 'aria-valuemax': String(sub.total), 'aria-valuenow': String(sub.count)
+      }, [
+        el('div', { class: 'daily__fill', style: 'width:' + pct + '%' })
+      ])
+    ]));
+    dialog.appendChild(el('p', {
+      class: 'qb-detail__source',
+      text: '所需總時數：' + fmtDuration(sub.totalMin) + '（已完成 ' + fmtDuration(sub.doneMin) +
+        ' · 未完成 ' + fmtDuration(Math.max(0, sub.totalMin - sub.doneMin)) + '）'
+    }));
+
+    const stageRow = el('div', { class: 'qb-milestages' });
+    sub.stages.forEach(function (st) {
+      const next = sub.nextStage && sub.nextStage.no === st.no;
+      stageRow.appendChild(el('span', { class: 'qb-milestage' + (st.done ? ' is-done' : (next ? ' is-next' : '')) }, [
+        el('b', { text: (st.done ? '✓ ' : '') + st.label + ' ' + st.pct + '%' + (st.badge ? ' ' + st.badge : '') }),
+        el('span', { text: st.done ? '已達成' : (next ? '仲差 ' + st.remain + ' 份' : '需 ' + st.need + ' 份') })
+      ]));
+    });
+    dialog.appendChild(stageRow);
+
+    dialog.appendChild(el('p', {
+      class: 'qb-detail__req',
+      text: '階段門檻按科目總份數計算（' + sub.total + ' 份）：' +
+        sub.stages.map(function (st) { return st.label + ' ' + st.pct + '% = ' + st.need + ' 份'; }).join('、') + '。'
+    }));
+
+    const list = el('ul', { class: 'qb-detail__list' });
+    sub.papers.forEach(function (p) {
+      const bits = [p.estMin + ' 分鐘'];
+      if (p.done) {
+        bits.push('首次 ' + p.firstPeriod);
+        if (p.totalDeliveries > 1) bits.push('累計交付 ' + p.totalDeliveries + ' 次');
+        if (p.proof) {
+          if (p.proof.n) bits.push('做咗 ' + p.proof.n + ' ' + (p.proof.unit || ''));
+          if (p.proof.xp) bits.push('+' + p.proof.xp + ' XP');
+          if (p.proof.note) bits.push('「' + p.proof.note + '」');
+        }
+      }
+      list.appendChild(el('li', { class: 'qb-detail__item' + (p.done ? ' is-done' : '') }, [
+        el('span', { class: 'qb-detail__mark', 'aria-hidden': 'true', text: p.done ? '✓' : '○' }),
+        el('div', { class: 'qb-detail__body' }, [
+          el('span', { class: 'qb-detail__text', text: p.text }),
+          el('span', { class: 'qb-detail__meta', text: bits.join(' · ') })
+        ])
+      ]));
+    });
+    dialog.appendChild(el('div', { class: 'qb-detail__listwrap' }, [list]));
+    dialog.appendChild(el('p', { class: 'qb-modal__foot', text: '⚠ 進度由每週任務自動計算，唔使亦唔可以手動交付；重複交付同一份唔會重複計。' }));
+
+    document.addEventListener('keydown', onKey);
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+    document.body.classList.add('is-qb-modal');
+    setTimeout(function () { try { closeBtn.focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+
+  /* 終極任務卡內的 DSE 里程碑面板：五科各自進度條 + 四階段 */
+  function buildMilestoneBoard(info, item, cfg) {
+    const ms = info.milestone;
+    if (!ms || !ms.subjects.length) return null;
+    const board = el('div', { class: 'qb-mile' });
+    const pct = ms.total ? ms.count / ms.total * 100 : 0;
+    const stageDefs = ms.subjects[0].stages;
+
+    board.appendChild(el('div', { class: 'qb-mile__head' }, [
+      el('div', {}, [
+        el('p', { class: 'qb-mile__kicker', text: 'DSE PAST PAPER MILESTONES · 2012–2026' }),
+        el('h4', { class: 'qb-mile__title', text: '五科歷屆試題里程碑（不限年份順序）' })
+      ]),
+      el('span', { class: 'qb-mile__count', text: ms.count + ' / ' + ms.total + ' 份 · ' + Math.round(pct) + '%' })
+    ]));
+    board.appendChild(el('p', {
+      class: 'qb-mile__desc',
+      text: '全部 180 份試卷所需總時數 ' + fmtDuration(ms.totalMin) + '；已完成 ' + fmtDuration(ms.doneMin) +
+        '，仲差 ' + fmtDuration(Math.max(0, ms.totalMin - ms.doneMin)) + '。每份試卷首次交付就自動計 1 份，重複交付唔重複計。'
+    }));
+    board.appendChild(el('div', {
+      class: 'daily__bar qb-mile__bar'
+    }, [
+      el('div', {
+        class: 'daily__track', role: 'progressbar', 'aria-label': 'DSE 五科總進度',
+        'aria-valuemin': '0', 'aria-valuemax': String(ms.total), 'aria-valuenow': String(ms.count)
+      }, [
+        el('div', { class: 'daily__fill', style: 'width:' + pct + '%' })
+      ]),
+      el('div', { class: 'qb-mile__ticks', 'aria-hidden': 'true' }, stageDefs.map(function (st) {
+        const reached = ms.total > 0 && ms.count >= Math.ceil(ms.total * st.pct / 100);
+        return el('span', {
+          class: 'qb-mile__tick' + (reached ? ' is-done' : ''),
+          style: 'left:' + st.pct + '%',
+          text: st.pct + '%' + (st.badge ? ' ' + st.badge : '')
+        });
+      }))
+    ]));
+
+    const grid = el('div', { class: 'qb-mile__grid' });
+    ms.subjects.forEach(function (sub) {
+      const subPct = sub.total ? sub.count / sub.total * 100 : 0;
+      const complete = sub.total > 0 && sub.count >= sub.total;
+      const btn = el('button', {
+        type: 'button',
+        class: 'qb-mile-subj' + (complete ? ' is-complete' : ''),
+        'aria-label': sub.name + ' 里程碑：已完成 ' + sub.count + ' / ' + sub.total + ' 份（' + Math.round(subPct) + '%），撳入去睇每份試卷詳情'
+      });
+      btn.appendChild(el('span', { class: 'qb-mile-subj__top' }, [
+        el('span', { class: 'qb-mile-subj__name', text: sub.name }),
+        el('span', { class: 'qb-mile-subj__nums', text: sub.count + ' / ' + sub.total + ' 份 · ' + Math.round(subPct) + '%' })
+      ]));
+      const bar = el('span', { class: 'qb-mile-subj__bar' });
+      bar.appendChild(el('span', { class: 'qb-mile-subj__fill', style: 'width:' + subPct + '%' }));
+      [25, 50, 75].forEach(function (tick) {
+        bar.appendChild(el('span', { class: 'qb-mile-subj__tick', style: 'left:' + tick + '%' }));
+      });
+      btn.appendChild(bar);
+      btn.appendChild(el('span', {
+        class: 'qb-mile-subj__meta',
+        text: '共 ' + sub.total + ' 份 · 總時數 ' + fmtDuration(sub.totalMin) + ' · 已完成 ' + fmtDuration(sub.doneMin)
+      }));
+      const stageRow = el('span', { class: 'qb-milestages qb-milestages--sm' });
+      sub.stages.forEach(function (st) {
+        const next = sub.nextStage && sub.nextStage.no === st.no;
+        stageRow.appendChild(el('span', { class: 'qb-milestage' + (st.done ? ' is-done' : (next ? ' is-next' : '')) }, [
+          el('b', { text: (st.done ? '✓ ' : '') + st.label + ' ' + st.pct + '%' + (st.badge ? ' ' + st.badge : '') }),
+          el('span', { text: st.done ? '已達成' : (next ? '仲差 ' + st.remain + ' 份' : '需 ' + st.need + ' 份') })
+        ]));
+      });
+      btn.appendChild(stageRow);
+      btn.appendChild(el('span', { class: 'qb-mile-subj__go', text: '睇 ' + sub.total + ' 份試卷詳情 ▸' }));
+      btn.addEventListener('click', function () { openMilestoneDetail(item, cfg, sub.id); });
+      grid.appendChild(btn);
+    });
+    board.appendChild(grid);
+    board.appendChild(el('p', { class: 'qb-mile__hint', text: '進度即時跟「每週任務」入面已交付（首次）嘅試卷數量更新；可自由選擇任何年份操練，唔限次序。' }));
+    return board;
+  }
+
+  /* [★] 終極任務卡：顯示自動進度，點任何一列睇詳情（冇交付掣） */
   function buildMainGroup(g, cfg, api) {
     const items = g.items || [];
     const card = el('section', { class: 'daily__group qb-group qb-main', 'data-cycle': 'persistent' });
@@ -2459,10 +3077,10 @@
       const all = items.length > 0 && doneMain === items.length;
       card.classList.toggle('is-complete', all);
 
-      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'MAIN QUEST' }));
+      card.appendChild(el('p', { class: 'daily__kicker', text: g.kicker || 'ULTIMATE QUESTS' }));
       card.appendChild(el('h3', { class: 'daily__group-title' }, [
         el('span', { class: 'qb-badge qb-badge--main', 'aria-hidden': 'true', text: g.icon || '★' }),
-        el('span', { text: g.title || '主線任務' }),
+        el('span', { text: g.title || '終極任務' }),
         el('span', { class: 'qb-count', text: doneMain + ' / ' + items.length })
       ]));
       if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
@@ -2470,11 +3088,11 @@
       const pct = totalTarget ? totalCount / totalTarget * 100 : 0;
       card.appendChild(el('div', { class: 'daily__bar' }, [
         el('div', { class: 'daily__bar-head' }, [
-          el('span', { class: 'daily__bar-label', text: 'MAIN PROGRESS' }),
+          el('span', { class: 'daily__bar-label', text: '終極任務總進度' }),
           el('span', { class: 'daily__pct', text: totalCount + ' / ' + totalTarget })
         ]),
         el('div', {
-          class: 'daily__track', role: 'progressbar', 'aria-label': '主線總進度',
+          class: 'daily__track', role: 'progressbar', 'aria-label': '終極任務總進度',
           'aria-valuemin': '0', 'aria-valuemax': String(totalTarget), 'aria-valuenow': String(totalCount)
         }, [
           el('div', { class: 'daily__fill', style: 'width:' + pct + '%' })
@@ -2482,8 +3100,13 @@
       ]));
 
       const list = el('ul', { class: 'qb-mainlist' });
+      let milestoneBoard = null;
       infos.forEach(function (info, idx) {
         const item = items[idx];
+        if (info.kind === 'dseMilestones') {
+          milestoneBoard = buildMilestoneBoard(info, item, cfg);
+          return;
+        }
         const p = info.target ? Math.round(info.count / info.target * 100) : 0;
         const row = el('button', {
           type: 'button',
@@ -2505,11 +3128,12 @@
         row.addEventListener('click', function () { openMainDetail(item, cfg); });
         list.appendChild(el('li', { class: 'qb-mainitem' }, [row]));
       });
-      card.appendChild(list);
+      if (list.childNodes.length) card.appendChild(list);
+      if (milestoneBoard) card.appendChild(milestoneBoard);
 
       const doneBox = el('div', { class: 'daily__done', hidden: true }, [
         el('div', { class: 'daily__done-icon', 'aria-hidden': 'true', text: '🏆' }),
-        el('h4', { class: 'daily__done-title', text: g.doneTitle || '主線全部完成' }),
+        el('h4', { class: 'daily__done-title', text: g.doneTitle || '終極任務全部完成' }),
         el('p', { class: 'daily__done-text', text: g.doneText || '' })
       ]);
       card.appendChild(doneBox);
@@ -2652,6 +3276,7 @@
         tag: o.tag,
         metric: o.metric,
         study: o.study,
+        repeatable: !!o.repeatable,
         onComplete: function (proof) {
           const res = tryComplete(o.proofKey, proof, o.markDone);
           if (res.ok) {
@@ -2727,7 +3352,7 @@
       resetHint: cfg.resetHint, items: cfg.items
     }] : []);
     groups.forEach(function (g) {
-      const card = buildCycleGroup(g, cfg, api);
+      const card = g.layout === 'catalog' ? buildWeeklyCatalogCard(g, cfg, api) : buildCycleGroup(g, cfg, api);
       if (card) grid.appendChild(card);
     });
 

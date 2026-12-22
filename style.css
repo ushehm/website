@@ -4777,3 +4777,237 @@ body.is-qb-modal { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .qb-mode__btn, .qb-mode__reroll { transition: none; }
 }
+
+/* ── 任務欄 v5：每週任務目錄（五科 DSE 試卷）、總時數、已交付綠框、里程碑 ── */
+.qb-main, .qb-side { grid-column: 1 / -1; }
+.qb-side .daily__list { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.qb-weekly { grid-column: 1 / -1; }
+
+/* 總學習時數面板 */
+.qb-hours {
+  margin: 12px 0 10px; padding: 12px 14px;
+  border: 1px solid rgba(102, 192, 244, .26); border-radius: 12px;
+  background: linear-gradient(180deg, rgba(102, 192, 244, .08), rgba(13, 20, 32, .45));
+  display: flex; flex-direction: column; gap: 10px;
+}
+.qb-hours__hero { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+.qb-hours__label { font-size: .72rem; font-weight: 700; letter-spacing: .06em; color: var(--text-dim); }
+.qb-hours__total {
+  font-size: 1.5rem; font-weight: 900; line-height: 1.15;
+  color: #d9f3ff; text-shadow: 0 0 16px rgba(102, 192, 244, .35);
+  font-variant-numeric: tabular-nums;
+}
+.qb-hours__sub { font-size: .72rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.qb-hours__grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
+}
+.qb-hours__cell {
+  display: flex; flex-direction: column; gap: 1px;
+  padding: 8px 10px; border-radius: 9px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .5);
+  font-size: .7rem; color: var(--text-dim); line-height: 1.45;
+}
+.qb-hours__cell b { font-size: .86rem; color: var(--text-bright); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.qb-hours__cell em { font-style: normal; color: var(--text); font-variant-numeric: tabular-nums; }
+.qb-hours__cell.is-done { border-color: rgba(164, 208, 7, .32); background: rgba(164, 208, 7, .06); }
+.qb-hours__cell.is-done b { color: #d7f58e; }
+
+.qb-subjchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.qb-subjchip {
+  display: inline-flex; align-items: baseline; gap: 5px;
+  padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .5);
+  font-size: .68rem; color: var(--text-dim); white-space: nowrap;
+}
+.qb-subjchip b { color: var(--text-bright); font-size: .72rem; }
+.qb-subjchip em { font-style: normal; color: var(--accent); font-variant-numeric: tabular-nums; }
+.qb-subjchip.is-done { border-color: rgba(164, 208, 7, .42); background: rgba(164, 208, 7, .07); }
+.qb-subjchip.is-done b, .qb-subjchip.is-done em { color: #c9f16a; }
+
+/* 科目分組（<details>） */
+.qb-wsec {
+  margin: 10px 0 0; border: 1px solid var(--border); border-radius: 12px;
+  background: rgba(13, 20, 32, .32);
+}
+.qb-wsec__head {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: 4px 10px;
+  padding: 10px 12px; cursor: pointer; list-style: none;
+  font-size: .82rem; font-weight: 800; color: var(--text-bright);
+  user-select: none;
+}
+.qb-wsec__head::-webkit-details-marker { display: none; }
+.qb-wsec__head::before {
+  content: '▸'; flex: 0 0 auto; margin-right: 2px;
+  color: var(--accent); font-size: .74rem; transition: transform .18s;
+}
+.qb-wsec[open] > .qb-wsec__head::before { transform: rotate(90deg); }
+.qb-wsec__title { flex: 1 1 auto; min-width: 0; }
+.qb-wsec__meta {
+  flex: 0 0 auto; font-size: .68rem; font-weight: 600;
+  color: var(--text-dim); font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.qb-wsec__head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+.qb-weeklist { padding: 0 10px 10px; }
+.qb-wsec--done { border-color: rgba(164, 208, 7, .38); background: rgba(164, 208, 7, .035); }
+.qb-wsec--done > .qb-wsec__head { color: #d7f58e; }
+.qb-wsec--done > .qb-wsec__head::before { color: var(--green-2); }
+
+/* 每週任務列 */
+.qb-weekrow { overflow: hidden; }
+.qb-weekrow__top { display: flex; align-items: center; gap: 10px; padding: 9px 11px; }
+.qb-item__toggle {
+  flex: 1 1 auto; min-width: 0; display: flex; align-items: flex-start; gap: 8px;
+  margin: 0; padding: 0; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.qb-item__toggle .qb-item__body { flex: 1 1 auto; min-width: 0; }
+.qb-item__toggle:hover .daily__text { color: var(--text-bright); }
+.qb-item__toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+.qb-weekrow .daily__text { font-size: .86rem; font-weight: 600; line-height: 1.5; overflow-wrap: anywhere; }
+.qb-item__caret { flex: 0 0 auto; margin-left: auto; padding-top: 2px; color: var(--accent); font-size: .74rem; }
+.qb-weekmeta { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.qb-chip {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 2px 7px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .55);
+  font-size: .64rem; font-weight: 700; color: var(--text-dim); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.qb-chip--subj { border-color: rgba(102, 192, 244, .35); background: rgba(102, 192, 244, .08); color: #9fe0ff; }
+.qb-chip--time { color: var(--text); }
+.qb-chip--week { border-color: rgba(245, 197, 66, .4); background: rgba(245, 197, 66, .08); color: var(--gold); }
+.qb-weekrow .qb-repeat { font-size: .62rem; padding: 2px 7px; }
+.qb-weekrow .qb-note { display: block; margin-top: 3px; font-size: .68rem; }
+
+/* 已交付：沉到最底 + 明顯綠色邊框 */
+.qb-weekrow.is-delivered {
+  border: 2px solid rgba(164, 208, 7, .85);
+  background: linear-gradient(90deg, rgba(164, 208, 7, .12), rgba(164, 208, 7, .035) 55%);
+  box-shadow: inset 3px 0 0 var(--green-2), 0 0 0 1px rgba(164, 208, 7, .12);
+}
+.qb-weekrow.is-delivered:hover { border-color: var(--green-2); }
+.qb-weekrow.is-delivered .daily__text { color: #e6fbb0; text-decoration: none; }
+.qb-weekrow.is-delivered .qb-item__caret { color: var(--green-2); }
+.qb-weekrow.is-delivered .qb-chip--time { color: #d7f58e; border-color: rgba(164, 208, 7, .3); }
+
+/* 展開細節 */
+.qb-inline {
+  margin: 0 11px 10px; padding: 10px 11px;
+  border: 1px solid var(--border); border-radius: 9px;
+  background: rgba(8, 13, 21, .55);
+}
+.qb-inline[hidden] { display: none !important; }
+.qb-inline__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.qb-inline__cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.qb-inline__k { font-size: .64rem; letter-spacing: .04em; color: var(--text-dim); }
+.qb-inline__v { font-size: .78rem; font-weight: 700; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.qb-inline__hist, .qb-inline__proof, .qb-inline__hint {
+  margin: 8px 0 0; font-size: .7rem; line-height: 1.6; overflow-wrap: anywhere;
+}
+.qb-inline__hist { color: var(--text); }
+.qb-inline__proof { color: #c9f16a; }
+.qb-inline__hint { color: var(--text-dim); }
+
+/* 里程碑面板（終極任務） */
+.qb-mile {
+  margin-top: 14px; padding: 12px 13px 13px;
+  border: 1px solid rgba(245, 197, 66, .3); border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(245, 197, 66, .08), transparent 65%), rgba(13, 20, 32, .45);
+  display: flex; flex-direction: column; gap: 8px;
+}
+.qb-mile__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.qb-mile__kicker { margin: 0; font-size: .62rem; letter-spacing: .12em; font-weight: 800; color: var(--gold); }
+.qb-mile__title { margin: 2px 0 0; font-size: .9rem; color: var(--text-bright); line-height: 1.45; }
+.qb-mile__count {
+  flex: 0 0 auto; padding: 3px 9px; border-radius: 999px;
+  border: 1px solid rgba(245, 197, 66, .4); background: rgba(245, 197, 66, .08);
+  color: var(--gold); font-size: .72rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.qb-mile__desc { margin: 0; font-size: .7rem; line-height: 1.6; color: var(--text-dim); overflow-wrap: anywhere; }
+.qb-mile__bar { margin: 2px 0 0; }
+.qb-mile__ticks { position: relative; height: 16px; margin-top: 2px; }
+.qb-mile__tick {
+  position: absolute; top: 0; transform: translateX(-50%);
+  font-size: .58rem; font-weight: 700; color: var(--text-dim); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.qb-mile__tick:last-child { transform: translateX(-100%); }
+.qb-mile__tick.is-done { color: #c9f16a; }
+.qb-mile__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 9px; margin-top: 6px; }
+.qb-mile-subj {
+  display: flex; flex-direction: column; gap: 6px; width: 100%;
+  margin: 0; padding: 10px 11px; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .5);
+  color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .18s, background .18s, transform .12s;
+}
+.qb-mile-subj:hover { border-color: var(--gold); background: rgba(245, 197, 66, .07); }
+.qb-mile-subj:active { transform: translateY(1px); }
+.qb-mile-subj:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.qb-mile-subj.is-complete {
+  border-color: rgba(164, 208, 7, .65); background: rgba(164, 208, 7, .07);
+  box-shadow: inset 0 0 0 1px rgba(164, 208, 7, .22);
+}
+.qb-mile-subj__top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; }
+.qb-mile-subj__name { font-size: .84rem; font-weight: 800; color: var(--text-bright); overflow-wrap: anywhere; }
+.qb-mile-subj__nums { font-size: .72rem; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.qb-mile-subj.is-complete .qb-mile-subj__name, .qb-mile-subj.is-complete .qb-mile-subj__nums { color: #d7f58e; }
+.qb-mile-subj__bar {
+  position: relative; display: block; height: 8px; border-radius: 999px;
+  background: #0d1420; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05);
+}
+.qb-mile-subj__fill {
+  display: block; height: 100%; border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  box-shadow: 0 0 8px rgba(102, 192, 244, .3);
+  transition: width .4s cubic-bezier(.22, 1, .36, 1);
+}
+.qb-mile-subj.is-complete .qb-mile-subj__fill {
+  background: linear-gradient(90deg, var(--green), var(--green-2));
+  box-shadow: 0 0 8px rgba(164, 208, 7, .4);
+}
+.qb-mile-subj__tick {
+  position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px;
+  background: rgba(199, 213, 224, .28); transform: translateX(-1px);
+}
+.qb-mile-subj__meta { font-size: .66rem; line-height: 1.55; color: var(--text-dim); overflow-wrap: anywhere; }
+.qb-mile-subj__go { align-self: flex-end; font-size: .68rem; font-weight: 800; color: var(--accent); white-space: nowrap; }
+.qb-mile-subj.is-complete .qb-mile-subj__go { color: #c9f16a; }
+.qb-mile__hint { margin: 2px 0 0; font-size: .66rem; line-height: 1.55; color: var(--text-dim); overflow-wrap: anywhere; }
+
+/* 階段里程碑 chips */
+.qb-milestages { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0 4px; }
+.qb-milestages--sm { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; margin: 0; width: 100%; }
+.qb-milestage {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 8px; border-radius: 8px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .55);
+  font-size: .64rem; color: var(--text-dim); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.qb-milestage b { font-weight: 800; color: var(--text); }
+.qb-milestages--sm .qb-milestage {
+  flex-direction: column; align-items: flex-start; gap: 0; white-space: normal;
+  padding: 3px 6px; font-size: .6rem; line-height: 1.45;
+}
+.qb-milestage.is-done { border-color: rgba(164, 208, 7, .5); background: rgba(164, 208, 7, .1); color: #b7dc68; }
+.qb-milestage.is-done b { color: #d7f58e; }
+.qb-milestage.is-next { border-color: rgba(245, 197, 66, .55); background: rgba(245, 197, 66, .08); color: var(--gold); }
+.qb-milestage.is-next b { color: #ffe08a; }
+.qb-modal.qb-milemodal { width: min(640px, 100%); }
+
+@media (max-width: 640px) {
+  .qb-hours__grid { grid-template-columns: 1fr; }
+  .qb-hours__total { font-size: 1.28rem; }
+  .qb-weekrow__top { flex-wrap: wrap; gap: 6px 8px; }
+  .qb-item__toggle { flex: 1 1 100%; }
+  .qb-weekrow .qb-deliver { margin-left: auto; }
+  .qb-inline__grid { grid-template-columns: 1fr; }
+  .qb-mile__grid { grid-template-columns: 1fr; }
+  .qb-wsec__meta { flex: 1 1 100%; }
+  .qb-mile__tick { font-size: .54rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qb-mile-subj, .qb-mile-subj__fill, .qb-wsec__head::before { transition: none; }
+}

@@ -675,13 +675,49 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - **[!] 每日懸賞（Daily Quests）**：懸賞池共 29 個（例行 2 個：背單字 15 分鐘、
   翻譯三段英文句子；歷史 11 本書每本一個；中文 16 篇範文每篇一個）。
   **每日 3 個槽位**，預設用**加權隨機**自動抽 3 個畀你（見下），亦可以切去「✋ 自選」
-  自己長按揀。原本嘅「做一份 DSE 歷屆試題」已搬去每週任務做細項。
-- **[★] 主線任務（Main Quest）**：長期大目標，**唔可以手動交付**。進度自動由每日懸賞／
-  每週任務計算（見下），撳任何一列會打開詳情視窗，睇齊邊啲已完成／未完成、日期同交付紀錄。
+  自己長按揀。DSE 試題已全部搬去每週任務。
+- **[★] 終極任務（Ultimate Quests／里程碑）**：長期大目標，**唔可以手動交付**。
+  進度自動由每日懸賞／每週任務計算（見下）：
+  - 中文 16 篇範文（每日懸賞）、歷史 11 本筆記（每日懸賞）、英文 10 篇 Paper 2 作文（每週任務）。
+  - **DSE 五科 2012–2026 歷屆試題（180 份）**：按每科累計首次交付份數獨立分
+    **階段一 25%／階段二 50%／階段三 75%／階段四 100% 全制霸**四個里程碑，
+    進度條會跟每週任務交付即時更新；**唔限年份順序**，可以自由揀任何年份操練。
+    卡片直接顯示五科進度條＋階段，撳科目可以打開詳情視窗睇齊該科每份試卷狀態。
 - **[?] 支線委託（Side Quests）**：零碎雜事，每項有 `reward`，交付後金幣永久累積。
-- **[🗓] 每週任務（Weekly）**：每週一香港 00:00 重置，顯示連續達成週數；共 11 項
-  （英文每週作文 1 篇 ＋ 10 個 DSE 試卷細項，由最近年份 2026 → 2024），
-  **每項都可以重複交付**，再做再賺 XP 同時數。
+- **[🗓] 每週任務（Weekly）**：每週一香港 00:00 重設計數；全寬目錄，共 **181 項**
+  （英文每週作文 1 項＋五科 2012–2026 DSE 共 180 份試卷），**每項都可以重複交付**。
+  按科目分組、可摺疊；點任何一項可以展開細節（年份卷別、所需時間、交付次數、XP、紀錄）。
+  **累計交付過一次嘅項目會自動沉到列表最底「已交付」區，並加上綠色邊框**。
+  頂部自動加總全部任務所需時間，顯示總學習時數（**299 小時**＝17,940 分鐘）。
+
+#### 任務時間與文案檢查（v5）
+
+- 每項任務有 `estMin`（預計完成所需分鐘，用於顯示／總時數加總）同 `studyMin`
+  （交付後計入 Study Room 溫習時數嘅分鐘；`estMin` 唔寫就 fallback `studyMin`）。
+- 已修正不合理時數：
+  - 支線「睇完《歷史科框架溫習紙》」：20 → **7 分鐘**（快速瀏覽框架）。
+  - 支線「整理錯題本／溫習筆記」20 → **15 分鐘**；「重做上次錯嘅題目」20 → **15 分鐘**；
+    「更新英文生字卡」**10 分鐘**。
+  - 支線「整理書枱，清走雜物」：`estMin: 5`、`studyMin: 0`（需時 5 分鐘但唔計溫習時數）。
+  - 支線「休息 10 分鐘，唔睇螢幕」：`estMin: 10`、`studyMin: 0`（休息唔計溫習時數）。
+  - 「每週英文作文（Paper 2 Part A＋Part B）」：45 → **90 分鐘**。
+  - 每日懸賞：背單字 15、翻譯三段 15、歷史筆記每本 20、中文範文每篇 20 分鐘。
+- 文案統一：支線同歷史書單「歷史科框架温習紙」異體字改返「**溫**習紙」；
+  修正「主線全部完成」等文案為「終極任務」、統一「喺 data.js 嘅…」用字；
+  可重複交付項目嘅結算視窗底部提示改為「每次交付都會計 XP 同溫習時數；呢項任務之後可以再交付」，
+  唔會再同「交付後鎖定」矛盾；唔計時數嘅任務會標明「預計需時 N 分鐘」。
+- DSE 每年試卷標準時間（分鐘）：
+
+  | 科目 | 卷別（標準完成時間） | 每年合計 | 15 年總時數 |
+  | :-- | :-- | --: | --: |
+  | 中國語文 | 卷一 閱讀 90、卷二 寫作 135 | 225 分鐘 | 30 份 · 56 小時 15 分鐘 |
+  | 英國語文 | Paper 1 Reading 90、Paper 2 Writing 120、Paper 3 Listening & Integrated Skills 120、Paper 4 Speaking 20 | 350 分鐘 | 60 份 · 87 小時 30 分鐘 |
+  | 數學（必修部分） | 卷一 傳統題 135、卷二 多項選擇題 75 | 210 分鐘 | 30 份 · 52 小時 30 分鐘 |
+  | 歷史 | 卷一 歷史資料題 120、卷二 論述題 90 | 210 分鐘 | 30 份 · 52 小時 30 分鐘 |
+  | 旅遊與款待 | 卷一 資料回應題 90、卷二 論述題 105 | 195 分鐘 | 30 份 · 48 小時 45 分鐘 |
+
+  每年 12 份卷共 1,190 分鐘；15 年 180 份共 **17,850 分鐘（297 小時 30 分鐘）**；
+  加每週英文作文 90 分鐘 = **17,940 分鐘（299 小時）**。
 
 #### 遊戲式操作規則
 
@@ -715,7 +751,9 @@ targetISO: '2027-04-08T00:00:00+08:00'
   2. **一句話復盤 或 截圖上傳**（至少一樣）。截圖可以拖入去或撳掣揀圖，
      會自動壓縮成細 JPEG 存在交付紀錄；用 `×` 可以移除。
 - **交付同時計入溫習時數**：結算視窗會寫明「交付後自動計入溫習時數：科目 · N 分鐘」
-  （`studyMin: 0` 嘅項目寫「呢項唔計入溫習時數」）；成功交付後自動寫入 Study Room 打卡紀錄。
+  （`studyMin: 0` 嘅項目寫「呢項唔計入溫習時數（預計需時 N 分鐘）」）；成功交付後自動寫入
+  Study Room 打卡紀錄。可重複交付項目嘅視窗底部會寫「每次交付都會計 XP 同溫習時數；
+  呢項任務之後可以再交付」，唔會同「交付後鎖定」矛盾。
 - **右滑交付（Slide to Complete）**：最後要捉住拉霸由左拉到右（≥90%）再放手，
   先會交付成功；點最右邊或拉一半放手都唔算。放開時會播放清脆結算音效、
   XP 條暴漲＋浮出 `+N XP`（跨 100 XP 會 LEVEL UP）。亦支援鍵盤：
@@ -726,43 +764,65 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - **音效**：全部用 Web Audio 即時合成（無外部檔案）——充能低頻、鎖定機械聲、
   結算三連音、XP 掃頻。右上角「🔊 音效／🔇 靜音」可以開關（存 `ciallo:tasks:sound`）。
 
-#### 每週任務可重複交付
+#### 每週任務目錄與重複交付（v5）
 
-- `data.js` 每週 group 設 `repeatable: true`；每項右上角有「🔁 可重複交付」標籤，
+- 每週 group 設 `repeatable: true`、`layout: 'catalog'`，共 **181 項**：英文作文 1 項 +
+  五科 2012–2026 DSE 試卷 **180 份**。每項右上角有「🔁 可重複交付」標籤，
   交付後變「🔁 已交付 ×N · 可再交付」，按鈕文字由「交付」變「再交付」，**唔會鎖定**，
-  想練幾多次都得（同一個星期內）。
+  想練幾多次都得（同一個星期內）；第 1 次交付計入里程碑，重複交付唔會重複計份數，
+  但每次都計 XP 同 Study Room 時數。
+- 目錄頂部有總時數面板（`.qb-hours`）：總時數（`X 小時 Y 分鐘`）、總項數同分鐘、
+  三格「已交付（累計項目）／未交付（項目·分鐘）／本週已交付（次數）」。
+- 按科目分組（`details.qb-wsec` 可摺疊：溫習任務、中文、英文、數學、歷史、旅遊與款待），
+  未交付項目按科目列出。**點擊任何一項可展開細節**（`qb-inline`）：科目、
+  年份／卷別或類型、所需時間、累計交付次數、首次交付日期、本週交付次數、累計 XP、
+  交付紀錄（每個週期次數）、最近交付證明（數字／復盤）。
+- **狀態排序與視覺**：凡「已交付過」嘅項目自動移到列表最底嘅
+  `details.qb-wsec--done`（「✅ 已交付（移至最下方）」），每一行加**綠色邊框**
+  （`.qb-weekrow.is-delivered`，2px `rgba(164,208,7,.85)`）同漸層綠底，同未交付明顯區分。
+  展開狀態（已展開項目、展開分組）喺重新繪畫後會保留。
+- 總時數按每項 `estMin` 加總（`estMinutesOf`：`estMin` 優先，冇就 fallback
+  `resolveStudy` 推算），`fmtDuration` 格式化；每週全部 181 項 = **17,940 分鐘（299 小時）**。
 - 第 1 次交付 `proofKey = weekly:YYYY-MM-DD:item-id`；第 2 次起加後綴
-  `#2`、`#3`…（例如 `weekly:2026-12-21:eng-essay#2`），每次獨立存 `proofs`（各自嘅
-  數字、XP、復盤、截圖），**每次都計 XP 同 Study Room 時數**（計多次）。
+  `#2`、`#3`…（例如 `weekly:2026-12-21:eng-essay#2`、`weekly:2026-12-21:dse-2026-zh-p1#2`），
+  每次獨立存 `proofs`（各自嘅數字、XP、復盤、截圖），**每次都計 XP 同 Study Room 時數**。
 - 總次數存 `store.repeats['weekly:YYYY-MM-DD:item-id'] = N`；舊紀錄冇 `repeats` 會由
-  `proofs` 後備推算出嚟。
+  `proofs` 後備推算出嚟。`collectWeeklyItemStats(items)` 綜合所有 `weekly:*` key
+  （陣列 + `repeats` + `proofs`）算出每項 `ever / total / week / xp / periods / firstPeriod /
+  lastPeriod`；項目有 `legacy` 舊綜合卷 id（例如 `dse-2025-hist-comp`）時，
+  舊紀錄會同時計入對應嘅兩份新卷（P1／P2）。
 - 週期完成紀錄 `weekly:YYYY-MM-DD` 仍然係**不重複 id 陣列**；每週連續週數、
-  「完成 11 項」計數都只計該項一次（重複交付唔會重複計）。
-- 主線 `weeklyPeriods`（英文 10 篇）就會逐次計（重複交付同一期會逐篇累加）；
-  `weeklyItems`（DSE 10 份）只計首次完成，重複交付同一份唔會重複 +1。
+  「本週已交付」只計該項嘅本週交付次數；`main` 嘅 `weeklyPeriods`（英文作文）逐次計，
+  `dseMilestones` 就只計首次完成。
 
-#### 主線自動進度
+#### 終極任務自動進度
 
-主線每項用 `auto` 設定來源，畫面上冇「交付」掣，卡片進度列同詳情視窗都係即時由
-已完成紀錄計出嚟：
+「終極任務（里程碑）」每項用 `auto` 設定來源，畫面上冇「交付」掣，卡片進度列同詳情視窗都係
+即時由已完成紀錄計出嚟：
 
 | `auto.kind` | 計法 | 目前設定 |
 | :-- | :-- | :-- |
 | `dailyCat` | 對應 `bounty.cats[].id` 嘅懸賞，逐個不重複項目計（跨日累積） | 中文 16 篇（`chinese`）、歷史 11 本（`history`） |
-| `weeklyPeriods` | 對應每週 group 嘅指定項目；逐次交付計（同一週重複交付會逐篇／逐次累加） | 英文 10 篇作文（`weekly` / `eng-essay`） |
-| `weeklyItems` | 對應每週 group 嘅一批細項，逐個細項查所有 `weekly:*` key，**首次完成**就計 1 | DSE 10 份試卷細項（`weekly` / `dse-*`，見下） |
+| `weeklyPeriods` | 對應每週 group 嘅指定項目；逐次交付計（同一週重複交付會逐篇累加） | 英文 10 篇作文（`weekly` / `eng-essay`） |
+| `dseMilestones` | 對應每週目錄入面指定科目嘅全部 DSE 試卷（`calcDseMilestones`），**首次交付**就計 1；唔限年份順序 | 五科 2012–2026 共 180 份（`weekly`） |
 | `dailyDays` | 指定懸賞項目每完成一日計 1（舊版用；現已冇項目使用，保留程式相容） | — |
 
-- DSE 主線「完成各科歷屆試題第一輪（由最近年份開始）」已經由 `dailyDays` 改為
-  `weeklyItems`，目標 10 份；對應每週任務入面 10 個 DSE 細項：
-  `dse-2026-ths-p1`、`dse-2026-ths-p2`、`dse-2025-eng-p1`、`dse-2025-math-p1`、
-  `dse-2025-math-p2`、`dse-2025-hist-comp`、`dse-2025-ths-comp`、`dse-2024-math-p1`、
-  `dse-2024-math-p2`、`dse-2024-hist-comp`（跟 `dse.books` 實際存在嘅卷別，年份由近至遠）。
-  每項有自己嘅 `metric`（`呢份試卷做咗幾多題？ / 題`）、`subject`、`studyMin` 同 `note`。
-
-- `auto.target` 係目標數量、`auto.unit` 係單位（篇／本／份）。
-- 每日懸賞或每週任務一交付，主線卡片即時重畫（唔使刷新）。
-- 詳情視窗列出目標數量嘅格子：已完成顯示日期、交付數字同 XP、復盤句子；未完成灰顯。
+- **DSE 里程碑分階段設計（唔限年份順序）**：終極任務入面「DSE：完成五科
+  （中文／英文／數學／歷史／旅遊與款待）2012–2026 歷屆試題」用
+  `auto = { kind: 'dseMilestones', group: 'weekly', target: 180, unit: '份', stages: [
+  { pct: 25, label: '階段一' }, { pct: 50, label: '階段二' }, { pct: 75, label: '階段三' },
+  { pct: 100, label: '階段四', badge: '全制霸' } ] }`。**每科獨立追蹤**，
+  完成門檻 `need = ceil(該科總份數 × pct / 100)`：
+  中文／數學／歷史／旅款各 30 份 → 8／15／23／30 份；英文 60 份 → 15／30／45／60 份。
+  進度條按該科已首次交付份數即時更新，每科下面顯示四個階段 chip
+  （已達成「✓ 階段一 25%」、下一階段「仲差 N 份」、之後「需 N 份」、100% 顯示「全制霸」）。
+- 里程碑面板顯示總進度（`N / 180 份 · P%`）、五科分科卡（份數、進度條同 25/50/75/100% 刻度、
+  已用／總時數、階段 chips、完成時數），撳「睇 N 份試卷詳情 ▸」會開科目詳細視窗
+  （`openMilestoneDetail`）：列出該科全部試卷（已交付顯示所需時間、首次日期、做咗幾題、
+  +XP、備注）。
+- `auto.target` 係目標數量、`auto.unit` 係單位（篇／本／份）；終極任務總目標
+  `16 + 11 + 10 + 180 = 217`。
+- 每週任務一交付，里程碑同終極任務進度即時重畫（唔使刷新）。
 - 舊版本手動交付嘅 `main` id 陣列已唔再使用（保留喺 localStorage 唔影響）。
 
 #### 改任務 / 加新週期
@@ -771,40 +831,60 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 | 位置 | 內容 |
 | :-- | :-- |
-| `bounty.pool[]` | 懸賞池：`{ id, cat, text, metric?, subject?, studyMin?, weight? }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`）；`weight` 選填（預設 1，隨機模式用） |
+| `bounty.pool[]` | 懸賞池：`{ id, cat, text, metric?, subject?, studyMin?, estMin?, weight? }`；`cat` 對應 `bounty.cats[].id`（`routine` / `history` / `chinese`）；`weight` 選填（預設 1，隨機模式用） |
 | `bounty.acceptCount` | 每日槽位數（預設 3，亦係隨機模式每日抽幾個） |
 | `bounty.weighting` | 加權隨機參數：`{ yesterdayFactor, decay, recentDays, recentPenalty, neverBonus, sameBatchPenalty, minWeight }`（見上） |
 | `bounty.cats[].weight` | 分類基準權重（例行 1.8 / 歷史 1.15 / 中文 1） |
 | `bounty.cats[].metric` / `item.metric` | 該類／該項交付證明的指標：`{ q, unit, base, per }`（item 優先） |
 | `bounty.cats[].studyMin` / `item.studyMin` | 完成後計入溫習時數嘅分鐘數（item > cat；0 = 唔計） |
+| `item.estMin` | 預計所需分鐘（結算視窗顯示；每週目錄總時數按佢加總；`estMinutesOf` 優先讀 `estMin`，冇就 fallback `resolveStudy`） |
 | `bounty.cats[].subject` / `item.subject` | 打卡紀錄嘅科目（對應 `studyRoom.subjects`） |
-| `main.items[]` | 主線任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.group`+`auto.item` / `auto.items[]`） |
-| `side.items[]` | 支線委託：`{ id, text, reward, metric?, subject?, studyMin? }`（`reward` 係金幣） |
-| `groups[]` | 其他週期任務（每週／每月等），欄位同舊版；可用 `subject` / `studyMin` 統一設定該組；`repeatable: true` 令該組每項可重複交付 |
+| `main.items[]` | 終極任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.group`+`auto.item` / `auto.items[]` / `auto.stages[]`） |
+| `side.items[]` | 支線委託：`{ id, text, reward, estMin?, metric?, subject?, studyMin? }`（`reward` 係金幣） |
+| `groups[]` | 其他週期任務（每週／每月等），欄位同舊版；可用 `subject` / `studyMin` / `estMin` 統一設定該組；`repeatable: true` 令該組每項可重複交付；`layout: 'catalog'` 用每週目錄版面（分組、展開細節、總時數、已交付沉底綠框） |
 
 - 每個 `id` 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
 - `metric`：`q` 係問題文字、`unit` 係單位、`base` 係基礎 XP、`per` 係每 1 單位加幾多 XP。
   冇寫就 fallback 去 `cat.metric` / group `metric`，最後預設 `{ q:'今日實際做咗幾多？', unit:'次', base:10, per:1 }`。
-- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `subject` / `studyMin`）。
+- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `subject` / `studyMin` / `estMin`）。
 - `studyMin` / `subject` 可直接寫喺 item，或寫喺上層 cat / group 做預設；都冇寫就唔計時數（subject 預設「其他」）。
 - 如果想加「一次性」任務，用 `cycle: 'once'` — key 固定不變，永遠不重置。
 - 每週 `repeatable: true` 時，交付掣會變「再交付」；想某一項唔准重複就要拆去另一個
   group 或者改程式（現時整個 weekly group 一齊開）。
-- DSE 細項想加減／調年份：直接改 `groups[0].items` 入面對應嘅 `dse-*` 項目，
-  同時更新主線 `main-dse-papers.auto.items` 名單同 `target`（本版本由 `dse.books` 2026→2024
-  抽 10 份，每個 `id` 格式 `dse-<年份>-<科目>-<卷別>`）。
+- DSE 目錄由 `data.js` 頂部 `DSE_WEEKLY_SPEC` 生成，唔使逐項手寫：
+  - `years: [2026, 2025, …, 2012]`（15 年，由近至遠）；
+  - `subjects[]`：`{ id, name, short, subject, papers: [{ id, label, name, minutes }] }`，
+    目前五科：`zh` 中文（`p1` 卷一 閱讀 90、`p2` 卷二 寫作 135）、
+    `eng` 英文（`p1` Paper 1 Reading 90、`p2` Paper 2 Writing 120、
+    `p3` Paper 3 Listening & Integrated Skills 120、`p4` Paper 4 Speaking 20）、
+    `math` 數學（`p1` 卷一 傳統題 135、`p2` 卷二 多項選擇題 75）、
+    `hist` 歷史（`p1` 卷一 歷史資料題 120、`p2` 卷二 論述題 90）、
+    `ths` 旅遊與款待（`p1` 卷一 資料回應題 90、`p2` 卷二 論述題 105）；
+  - `legacy`：舊綜合卷 id → 對應新卷 id 陣列（例：`'dse-2025-hist-comp': ['dse-2025-hist-p1', 'dse-2025-hist-p2']`），
+    令 v4 之前交付過嘅綜合卷紀錄自動計入兩份新卷；
+  - `buildDseWeeklyItems()` 生成每項：`id: 'dse-<年份>-<科目>-<卷別>'`（例 `dse-2026-zh-p1`）、
+    `text: 'DSE 2026 中國語文 卷一（閱讀）'`、`metric: { q:'呢份試卷做咗幾多題？', unit:'題', base:20, per:1 }`、
+    `subject / subjectId / subjectName / subjectShort / year / paperId / paperLabel / paperName / estMin / studyMin`，
+    有 `legacy` 就加 `legacy: [舊綜合卷 id]`。
+- 改年份／科目／卷別或時間：改 `DSE_WEEKLY_SPEC` 就得，每週 group 用
+  `items: [ 英文作文, ...buildDseWeeklyItems() ]` 自動跟隨；里程碑門檻按總份數百分比
+  （`ceil`）自動計算，唔使改 `main-dse-papers`（除非改目標總數 `target`）。
+- 里程碑想加新階段：喺 `main.items[].auto.stages` 加 `{ pct, label, badge? }`（`pct` 0–100）。
 
 #### 資料與重置
 
 - 全部存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`：
   - 每日懸賞：`bounty:YYYY-MM-DD` → `{ accepted: [id], done: [id], mode: 'random' | 'manual' }`（香港日期）
   - 模式偏好：另有 `ciallo:tasks:bounty-mode`（`random` / `manual`），舊紀錄冇 `mode` 會跟偏好推斷
-  - 支線：`side` → 已完成 id 陣列（永久）；主線進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
+  - 支線：`side` → 已完成 id 陣列（永久）；終極任務進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
   - 其他週期：`weekly:YYYY-MM-DD`（該週週一，不重複 id 陣列）／`daily:YYYY-MM-DD`／`monthly:YYYY-MM`
-  - 每週重複交付次數：`repeats['weekly:YYYY-MM-DD:item-id'] = N`（總交付次數）
-  - `xp`：總經驗值（主線唔會再加 XP）；`proofs`：以 `proofKey`（例如 `bounty:2026-12-22:routine-vocab-15`、
-    `side:side-notes`、`weekly:2026-12-21:eng-essay`，重複交付 `weekly:2026-12-21:eng-essay#2`）存
-    `{ n, unit, xp, note, shot, at }`；`shot` 係壓縮後嘅 JPEG dataURL。
+  - 每週重複交付次數：`repeats['weekly:YYYY-MM-DD:item-id'] = N`（總交付次數）；
+    每週目錄各項嘅累計交付／XP／首次日期／各週次數由所有 `weekly:*` key 即時推算
+    （`collectWeeklyItemStats`）；DSE 里程碑由 `calcDseMilestones` 按科目首次交付份數推算
+  - `xp`：總經驗值（終極任務唔會再加 XP）；`proofs`：以 `proofKey`（例如 `bounty:2026-12-22:routine-vocab-15`、
+    `side:side-notes`、`weekly:2026-12-21:eng-essay`，重複交付 `weekly:2026-12-21:eng-essay#2`、
+    `weekly:2026-12-21:dse-2026-zh-p1#2`）存 `{ n, unit, xp, note, shot, at }`；
+    `shot` 係壓縮後嘅 JPEG dataURL。
   - 任務交付成功亦會喺 `ciallo:studyRoom:v1` 加一筆
     `{ ts, subject, ms, label, source: 'task' }`（`ms = studyMin × 60000`）。
 - 寫入失敗（例如 localStorage 爆滿）而又有截圖時，會自動退回唔存截圖再試；仲失敗先報錯。
