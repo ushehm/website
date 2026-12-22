@@ -684,7 +684,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
     進度條會跟每週任務交付即時更新；**唔限年份順序**，可以自由揀任何年份操練。
     卡片直接顯示五科進度條＋階段，撳科目可以打開詳情視窗睇齊該科每份試卷狀態。
 - **[?] 支線委託（Side Quests）**：零碎雜事，每項有 `reward`，交付後金幣永久累積。
-- **[🗓] 每週任務（Weekly）**：每週一香港 00:00 重設計數；全寬目錄，共 **181 項**
+- **[🗓] 每週任務（Weekly）**：每週一香港凌晨 5:00 重設計數；全寬目錄，共 **181 項**
   （英文每週作文 1 項＋五科 2012–2026 DSE 共 180 份試卷），**每項都可以重複交付**。
   **預設係收合狀態**，只顯示標題列（總項數、總時數、已交付項數）同「展開 ▾」按鈕，
   唔會一打開溫習區就佔據大半頁；撳一下標題列／「展開」先展開目錄，再撳「收起 ▴」收返。
@@ -726,11 +726,14 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - **兩種模式：🎲 隨機（預設）／ ✋ 自選**：頂部模式列可以隨時切換，偏好存
   `localStorage` key `ciallo:tasks:bounty-mode`；當日紀錄入面嘅 `mode` 為準。
   - **🎲 隨機**：每日自動由懸賞池按權重抽出 3 個**不重複**項目放入槽位（你唔使揀，
-    直接交付）。旁邊有「🎲 重抽未交付」：保留已交付嘅，只重抽未交付嗰啲；
-    重載頁面會保持已抽到嘅選項，唔會重新洗牌。
-  - **✋ 自選**：唔自動抽，槽位清空，下面顯示懸賞池（29 項，可按分類篩選），
-    要**長按 1.5 秒**接取入槽位。切去自選時已交付嘅會保留，未交付嘅放走。
-  - 由自選切返隨機：保留已交付，放走未交付，再自動加權補滿 3 個。
+    直接交付）。旁邊有「🎲 重抽未交付」：保留已交付同**自選必做**，只重抽「隨機抽中
+    而未交付」嗰啲；重載頁面會保持已抽到嘅選項，唔會重新洗牌。
+  - **✋ 自選**：唔自動抽，下面顯示懸賞池（29 項，可按分類篩選），
+    要**長按 1.5 秒**接取入槽位。切去自選時已交付嘅會保留，隨機抽中而未交付嘅放走；
+    **自選接取咗嘅係必做**（記喺 `manual` 陣列），冇「放棄」掣。
+  - 由自選切返隨機：**保留已交付＋自選必做**（唔會唔見），再用隨機補滿空槽；
+    自選槽位會標示「自選・必做」，重抽只會換走「隨機抽中」嗰啲。
+    切模式、重抽嘅「放走」都跟最新一次操作時間（`at`）同步，唔會被舊雲端資料復活。
 - **加權隨機（Weighted Random）**：每項權重
   `item.weight × cat.weight × 近況 × 重複懲罰 × 未做過加成`：
   - `item.weight`／`cat.weight`：個別項目同分類基準權重（例行 1.8、歷史 1.15、中文 1）。
@@ -761,7 +764,8 @@ targetISO: '2027-04-08T00:00:00+08:00'
   XP 條暴漲＋浮出 `+N XP`（跨 100 XP 會 LEVEL UP）。亦支援鍵盤：
   聚焦滑桿後按右箭頭／`End`。
 - **交付後鎖定（每日懸賞／支線）**：交付後變成「🔒 已交付 · +N XP」，唔可以取消或重複領取；
-  每日懸賞會隨香港時間 00:00 換新一日。每週任務唔鎖定，可以重複交付（見下）。
+  每日懸賞會隨**香港時間凌晨 05:00** 換新一日（04:59 仍屬前一日）。
+  每週任務唔鎖定，可以重複交付（見下）。
 - **XP／等級**：總 XP 存 `xp`，每 100 XP 升一級；頂部有 LV、XP 條、總計 XP。
 - **音效**：全部用 Web Audio 即時合成（無外部檔案）——充能低頻、鎖定機械聲、
   結算三連音、XP 掃頻。右上角「🔊 音效／🔇 靜音」可以開關（存 `ciallo:tasks:sound`）。
@@ -801,6 +805,42 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 週期完成紀錄 `weekly:YYYY-MM-DD` 仍然係**不重複 id 陣列**；每週連續週數、
   「本週已交付」只計該項嘅本週交付次數；`main` 嘅 `weeklyPeriods`（英文作文）逐次計，
   `dseMilestones` 就只計首次完成。
+
+#### 跨裝置雲端同步（v6）
+
+- 任務進度（`ciallo:tasks:v2` 成個 store：XP、proofs、bounty、side、每週／DSE 進度等）
+  會經 StudySync 登入帳戶同步去 Worker `/store?key=study/tasks.json`（R2），
+  包裝格式 `{ v: 1, updatedAt, store: <task store> }`。
+- 未登入：只寫本機，任務欄頂部顯示「☁ 本機儲存（登入可同步）」；登入後自動同步，
+  狀態膠囊顯示「☁ 同步中…／☁ 已同步 HH:mm／☁ 同步失敗（本機已存）」。
+- **寫入流程**：每次本機寫入（交付／接取／切模式／重抽）→ 350ms 後先 GET 雲端 →
+  合併 → 寫返本機 → PUT 合併結果。頁面載入、`focus`、`visibilitychange`、
+  登入／登出事件、`online`、以及頁面可見時每 30 秒都會 pull + merge；
+  有遠端改動即時重畫任務欄（`renderDailyTasks()` 每次清空再畫）。
+- **合併規則（唔會互相蓋走）**：
+  - `side`、`main`、`daily:*`、`weekly:*`、`monthly:*`：id 陣列 union。
+  - `repeats`：逐個 key 取最大次數。
+  - `proofs`：按 proofKey union（同一 key 揀較新 `at`，同時間揀較高 XP）。
+  - `bounty:YYYY-MM-DD`：`done`／`manual` 永久 union；`accepted` 當日槽位跟較新 `at`
+    嗰邊（因為切模式／重抽會刻意放走隨機未交付，唔可以盲目 union）；最多保留 required 個，
+    優先保留已交付同自選必做；`mode` 跟較新 `at`。
+  - `xp`：取本機、雲端、全部 `proofs[].xp` 總和三者最大（兩部裝置離線各自交付都唔會少）。
+- Worker `/store` 白名單加 `study/tasks.json`，此 key 允許 payload 最多 5,000,000 字元
+  （其他 key 仍 1,000,000）；`/store` 只接受登入 token（Agent token 唔可以讀寫）。
+- Study Room 打卡紀錄本身已用 `/data` 同步；切返分頁／focus 時 `study-room.js`
+  會自動重新拉 `/data` 同重畫打卡紀錄，所以另一部裝置交付嘅任務時數都會即時見到。
+- 新增 `sync-client.js` 登入／登出時派 `ciallo:studysync-changed` 事件，任務同步即時跟住切換。
+- **實測（Electron + CDP，兩個獨立 profile A／B + mock Worker，v8）**：
+  - A 交付支線（XP 12）→ 雲端 `study/tasks.json` 版本包裝同 proof 正確；B 未同步直接交付
+    每週作文（XP 60）→ 推送時 GET 合併，保住 A 支線＋B 每週，XP 合計 72、2 個 proof；
+    A `focus` 後即時同步顯示（支線 1/6、每週 1/181、XP 72）；A 清除本機重載由雲端還原；
+    未登入顯示「本機儲存（登入可同步）」。Study Room 打卡紀錄亦經 `/data` 跨裝置更新。
+  - 自選必做：手動長按接取後 `manual` 記低；切返隨機補滿 3 格且自選任務保留、標示
+    「自選・必做」；重抽保留自選；切返自選放走隨機未交付但保留自選；雲端合併唔會將
+    已放走嘅隨機項目復活。
+  - 凌晨 5 點換日：用假時鐘（HK 2026-12-28 週一）測 04:30 → `bounty:2026-12-27`／
+    `weekly:2026-12-21`；05:05 → `bounty:2026-12-28`／`weekly:2026-12-28`，
+    進度讀返對應日／週；全程 0 runtime 錯誤、手機 390 無溢出。
 
 #### 終極任務自動進度
 
@@ -880,8 +920,11 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 #### 資料與重置
 
-- 全部存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`：
-  - 每日懸賞：`bounty:YYYY-MM-DD` → `{ accepted: [id], done: [id], mode: 'random' | 'manual' }`（香港日期）
+- 全部存在瀏覽器 `localStorage` 的 `ciallo:tasks:v2`（登入後同步去雲端
+  `/store?key=study/tasks.json`，見上「跨裝置雲端同步」）：
+  - 每日懸賞：`bounty:YYYY-MM-DD` → `{ accepted: [id], done: [id], manual: [id], mode: 'random' | 'manual', at }`
+    （香港任務日，凌晨 05:00 換日；`manual` = 自選接取必做；`at` = 最後操作時間，用於同步合併。
+    舊紀錄冇 `manual` 時：`mode: 'manual'` 或冇 mode 就當 accepted 全部係自選）
   - 模式偏好：另有 `ciallo:tasks:bounty-mode`（`random` / `manual`），舊紀錄冇 `mode` 會跟偏好推斷
   - 支線：`side` → 已完成 id 陣列（永久）；終極任務進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
   - 其他週期：`weekly:YYYY-MM-DD`（該週週一，不重複 id 陣列）／`daily:YYYY-MM-DD`／`monthly:YYYY-MM`
@@ -895,7 +938,9 @@ targetISO: '2027-04-08T00:00:00+08:00'
   - 任務交付成功亦會喺 `ciallo:studyRoom:v1` 加一筆
     `{ ts, subject, ms, label, source: 'task' }`（`ms = studyMin × 60000`）。
 - 寫入失敗（例如 localStorage 爆滿）而又有截圖時，會自動退回唔存截圖再試；仲失敗先報錯。
-- 所有日期用**香港時間**計算。清空瀏覽器資料會重置。
+- 所有任務日期用**香港時間凌晨 05:00 換日**計算（`TASK_RESET_HOUR = 5`：先減 5 小時再取
+  香港日期；每日懸賞、`daily`／`weekly`／`monthly` 週期 key、連續紀錄全部一致）。
+  04:59 仍屬前一日／上一週，05:00 先換新。清空瀏覽器資料會重置本機（雲端保留，登入後拉返）。
 - 每日懸賞連續紀錄：今日未完成唔打斷之前連續紀錄，由昨日往前數每日都要接滿 3 個並全部交付。
 - 舊版（有 checkbox 嘅版本）已完成 id 會照顯示為已交付，但冇 proof／XP 紀錄。
 - ⚠️ 卡片嘅部份內容係喺未插進文件前建好，用該卡片自己 `querySelector`，
@@ -1462,10 +1507,11 @@ study-room-sync bucket → study-room/logs.json
 `english/progress.json`，**電腦同 iPad 同步**。Worker 有 `/store` 端點，
 用白名單 key 限制，防止路徑遍歷。
 
-## 自訂任務（相片憑證 + AI 文字紀錄）— 環境＋零輸入上傳頁已完成
+## 自訂任務（相片憑證 + AI 文字紀錄）— 環境＋可選打字說明上傳頁已完成
 
-目標：一個**零輸入**上傳頁——用戶只係上傳／影一張相做完成憑證，唔使打任務名、唔使寫復盤；
-AI 睇圖判斷「今次做咗咩工作／行為」，自動寫成純文字紀錄永久保存。
+目標：一個**極簡上傳頁**——用戶上傳／影一張相做完成憑證；可以揀**打幾句說明（可選，唔打都得）**，
+唔使填任務名同長篇復盤；AI 睇圖（＋有寫就參考說明）判斷「今次做咗咩工作／行為」，
+自動寫成純文字紀錄永久保存。
 相片只係暫存，辨識完即刻刪（R2 lifecycle 3 日後備清除），所以 R2 唔會爆。
 
 **點樣入去**：`study.html` 專區卡「📷 自訂任務」或 `study-room.html` 標題列「📷 自訂任務 ↗」
@@ -1475,8 +1521,14 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
 
 ### 頁面功能（`custom-task.html` + `custom-task.js`，v6）
 
-- **零文字輸入**：頁面冇任何 textarea／text input，唯一輸入係隱藏 file input。
-  兩個掣「📷 影相」（`capture="environment"`）同「🖼 揀相片」，桌面可以拖放相片落虛線區。
+- **可選打字說明（v7，取代舊零輸入限制）**：上載卡片有「打字說明（可選）」textarea
+  （`#ct-note`，`maxlength=200`，右邊即時字數 `N / 200`），**可以完全留空**；
+  唯一文字輸入就係呢個，冇其他 input。兩個掣「📷 影相」（`capture="environment"`）同
+  「🖼 揀相片」，桌面可以拖放相片落虛線區。
+  - 有寫：上傳時加 header `X-Proof-Note: encodeURIComponent(note)`（最多 200 字，前端截斷）；
+    成功提示「已上傳（已附上打字說明）！…」；成功後自動清空說明欄同字數，下一張唔會誤帶；
+    上傳失敗會保留你打嘅字。
+  - 留空：唔送 `X-Proof-Note`，流程同以前一樣（AI 自己睇相）。
 - **前端壓縮**：`createImageBitmap`（fallback `<img>`）→ canvas 最長邊 ≤1600px →
   JPEG 品質 0.72 → 0.6 → 0.5 → 0.42（縮到 85%）→ 0.36（縮到 70%），盡量 ≤600KB、
   一定 <2MB；透明 PNG 先填白底。輸出真 JPEG（`image/jpeg`）先 POST `/proofs/upload`。
@@ -1484,15 +1536,18 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   各類錯誤（非圖片、>25MB、解碼失敗、壓縮後仍過大、401 登入過期、413、415、網絡）；
   預覽縮圖顯示壓縮後尺寸同大小，成功後約 1.4 秒自動清走（唔會留相喺頁面）。
 - **待 AI 辨識**（`GET /proofs/pending`）：顯示張數、時間（香港時間）、大小、狀態；
+  有打字說明嘅項目喺該行下面顯示「📝 說明內容」（`pending[].note`）；
   每次上載成功、切返分頁／focus、或撳「🔄 重新整理」都會更新。
 - **文字紀錄**（`GET /records?limit=100`）：新至舊卡片顯示日期時間（香港）、
-  `activity`、`model`、信心百分比、`text`、`#tags`；每條有「🗑 刪除」，
-  經 `window.confirm` 確認後 `DELETE /records?id=` 並即時重載；空狀態／載入中／
-  401 過期／失敗都有提示；紀錄文字全部用 `textContent` 插入（唔用 innerHTML）。
+  `activity`、`model`、信心百分比、`text`、`#tags`；有 `userNote` 嘅紀錄會多一段
+  「📝 你嘅說明：…」（藍色左邊線）；每條有「🗑 刪除」經 `window.confirm` 確認後
+  `DELETE /records?id=` 並即時重載；空狀態／載入中／401 過期／失敗都有提示；
+  紀錄文字全部用 `textContent` 插入（唔用 innerHTML）。
 - token 過期（任何 API 回 401）→ 標題列轉「登入已過期或無效」＋重新登入連結，
   上載掣停用；重新登入後切返分頁／focus 會自動解除並重新載入資料。
 - 樣式 `.ct-*`（`style.css` 尾段）：沿用深色面板風格、手機 390px 無橫向溢出、
-  `prefers-reduced-motion` 停用過渡。
+  `prefers-reduced-motion` 停用過渡；新增 `.ct-note*`、`.ct-pendrow__note`、
+  `.ct-rec__usernote*`。
 
 ### 已部署嘅環境（2026-12-22）
 
@@ -1501,35 +1556,45 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   - 永久文字：`records/YYYY/MM/DD/<HHmmss>-<proofId>.json`（JSON，入面 `text` 係紀錄）
   - R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，3 日後自動到期刪除。
 - **Worker**（`api/worker.js`，`study-room-sync.ciall0.workers.dev`）新增端點：
-  - `POST /proofs/upload`（raw 壓縮 JPEG，≤ 2 MB）、`GET /proofs/pending`、
-    `GET /proofs/image?key=...`、`POST /proofs/recognize`
-    （寫 `records/` + 即刻刪相；同一 key 重試冪等）、
-    `GET /records?limit=&date=`、`DELETE /records?id=`
+  - `POST /proofs/upload`（raw 壓縮 JPEG，≤ 2 MB；可選 header `X-Proof-Note` 傳
+    URL-encoded 打字說明 ≤200 字，存入 R2 `customMetadata.note`）、`GET /proofs/pending`
+    （每項回傳 `note`）、`GET /proofs/image?key=...`、`POST /proofs/recognize`
+    （寫 `records/` 時把 photo metadata 嘅 note 寫成紀錄 `userNote`（冇就 null）＋即刻刪相；
+    同一 key 重試冪等）、`GET /records?limit=&date=`、`DELETE /records?id=`
+  - CORS `Access-Control-Allow-Headers` 加 `X-Proof-Note`。
   - 認證：網頁用返 StudySync `Authorization: Bearer <token>`；
     掃描 Agent 用 `X-Agent-Token`（Worker secret `AGENT_TOKEN`，本機副本喺
-    `api/.dev.vars`，已 gitignore）。原有 `/data`、`/store`、`/media` 唔受影響。
+    `api/.dev.vars`，已 gitignore）。原有 `/data`、`/store`（除新增白名單 key）、`/media` 行為唔受影響。
   - 冇 Origin 嘅伺服器對伺服器請求而家有 token 就過（瀏覽器 Origin 白名單照舊）。
+  - 2026-12-22 生產實測（Worker＋真 R2）：`POST /proofs/upload` 帶 `X-Proof-Note`
+    → 201 note 回傳；pending 見到 `note`；`/proofs/recognize` 寫入 `userNote` 並即刪相；
+    `DELETE /records` 清理後 pending／records 回復基準 0；CORS preflight 已列出
+    `X-Proof-Note`；未登入 `/store?key=study/tasks.json` 回 401。
 - **工具**（`tools/custom-task-agent/`）：
   - `smoke-test.mjs`：API 端到端測試（已全部 PASS）
   - `pull.mjs` + `submit.mjs`：模式 A——WorkBuddy 国内版定時 Agent 用 Hy4 看圖
-    （下載 pending 相片 → Agent 睇圖寫文字 → 提交，用 WorkBuddy 簽到積分）
+    （下載 pending 相片，manifest 每項帶 `note` → Agent 睇圖＋參考說明寫文字 → 提交）
   - `scan.mjs`：模式 B——全自動呼叫 OpenAI 兼容看圖模型（騰訊雲 TokenHub Hy4；
-    喺 `tools/custom-task-agent/.env` 填 `VISION_API_KEY` 後可用，已用 `--mock` 驗證流程）
+    喺 `tools/custom-task-agent/.env` 填 `VISION_API_KEY` 後可用，已用 `--mock` 驗證流程；
+    prompt 會帶埋 `pending[].note` 可選說明）
   - 詳細 API、格式、WorkBuddy 定時任務 prompt 同待辦清單：
     **`tools/custom-task-agent/README.md`**
-- **已完成（v6）**：`custom-task.html` 零輸入上傳頁（前端 canvas 壓縮 JPEG）、
-  文字紀錄時間線同一頁；`data.js` 加 `study.subjects`「自訂任務」卡同 `customTask` 頁首設定；
-  `study.js` 加 `data-study-page="custom"` 頁首／頁尾分支；`study-room.html` 標題列加
-  「自訂任務」入口；`style.css` 加 `.ct-*` 樣式。
+- **已完成（v6／v7）**：`custom-task.html` 極簡上傳頁（前端 canvas 壓縮 JPEG；v7 加可選
+  打字說明）、文字紀錄時間線同一頁；`data.js` 加 `study.subjects`「自訂任務」卡同
+  `customTask` 頁首設定；`study.js` 加 `data-study-page="custom"` 頁首／頁尾分支；
+  `study-room.html` 標題列加「自訂任務」入口；`style.css` 加 `.ct-*` 樣式。
 - **仍待做**：AI 定時掃描（交 AntiGravity：本機定時跑，模型憑證由佢決定；
   只需呼叫 `/proofs/pending`、`/proofs/image`、`/proofs/recognize`，詳見
   `tools/custom-task-agent/README.md`）。
-- **實測（Electron + CDP，mock Worker）**：未登入／已登入狀態、零文字輸入框、
-  真實 JPEG 檔案 input 上傳（1071×1600、169KB）、12.9MB 2400×1600 噪聲 PNG 壓縮成
-  1600×1067 JPEG 556KB 上傳、非圖片被拒、待辨識清單 1 張、模擬 AI 寫紀錄後
-  紀錄卡顯示（activity／model／信心／tags／時間）、刪除紀錄、401 過期提示與 focus 恢復、
-  手機 390 無溢出、`study.html` 8 張卡有「自訂任務」、Study Room 標題列入口可見；
-  0 runtime 錯誤，截圖核對正常。
+- **實測（Electron + CDP，mock Worker）**：
+  - v6 頁面：未登入／已登入狀態、真實 JPEG 檔案 input 上傳（1071×1600、169KB）、
+    12.9MB 2400×1600 噪聲 PNG 壓縮成 1600×1067 JPEG 556KB 上傳、非圖片被拒、
+    待辨識清單、模擬 AI 寫紀錄後紀錄卡顯示、刪除紀錄、401 過期提示與 focus 恢復、
+    手機 390 無溢出、`study.html` 8 張卡有「自訂任務」、Study Room 標題列入口可見。
+  - v7 可選說明：有 1 個可選 textarea（maxlength 200、字數倒數）、留空上傳唔送
+    `X-Proof-Note`、有寫就送 URL-encoded header 且成功提示標明、成功後清空說明欄、
+    待辨識列顯示說明、模擬 `/proofs/recognize` 寫入 `userNote` 後紀錄顯示
+    「📝 你嘅說明」、250 字輸入截到 200 字；0 runtime 錯誤，截圖核對正常。
 
 ## 休息區（`rest.html`）
 

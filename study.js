@@ -621,19 +621,21 @@
 
   /* ── 任務庫（每日 / 每週 / 可擴充週期）──────────────────────────────────
    * 資料在 data.js 的 dailyTasks.groups。每組有獨立 cycle：
-   *   daily   → key `daily:2026-12-19`，每日香港 00:00 重置
-   *   weekly  → key `weekly:2026-12-14`（該週週一），每週一香港 00:00 重置
-   *   monthly → key `monthly:2026-12`，每月 1 號重置（預留，加 group 即可用）
-   * 全部存在 localStorage 的 ciallo:tasks:v2。
+   *   daily   → key `daily:2026-12-19`，每日香港凌晨 05:00 重置
+   *   weekly  → key `weekly:2026-12-14`（該週週一），每週一香港凌晨 05:00 重置
+   *   monthly → key `monthly:2026-12`，每月 1 號凌晨 05:00 重置（預留，加 group 即可用）
+   * 全部存在 localStorage 的 ciallo:tasks:v2（登入後再同步去雲端 study/tasks.json）。
    * ──────────────────────────────────────────────────────────────────── */
   const TASK_STORE = 'ciallo:tasks:v2';
+  const TASK_RESET_HOUR = 5;   /* 香港時間凌晨 5 點換日（04:59 仍屬前一日） */
 
   const pad2 = function (n) { return String(n).padStart(2, '0'); };
 
-  /* 香港當日日期（不受使用者所在地影響）。offsetDays 負數=往過去。 */
+  /* 任務當日日期（香港時間，凌晨 05:00 換日；不受使用者所在地影響）。
+   * offsetDays 負數=往過去。先減 5 小時再取香港日期：
+   *   05:00 → 新一日；04:59 → 仍係前一日。 */
   function hkParts(offsetDays) {
-    const d = new Date();
-    if (offsetDays) d.setDate(d.getDate() + offsetDays);
+    const d = new Date(Date.now() + (offsetDays || 0) * 86400000 - TASK_RESET_HOUR * 3600000);
     const parts = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Hong_Kong', year: 'numeric', month: '2-digit', day: '2-digit'
     }).formatToParts(d);
@@ -664,9 +666,15 @@
     return (cycle === 'weekly' ? 'weekly:' + ymd(mondayOf(p)) : 'daily:' + ymd(p));
   }
 
-  function writeTaskStore(obj) {
+  function writeTaskStoreRaw(obj) {
     try { localStorage.setItem(TASK_STORE, JSON.stringify(obj)); return true; }
     catch (e) { return false; /* 私密模式／儲存空間不足 */ }
+  }
+
+  function writeTaskStore(obj) {
+    const ok = writeTaskStoreRaw(obj);
+    if (ok) scheduleTaskSyncPush();
+    return ok;
   }
 
   function readTaskStore() {
@@ -686,8 +694,289 @@
         migrated = true;
       }
     });
-    if (migrated) writeTaskStore(obj);
+    if (migrated) writeTaskStoreRaw(obj);
     return obj;
+  }
+
+  /* ── 任務雲端同步（跨裝置；iPad／電腦共用同一 Study Room 帳戶）───────────
+   *  - 雲端位置：Worker `/store?key=study/tasks.json`（R2），存
+   *    { v:1, updatedAt, store: <成個 task store> }。
+   *  - 本機 localStorage 係即時快取：每次本機寫入（交付／接取／切模式／重抽）
+   *    會喺 350ms 後 push：先 GET 雲端 → merge（唔會蓋走其他裝置嘅交付）→
+   *    寫返本機 → PUT 合併結果。
+   *  - 頁面載入、focus、visibilitychange、登入／登出事件、online、每 30 秒
+   *    （頁面可見時）會 pull + merge；有遠端改動就重畫任務欄。
+   *  - 合併規則：id 陣列 union；repeats 取最大；proofs 按 proofKey union
+   *    （同一 key 揀較新 at／較高 xp）；bounty 當日 accepted/done/manual union；
+   *    xp 取本機／雲端／全部 proofs XP 總和嘅最大值。
+   *  - 未登入：只寫本機，狀態「本機儲存（登入可同步）」。
+   * ──────────────────────────────────────────────────────────────────────── */
+  const TASKS_SYNC_KEY = 'study/tasks.json';
+  const TASKS_SYNC_POLL_MS = 30000;
+  let taskSyncStatus = { kind: 'local', text: '☁ 本機儲存（登入可同步）' };
+  let taskSyncRunning = null;
+  let taskSyncAgain = false;
+  let taskSyncPushTimer = null;
+  let taskSyncPollTimer = null;
+  let taskSyncWired = false;
+
+  function taskSyncClient() {
+    const S = (typeof window !== 'undefined') ? window.StudySync : null;
+    if (!S || typeof S.isLoggedIn !== 'function' || !S.isLoggedIn()) return null;
+    if (typeof S.fetchSpecific !== 'function' || typeof S.saveSpecific !== 'function') return null;
+    return S;
+  }
+
+  function paintTaskSyncStatus() {
+    if (typeof document === 'undefined') return;
+    const nodes = document.querySelectorAll('.qb-sync');
+    for (let i = 0; i < nodes.length; i++) {
+      nodes[i].textContent = taskSyncStatus.text;
+      nodes[i].className = 'qb-sync is-' + taskSyncStatus.kind;
+      nodes[i].setAttribute('title',
+        taskSyncStatus.kind === 'ok' ? '任務進度已同步到雲端（跨裝置）'
+          : (taskSyncStatus.kind === 'error' ? '同步失敗，改動已存喺呢部裝置；下次連線再試'
+            : '任務進度會同步到 Study Room 雲端（跨裝置）'));
+    }
+  }
+
+  function setTaskSyncStatus(kind, text) {
+    taskSyncStatus = { kind: kind, text: text };
+    paintTaskSyncStatus();
+  }
+
+  function fmtHmNow() {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Hong_Kong', hour: '2-digit', minute: '2-digit', hour12: false
+    }).formatToParts(new Date());
+    const g = function (t) { return (parts.find(function (p) { return p.type === t; }) || {}).value || ''; };
+    return g('hour') + ':' + g('minute');
+  }
+
+  function mergeIdUnion(a, b) {
+    const out = [], seen = {};
+    const add = function (arr) {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(function (id) {
+        if (typeof id !== 'string' || seen[id]) return;
+        seen[id] = true;
+        out.push(id);
+      });
+    };
+    add(a); add(b);
+    return out;
+  }
+
+  function normBountyRec(r) {
+    if (!r || typeof r !== 'object' || Array.isArray(r)) {
+      return { accepted: [], done: [], manual: [], mode: '', at: 0 };
+    }
+    const accepted = Array.isArray(r.accepted) ? r.accepted.filter(function (x) { return typeof x === 'string'; }) : [];
+    const done = Array.isArray(r.done) ? r.done.filter(function (x) { return typeof x === 'string'; }) : [];
+    const manual = Array.isArray(r.manual)
+      ? r.manual.filter(function (x) { return typeof x === 'string'; })
+      : ((r.mode === 'manual' || !r.mode) ? accepted.slice() : []);
+    return {
+      accepted: accepted, done: done, manual: manual,
+      mode: (r.mode === 'random' || r.mode === 'manual') ? r.mode : '',
+      at: Number(r.at) || 0
+    };
+  }
+
+  function mergeBountyRecords(a, b, required) {
+    if (!a && !b) return null;
+    const x = normBountyRec(a), y = normBountyRec(b);
+    const useY = y.at > x.at;
+    const newer = useY ? y : x;
+    const older = useY ? x : y;
+    /* accepted（當日槽位）係可變狀態：切模式／重抽會刻意放走隨機未交付項目，
+     * 所以要跟最新一次操作（at）嗰邊，唔可以盲目 union（否則舊雲端會將佢哋復活）。
+     * 兩邊都冇 at（舊資料）先 union 保底。done 就永遠 union 唔會漏進度；
+     * manual（自選必做）亦永久保留。 */
+    const baseAccepted = (x.at === 0 && y.at === 0)
+      ? mergeIdUnion(x.accepted, y.accepted)
+      : newer.accepted.slice();
+    const done = mergeIdUnion(x.done, y.done);
+    let manual = mergeIdUnion(x.manual, y.manual);
+    let accepted = mergeIdUnion(baseAccepted, []);
+    done.concat(manual).forEach(function (id) { if (accepted.indexOf(id) < 0) accepted.push(id); });
+    /* 已交付同自選必做優先保留（截返做 required 個槽位） */
+    const must = accepted.filter(function (id) { return done.indexOf(id) >= 0 || manual.indexOf(id) >= 0; });
+    const rest = accepted.filter(function (id) { return must.indexOf(id) < 0; });
+    accepted = must.concat(rest);
+    if (required > 0 && accepted.length > required) accepted = accepted.slice(0, required);
+    const doneF = done.filter(function (id) { return accepted.indexOf(id) >= 0; });
+    manual = manual.filter(function (id) { return accepted.indexOf(id) >= 0; });
+    const mode = (newer.mode || older.mode) || '';
+    const at = Math.max(x.at, y.at);
+    const out = { accepted: accepted, done: doneF, manual: manual, mode: mode };
+    if (at) out.at = at;
+    return out;
+  }
+
+  /* 合併兩份 task store（唔會 mutate 兩邊；純資料合併） */
+  function mergeTaskStores(a, b) {
+    const A = (a && typeof a === 'object' && !Array.isArray(a)) ? a : {};
+    const B = (b && typeof b === 'object' && !Array.isArray(b)) ? b : {};
+    const out = {};
+    const required = (+(D && D.dailyTasks && D.dailyTasks.bounty && D.dailyTasks.bounty.acceptCount)) || 3;
+    const keys = {};
+    Object.keys(A).forEach(function (k) { keys[k] = true; });
+    Object.keys(B).forEach(function (k) { keys[k] = true; });
+    Object.keys(keys).forEach(function (k) {
+      if (k === 'xp' || k === 'repeats' || k === 'proofs') return;
+      if (k.indexOf('bounty:') === 0) {
+        const m = mergeBountyRecords(A[k], B[k], required);
+        if (m) out[k] = m;
+        return;
+      }
+      const av = A[k], bv = B[k];
+      if (Array.isArray(av) || Array.isArray(bv)) {
+        out[k] = mergeIdUnion(av, bv);
+      } else if (av && typeof av === 'object' && bv && typeof bv === 'object') {
+        out[k] = Object.assign({}, bv, av);
+      } else if (av !== undefined) {
+        out[k] = av;
+      } else {
+        out[k] = bv;
+      }
+    });
+    const reps = {};
+    [A.repeats, B.repeats].forEach(function (map) {
+      if (!map || typeof map !== 'object') return;
+      Object.keys(map).forEach(function (k) {
+        const n = Math.max(0, Math.floor(Number(map[k]) || 0));
+        if (n > (reps[k] || 0)) reps[k] = n;
+      });
+    });
+    if (Object.keys(reps).length) out.repeats = reps;
+    const proofs = {};
+    [A.proofs, B.proofs].forEach(function (map) {
+      if (!map || typeof map !== 'object') return;
+      Object.keys(map).forEach(function (k) {
+        const p = map[k];
+        if (!p || typeof p !== 'object') return;
+        if (!(k in proofs)) { proofs[k] = p; return; }
+        const prev = proofs[k];
+        const ta = Number(prev.at) || 0, tb = Number(p.at) || 0;
+        if (tb > ta || (tb === ta && (Number(p.xp) || 0) > (Number(prev.xp) || 0))) proofs[k] = p;
+      });
+    });
+    if (Object.keys(proofs).length) out.proofs = proofs;
+    let sumXp = 0;
+    Object.keys(proofs).forEach(function (k) {
+      const n = Number(proofs[k] && proofs[k].xp);
+      if (isFinite(n) && n > 0) sumXp += n;
+    });
+    const xp = Math.max(Number(A.xp) || 0, Number(B.xp) || 0, sumXp);
+    if (xp > 0 || A.xp !== undefined || B.xp !== undefined) out.xp = xp;
+    return out;
+  }
+
+  function normalizeCloudTaskData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return {};
+    if (data.store && typeof data.store === 'object' && !Array.isArray(data.store)) return data.store;
+    const out = {};
+    Object.keys(data).forEach(function (k) { if (k !== 'v' && k !== 'updatedAt') out[k] = data[k]; });
+    return out;
+  }
+
+  function jsonSame(a, b) {
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; }
+  }
+
+  function applyRemoteTaskMerges() {
+    try { document.dispatchEvent(new CustomEvent('ciallo:tasks-updated')); } catch (e) { /* ignore */ }
+    if (PAGE === 'room') {
+      try { renderDailyTasks(); } catch (e) { /* ignore */ }
+    }
+  }
+
+  async function taskSyncNow() {
+    if (typeof window === 'undefined') return { ok: false };
+    const S = taskSyncClient();
+    if (!S) {
+      setTaskSyncStatus('local', '☁ 本機儲存（登入可同步）');
+      return { ok: true, local: true };
+    }
+    if (taskSyncRunning) {
+      taskSyncAgain = true;
+      return taskSyncRunning;
+    }
+    taskSyncRunning = (async function () {
+      setTaskSyncStatus('syncing', '☁ 同步中…');
+      try {
+        const r = await S.fetchSpecific(TASKS_SYNC_KEY);
+        if (!r || !r.ok) {
+          setTaskSyncStatus('error', '☁ 同步失敗（本機已存）');
+          return { ok: false, error: (r && r.error) || 'fetch failed' };
+        }
+        const remote = normalizeCloudTaskData(r.data);
+        const local = readTaskStore();
+        const merged = mergeTaskStores(local, remote);
+        const changedLocal = !jsonSame(local, merged);
+        if (changedLocal) writeTaskStoreRaw(merged);
+        const needSave = (!r.data || !jsonSame(remote, merged)) && Object.keys(merged).length > 0;
+        let saveOk = true;
+        if (needSave) {
+          const sr = await S.saveSpecific(TASKS_SYNC_KEY, { v: 1, updatedAt: Date.now(), store: merged });
+          saveOk = !!(sr && sr.ok);
+        }
+        if (saveOk) setTaskSyncStatus('ok', '☁ 已同步 ' + fmtHmNow());
+        else setTaskSyncStatus('error', '☁ 上傳失敗（本機已存）');
+        if (changedLocal) applyRemoteTaskMerges();
+        return { ok: saveOk, changedLocal: changedLocal };
+      } catch (e) {
+        setTaskSyncStatus('error', '☁ 同步失敗（本機已存）');
+        return { ok: false, error: String((e && e.message) || e) };
+      }
+    })();
+    try {
+      return await taskSyncRunning;
+    } finally {
+      taskSyncRunning = null;
+      if (taskSyncAgain) {
+        taskSyncAgain = false;
+        setTimeout(function () { taskSyncNow(); }, 40);
+      }
+    }
+  }
+
+  function scheduleTaskSyncPush() {
+    if (typeof window === 'undefined') return;
+    if (!taskSyncClient()) {
+      setTaskSyncStatus('local', '☁ 本機儲存（登入可同步）');
+      return;
+    }
+    if (taskSyncPushTimer) clearTimeout(taskSyncPushTimer);
+    taskSyncPushTimer = setTimeout(function () {
+      taskSyncPushTimer = null;
+      taskSyncNow();
+    }, 350);
+  }
+
+  function wakeTaskSync() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    taskSyncNow();
+  }
+
+  function setupTaskSync() {
+    if (taskSyncWired || typeof window === 'undefined') return;
+    taskSyncWired = true;
+    window.addEventListener('focus', wakeTaskSync);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) wakeTaskSync(); });
+    document.addEventListener('ciallo:studysync-changed', function () {
+      if (!taskSyncClient()) setTaskSyncStatus('local', '☁ 本機儲存（登入可同步）');
+      else wakeTaskSync();
+    });
+    window.addEventListener('online', wakeTaskSync);
+    if (taskSyncPollTimer) clearInterval(taskSyncPollTimer);
+    taskSyncPollTimer = setInterval(function () {
+      if (document.visibilityState === 'hidden') return;
+      if (!taskSyncClient() || taskSyncPushTimer || taskSyncRunning) return;
+      taskSyncNow();
+    }, TASKS_SYNC_POLL_MS);
+    setTimeout(wakeTaskSync, 120);
   }
 
   /* 連續週期：由本期（未全勾就由上一期）往前數，每期都要全部完成。 */
@@ -705,10 +994,11 @@
 
   /* ── 任務欄：每日懸賞 / 主線 / 支線 / 每週 ────────────────────────────
    *  遊戲式規則：
-   *    - 每日懸賞（bounty）：每日 3 個槽位，預設「加權隨機」模式（越近完成過
-   *      權重越低，昨日完成 ×yesterdayFactor；依日數逐步回升）自動抽滿；可切去
-   *      「自選」長按 1.5 秒接取。狀態存
-   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], mode: 'random'|'manual' }。
+   *    - 每日懸賞（bounty）：每日 3 個槽位，香港凌晨 05:00 換日；預設「加權隨機」模式
+   *      （越近完成過權重越低，昨日完成 ×yesterdayFactor；依日數逐步回升）自動抽滿；
+   *      可切去「自選」長按 1.5 秒接取。自選接取（manual）係必做：切返隨機／重抽都保留；
+   *      隨機抽中而未交付嘅先可以重抽換走。狀態存
+   *      `bounty:YYYY-MM-DD` → { accepted: [id], done: [id], manual: [id], mode, at }。
    *    - 主線／終極任務（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
    *      每週任務自動計進度，撳入去有詳情視窗。DSE 用 kind: 'dseMilestones'，按五科
    *      累計交付比例分 25%／50%／75%／100% 四階段，進度由每週試卷首次交付即時累計。
@@ -903,18 +1193,30 @@
   function readBountyRecord(dayKey) {
     const s = readTaskStore();
     const r = s[dayKey];
-    if (!r || typeof r !== 'object' || Array.isArray(r)) return { accepted: [], done: [], mode: '' };
+    if (!r || typeof r !== 'object' || Array.isArray(r)) return { accepted: [], done: [], manual: [], mode: '' };
+    const accepted = Array.isArray(r.accepted) ? r.accepted.slice() : [];
+    let manual;
+    if (Array.isArray(r.manual)) manual = r.manual.slice();
+    else manual = (r.mode === 'manual' || !r.mode) ? accepted.slice() : [];
     return {
-      accepted: Array.isArray(r.accepted) ? r.accepted.slice() : [],
+      accepted: accepted,
       done: Array.isArray(r.done) ? r.done.slice() : [],
+      manual: manual,
       mode: (r.mode === 'random' || r.mode === 'manual') ? r.mode : ''
     };
   }
 
   function writeBountyRecord(dayKey, rec) {
     const s = readTaskStore();
-    const out = { accepted: rec.accepted.slice(), done: rec.done.slice() };
+    const out = {
+      accepted: rec.accepted.slice(),
+      done: rec.done.slice(),
+      manual: Array.isArray(rec.manual)
+        ? rec.manual.filter(function (id) { return rec.accepted.indexOf(id) >= 0; })
+        : []
+    };
     if (rec.mode === 'random' || rec.mode === 'manual') out.mode = rec.mode;
+    out.at = Date.now();
     s[dayKey] = out;
     writeTaskStore(s);
   }
@@ -1031,18 +1333,23 @@
     return picked;
   }
 
-  /* 隨機模式補滿槽位；releaseUndone = true 會放走未交付嘅（重抽／切模式用） */
+  /* 隨機模式補滿槽位；releaseUndone = true 只放走「隨機抽中而未交付」嘅，
+   * 已交付同自選接取（manual，必做）一律保留，重抽唔會換走。 */
   function fillRandomBounty(rec, g, dayKey, required, releaseUndone) {
+    const done = Array.isArray(rec.done) ? rec.done.slice() : [];
+    const manual = Array.isArray(rec.manual) ? rec.manual.slice() : [];
+    const acc0 = Array.isArray(rec.accepted) ? rec.accepted.slice() : [];
     let accepted = releaseUndone
-      ? rec.accepted.filter(function (id) { return rec.done.indexOf(id) >= 0; })
-      : rec.accepted.slice();
+      ? acc0.filter(function (id) { return done.indexOf(id) >= 0 || manual.indexOf(id) >= 0; })
+      : acc0.slice();
     const need = Math.max(0, required - accepted.length);
     if (need > 0) {
       accepted = accepted.concat(drawBountyWeighted(g, dayKey, need, accepted));
     }
     return {
       accepted: accepted,
-      done: rec.done.filter(function (id) { return accepted.indexOf(id) >= 0; }),
+      done: done.filter(function (id) { return accepted.indexOf(id) >= 0; }),
+      manual: manual.filter(function (id) { return accepted.indexOf(id) >= 0; }),
       mode: rec.mode || 'random'
     };
   }
@@ -1827,17 +2134,26 @@
     let filter = 'all';
 
     function clean(rec) {
-      /* 夾走唔存在或重複嘅懸賞 id；舊資料多過槽位數就截走 */
+      /* 夾走唔存在或重複嘅懸賞 id；舊資料多過槽位數就截走（優先保留已交付／自選必做） */
       const seen = {};
       let acc = (rec.accepted || []).filter(function (id) {
         if (!poolById[id] || seen[id]) return false;
         seen[id] = true;
         return true;
       });
-      if (acc.length > required) acc = acc.slice(0, required);
+      let done = (rec.done || []).filter(function (id) { return acc.indexOf(id) >= 0; });
+      let manual = (rec.manual || []).filter(function (id) { return acc.indexOf(id) >= 0; });
+      if (acc.length > required) {
+        const must = acc.filter(function (id) { return done.indexOf(id) >= 0 || manual.indexOf(id) >= 0; });
+        const rest = acc.filter(function (id) { return must.indexOf(id) < 0; });
+        acc = must.concat(rest).slice(0, required);
+        done = done.filter(function (id) { return acc.indexOf(id) >= 0; });
+        manual = manual.filter(function (id) { return acc.indexOf(id) >= 0; });
+      }
       return {
         accepted: acc,
-        done: (rec.done || []).filter(function (id) { return acc.indexOf(id) >= 0; }),
+        done: done,
+        manual: manual,
         mode: (rec.mode === 'random' || rec.mode === 'manual') ? rec.mode : ''
       };
     }
@@ -1857,14 +2173,18 @@
       return rec;
     }
 
-    /* 切換模式：保留已交付嘅槽位；未交付嘅會放走再按新模式處理 */
+    /* 切換模式：
+     *  - 切去自選：保留已交付 + 自選必做；放走隨機抽中而未交付嘅。
+     *  - 切去隨機：保留已交付 + 自選必做（唔會唔見！）；再用加權隨機補滿空槽。 */
     function setMode(next) {
       let rec = loadRecord();
       rec.mode = next;
       if (next === 'manual') {
         rec = clean({
-          accepted: rec.accepted.filter(function (id) { return rec.done.indexOf(id) >= 0; }),
-          done: rec.done, mode: 'manual'
+          accepted: rec.accepted.filter(function (id) {
+            return rec.done.indexOf(id) >= 0 || rec.manual.indexOf(id) >= 0;
+          }),
+          done: rec.done, manual: rec.manual, mode: 'manual'
         });
       } else {
         rec = clean(fillRandomBounty(rec, g, dayKey, required, true));
@@ -1902,7 +2222,10 @@
       });
       bar.appendChild(sw);
       if (mode === 'random') {
-        const rr = el('button', { type: 'button', class: 'qb-mode__reroll', text: '🎲 重抽未交付' });
+        const rr = el('button', {
+          type: 'button', class: 'qb-mode__reroll', text: '🎲 重抽未交付',
+          title: '只重抽隨機抽中而未交付嘅任務；自選接取嘅必做唔會被換走'
+        });
         rr.addEventListener('click', reroll);
         bar.appendChild(rr);
       }
@@ -1926,7 +2249,7 @@
         }),
         el('p', {
           class: 'qb-weight__hint',
-          text: '唔啱可以撳「🎲 重抽未交付」，或者切去「✋ 自選」自己長按揀；交付後先鎖定。'
+          text: '唔啱可以撳「🎲 重抽未交付」（只換走隨機抽中而未交付嘅）；或者切去「✋ 自選」長按揀任務——自選接取係必做，切返隨機或者重抽都會保留，唔會唔見；交付後先鎖定。'
         })
       ]);
     }
@@ -2016,7 +2339,12 @@
           el('div', { class: 'qb-slot__main' }, [
             el('div', { class: 'qb-slot__top' }, [
               el('span', { class: 'qb-tag', text: catLabel(it.cat) }),
-              !isDone ? el('span', { class: 'qb-slot__state', text: mode === 'random' ? '隨機抽中' : '進行中' }) : null
+              !isDone ? el('span', {
+                class: 'qb-slot__state',
+                text: mode === 'random'
+                  ? (rec.manual.indexOf(id) >= 0 ? '自選・必做' : '隨機抽中')
+                  : '進行中・必做'
+              }) : null
             ]),
             el('span', { class: 'daily__text', text: it.text })
           ]),
@@ -2108,6 +2436,8 @@
                 r.mode = 'manual';
                 if (r.accepted.length >= required) return;
                 if (r.accepted.indexOf(it.id) < 0) r.accepted.push(it.id);
+                if (!Array.isArray(r.manual)) r.manual = [];
+                if (r.manual.indexOf(it.id) < 0) r.manual.push(it.id);
                 writeBountyRecord(dayKey, clean(r));
                 paint();
               }
@@ -3186,6 +3516,7 @@
   function renderDailyTasks() {
     const box = document.getElementById('daily-tasks');
     if (!box || !D || !D.dailyTasks) return;
+    box.innerHTML = '';   /* 同步到遠端改動時可以安全重畫 */
 
     const cfg = D.dailyTasks;
     const wrap = el('div', { class: 'daily' });
@@ -3347,6 +3678,10 @@
     });
     paintSoundBtn();
 
+    const syncEl = el('span', {
+      class: 'qb-sync', role: 'status', 'aria-live': 'polite',
+      title: '任務進度會同步到 Study Room 雲端（跨裝置）'
+    });
     const head = el('div', { class: 'daily__head qb-head' });
     head.appendChild(el('div', { class: 'qb-head__top' }, [
       el('div', {}, [
@@ -3362,6 +3697,7 @@
           coinEl,
           el('span', { class: 'qb__wallet-label', text: cfg.walletLabel || '金幣' })
         ]),
+        syncEl,
         soundBtn
       ])
     ]));
@@ -3397,6 +3733,7 @@
     refreshWallet();
     paintXp(readXp());
     box.appendChild(wrap);
+    paintTaskSyncStatus();
   }
 
   /* ── 啟動 ─────────────────────────────────────────────────────────────── */
@@ -3410,6 +3747,7 @@
       const cfg = (D && D.studyRoom) || { title: 'Study Room' };
       renderHeader(cfg, 'study.html', '← 回到溫習');
       renderDailyTasks();
+      setupTaskSync();
     } else if (PAGE === 'rest') {
       const cfg = (D && D.rest) || { title: '休息區' };
       renderHeader(cfg, 'study.html', '← 回到溫習');

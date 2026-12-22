@@ -76,10 +76,11 @@ if (!MOCK && !VISION_KEY) {
   process.exit(2);
 }
 
-const SYSTEM_PROMPT = `你係一個「自訂任務」相片紀錄員。用戶只會上傳相片，冇任何文字輸入。
+const SYSTEM_PROMPT = `你係一個「自訂任務」相片紀錄員。用戶會上傳相片，並可能附上一段可選嘅打字說明（note）；說明可以留空。
 請睇相片，判斷用戶喺呢張相入面實際做咗咩工作／行為（例如：溫習、做練習、寫程式、做運動、煮飯、打機、整理、閱讀、繪畫、外出等）。
 規則：
-- 只根據相片睇到嘅證據描述，唔好作故仔；睇唔清就照實講「相片顯示…（細節未能確定）」。
+- 如果用戶有提供說明，要一併參考（說明係用戶自己講嘅，但相片先係主要證據；兩者有出入就照相片講）。
+- 只根據相片同說明睇到嘅證據描述，唔好作故仔；睇唔清就照實講「相片顯示…（細節未能確定）」。
 - 用繁體中文，以第一身視角寫成簡潔紀錄，1 至 3 句（約 30–120 字）。
 - 加入具體可見線索（科目、題目、軟件、器材、食物、地點類型等），但唔好抄錄敏感個人資料（姓名、電話、地址、身份證號碼、完整電郵）。
 - 只輸出一個 JSON 物件，唔好加 markdown code fence 或任何前後文字：
@@ -128,8 +129,10 @@ function normalize(result) {
   return { text, tags, activity: activity || null, confidence };
 }
 
-async function callVision(jpegBuf) {
+async function callVision(jpegBuf, note) {
   const dataUrl = 'data:image/jpeg;base64,' + jpegBuf.toString('base64');
+  const userText = '請睇呢張相，判斷我今次做咗咩，並按指定 JSON 格式輸出紀錄。' +
+    (note ? '\n用戶附上嘅可選說明：' + note : '');
   const body = {
     model: VISION_MODEL,
     temperature: 0.2,
@@ -140,7 +143,7 @@ async function callVision(jpegBuf) {
       {
         role: 'user',
         content: [
-          { type: 'text', text: '請睇呢張相，判斷我今次做咗咩，並按指定 JSON 格式輸出紀錄。' },
+          { type: 'text', text: userText },
           { type: 'image_url', image_url: { url: dataUrl } }
         ]
       }
@@ -204,7 +207,7 @@ async function main() {
         result = { text: '【Mock 掃描測試】相片顯示一個純色測試畫面，用嚟驗證上傳、辨識同紀錄流程。', tags: ['測試'], activity: '測試', confidence: 0.1 };
         rawContent = JSON.stringify(result);
       } else {
-        const v = await callVision(img.buf);
+        const v = await callVision(img.buf, it.note || '');
         result = v.parsed; rawContent = v.rawContent;
       }
       if (!result.text) throw new Error('模型輸出冇文字');

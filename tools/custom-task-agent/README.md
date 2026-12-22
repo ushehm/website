@@ -31,7 +31,7 @@
 ## 2. 架構
 
 ```
-[上傳頁（待建）]  零輸入：揀／影相 → 前端 canvas 壓縮 JPEG → POST /proofs/upload
+[上傳頁 custom-task.html]  極簡：揀／影相（可選打字說明 X-Proof-Note）→ 前端 canvas 壓縮 JPEG → POST /proofs/upload
         │  Authorization: Bearer <StudySync token>
         ▼
 study-room-sync Worker ← api/worker.js（已部署）
@@ -61,10 +61,10 @@ Base URL：`https://study-room-sync.ciall0.workers.dev`
 
 | Method | Path | Auth | 說明 |
 | :-- | :-- | :-- | :-- |
-| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。回傳 `201 { ok, id, key, date, at, size }` |
-| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date }] }` |
+| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）。回傳 `201 { ok, id, key, date, at, size, note }` |
+| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note }] }`（`note` 係用戶可選打字說明，冇就 `''`） |
 | GET | `/proofs/image?key=<temp-proofs/...>` | 兩者皆可 | 取相片 bytes（`image/jpeg`，`Cache-Control: no-store`） |
-| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/` → **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
+| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`，冇就 null）→ **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
 | GET | `/records?limit=100&date=YYYY-MM-DD` | 兩者皆可 | 文字紀錄，新至舊。`{ ok, count, records:[{...,"key":"records/..."}] }`（最多 500 條） |
 | DELETE | `/records?id=<recordId>` | 兩者皆可 | 刪除一條紀錄（recordId = record.id = proofId） |
 
@@ -104,6 +104,7 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
   "activity": "學習",
   "confidence": 0.85,
   "model": "hy4",
+  "userNote": "今日做咗數學練習第 3 課（可選打字說明；冇就 null）",
   "proofKey": "temp-proofs/2026-12-22/221708-pmxysfgw2ecb837.jpg",
   "proof": { "size": 241, "uploadedAt": "2026-12-22T14:17:08.162Z", "date": "2026-12-22" },
   "imageDeletedAt": "2026-12-22T14:17:30.000Z"
@@ -120,8 +121,8 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
 | 檔案 | 用途 |
 | :-- | :-- |
 | `smoke-test.mjs` | 端到端驗證 API：上傳 → pending → 取圖 → 提交 → 相片刪除 → 讀紀錄 → 重試冪等 → 刪紀錄 → 確認 Agent token 唔可以讀 `/data`。**已跑過全 PASS** |
-| `scan.mjs` | 模式 B：一次過掃 pending、call OpenAI 兼容看圖模型、寫紀錄、刪相。支援 `--limit N`、`--dry-run`（只辨識唔提交）、`--mock`（假文字測試 pipeline） |
-| `pull.mjs` | 模式 A 第一步：清空 `.work/inbox/`，下載 pending 相片，寫 `.work/manifest.json`（`id`、`key`、本機路徑） |
+| `scan.mjs` | 模式 B：一次過掃 pending、call OpenAI 兼容看圖模型、寫紀錄、刪相（會把 `pending[].note` 可選說明加入 prompt）。支援 `--limit N`、`--dry-run`（只辨識唔提交）、`--mock`（假文字測試 pipeline） |
+| `pull.mjs` | 模式 A 第一步：清空 `.work/inbox/`，下載 pending 相片，寫 `.work/manifest.json`（`id`、`key`、`note` 可選說明、本機路徑） |
 | `submit.mjs` | 模式 A 第二步：用 `--file results.json` 批量提交，或 `--id ... --text ...` 單張提交；成功後刪本機暫存相 |
 | `.env.example` | 設定範本（`VISION_API_KEY`、`VISION_API_BASE`、`VISION_MODEL=hy4`、`SCAN_LIMIT` 等） |
 | `.env` | 本機實際設定（已 gitignore；`VISION_API_KEY` 留空，等用家填） |
@@ -177,7 +178,10 @@ node tools/custom-task-agent/submit.mjs --file tools/custom-task-agent/.work/res
 
 ## 5. 待其他 Agent 接手嘅工作
 
-### A. 極簡上傳頁（核心要求：零輸入）
+### A. 極簡上傳頁（已完成：custom-task.html，可選打字說明）
+
+> 2026-12-22 已上線：`custom-task.html` + `custom-task.js`；有可選「打字說明」textarea（留空 OK），
+> 上傳時有寫就加 header `X-Proof-Note`。以下保留原本規劃作參考。
 
 - 新增獨立頁（建議 `custom-task.html` + `custom-task.js`），入口放喺 `study-room.html` 或
   `study.html` 嘅卡片區（跟現有 `workspace.html` / `rest.html` 風格）。

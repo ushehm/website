@@ -11,12 +11,12 @@
 <!--
   自訂任務（獨立分頁 custom-task.html）
   ----------------------------------------------------------------------------
-  零輸入上傳頁＋文字紀錄時間線（custom-task.js）。
+  極簡上傳頁（可選打字說明）＋文字紀錄時間線（custom-task.js）。
   頁首／頁尾由 study.js（data-study-page="custom" 分支）產生。
   上載相片憑證 → Worker POST /proofs/upload（暫存 temp-proofs/，3 日到期）；
   AI 背景辨識後經 POST /proofs/recognize 寫入 records/ 並即時刪除相片。
   需要先喺 Study Room 登入同步（Authorization: Bearer token）。
-  頁面上唔會有文字輸入框：唯一互動係影相／揀相／拖放／重新整理／刪除紀錄。
+  頁面上只有一個可選「打字說明」textarea（留空都得）；冇其他文字輸入。
 -->
 
 <link rel="icon" href="images/favicon.ico">

@@ -496,6 +496,24 @@
 
     const logs = await loadLog();
     renderLog(logs);
+
+    /* 由其他分頁／裝置同步返嚟：切返分頁或者雲端登入狀態變更時重新拉打卡紀錄 */
+    let refreshTimer = null;
+    function scheduleRefresh() {
+      if (!SYNC || typeof SYNC.isLoggedIn !== 'function' || !SYNC.isLoggedIn()) return;
+      if (document.hidden) return;
+      clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(async function () {
+        if (document.hidden || !SYNC.isLoggedIn()) return;
+        const fresh = await loadLog();
+        renderLog(fresh);
+      }, 220);
+    }
+    window.addEventListener('focus', scheduleRefresh);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) scheduleRefresh(); });
+    document.addEventListener('ciallo:studysync-changed', function (ev) {
+      if (ev && ev.detail && ev.detail.loggedIn) scheduleRefresh();
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

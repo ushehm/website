@@ -5214,3 +5214,45 @@ body.is-qb-modal { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .ct-btn, .ct-drop { transition: none; }
 }
+
+/* ── 任務欄 v6：跨裝置雲端同步狀態、可選打字說明 ───────────────────────── */
+.qb-sync {
+  display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .5);
+  font-size: .7rem; font-weight: 700; color: var(--text-dim); white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.qb-sync.is-ok { border-color: rgba(164, 208, 7, .42); background: rgba(164, 208, 7, .07); color: #c9f16a; }
+.qb-sync.is-syncing { border-color: rgba(102, 192, 244, .45); color: var(--accent); }
+.qb-sync.is-error { border-color: rgba(224, 92, 92, .45); color: #ff9b9b; }
+
+.ct-note { margin: 0 0 12px; display: flex; flex-direction: column; gap: 5px; }
+.ct-note__head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.ct-note__label { font-size: .76rem; font-weight: 700; color: var(--text); }
+.ct-note__count { font-size: .66rem; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.ct-note__area {
+  width: 100%; min-height: 62px; resize: vertical;
+  padding: 9px 11px; border-radius: 10px;
+  border: 1px solid var(--border); background: rgba(8, 13, 21, .55);
+  color: var(--text-bright); font-family: inherit; font-size: .82rem; line-height: 1.55;
+  transition: border-color .18s, box-shadow .18s;
+}
+.ct-note__area::placeholder { color: var(--text-dim); opacity: .85; }
+.ct-note__area:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(102, 192, 244, .22); }
+
+.ct-pendrow__note {
+  flex: 1 1 100%; font-size: .7rem; line-height: 1.5;
+  color: var(--text); overflow-wrap: anywhere;
+}
+.ct-rec__usernote {
+  margin: 8px 0 0; padding: 6px 9px;
+  border-left: 2px solid rgba(102, 192, 244, .6);
+  background: rgba(102, 192, 244, .06); border-radius: 0 8px 8px 0;
+  font-size: .78rem; line-height: 1.6; color: var(--text); overflow-wrap: anywhere;
+}
+.ct-rec__usernote-k { font-weight: 800; color: var(--accent); margin-right: 4px; }
+
+@media (max-width: 640px) {
+  .qb-sync { font-size: .66rem; padding: 4px 9px; }
+  .ct-note__area { font-size: .8rem; }
+}

@@ -46,6 +46,7 @@ const FAIL_PREFIX = 'study-room/_fails/';
 const PROOF_PREFIX = 'temp-proofs/';
 const RECORD_PREFIX = 'records/';
 const MAX_PROOF_BYTES = 2 * 1024 * 1024;
+const MAX_PROOF_NOTE = 200; /* 可選打字說明（header X-Proof-Note，URL-encoded） */
 
 /* 香港時間拆件（只用日期／時間字串，唔受伺服器時區影響） */
 function hkParts(ts) {
@@ -125,16 +126,27 @@ async function handleProofUpload(request, env, cors) {
     return json({ error: '檔案唔係有效 JPEG' }, 415, cors);
   }
 
+  /* 可選打字說明：header X-Proof-Note 傳 URL-encoded UTF-8，最多 200 字 */
+  let note = '';
+  const rawNote = request.headers.get('X-Proof-Note') || '';
+  if (rawNote) {
+    try { note = cleanText(decodeURIComponent(rawNote), MAX_PROOF_NOTE); }
+    catch (e) { note = cleanText(rawNote, MAX_PROOF_NOTE); }
+  }
+
   const now = Date.now();
   const hk = hkParts(now);
   const proofId = 'p' + now.toString(36) + randomHex(3);
   const key = PROOF_PREFIX + hk.date + '/' + hk.hm + '-' + proofId + '.jpg';
+  const meta = { proofId: proofId, uploadedAt: new Date(now).toISOString(), date: hk.date };
+  if (note) meta.note = note;
   await env.STUDY_DATA.put(key, buf, {
     httpMetadata: { contentType: 'image/jpeg', cacheControl: 'no-store' },
-    customMetadata: { proofId: proofId, uploadedAt: new Date(now).toISOString(), date: hk.date }
+    customMetadata: meta
   });
   return json({
-    ok: true, id: proofId, key: key, date: hk.date, at: new Date(now).toISOString(), size: buf.byteLength
+    ok: true, id: proofId, key: key, date: hk.date, at: new Date(now).toISOString(), size: buf.byteLength,
+    note: note || null
   }, 201, cors);
 }
 
@@ -151,7 +163,8 @@ async function handleProofPending(env, cors, url) {
       size: o.size,
       uploaded: o.uploaded ? o.uploaded.toISOString() : null,
       uploadedAt: meta.uploadedAt || null,
-      date: meta.date || null
+      date: meta.date || null,
+      note: meta.note || ''
     };
   });
   return json({ ok: true, count: items.length, total: objs.length, items: items }, 200, cors);
@@ -227,6 +240,7 @@ async function handleProofRecognize(request, env, cors) {
     activity: activity,
     confidence: confidence,
     model: model,
+    userNote: cleanText(meta.note, MAX_PROOF_NOTE) || null,
     proofKey: proofKey,
     proof: {
       size: head.size,
@@ -476,7 +490,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': allowOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Token',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Token, X-Proof-Note',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };
@@ -569,7 +583,7 @@ export default {
     }
 
     /* 通用 /store：只允許白名單 key（比英文專區存進度）*/
-    const ALLOWED_KEYS = ['english/progress.json'];
+    const ALLOWED_KEYS = ['english/progress.json', 'study/tasks.json'];
     if (url.pathname === '/store') {
       const key = url.searchParams.get('key') || '';
       if (ALLOWED_KEYS.indexOf(key) === -1) {
@@ -586,7 +600,8 @@ export default {
         let body;
         try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, cors); }
         const text = JSON.stringify(body);
-        if (text.length > 1000000) return json({ error: 'Too large' }, 413, cors);
+        const maxLen = key === 'study/tasks.json' ? 5000000 : 1000000;
+        if (text.length > maxLen) return json({ error: 'Too large' }, 413, cors);
         await env.STUDY_DATA.put(key, text, { httpMetadata: { contentType: 'application/json' } });
         return json({ ok: true }, 200, cors);
       }

@@ -29,6 +29,12 @@
     try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* 忽略 */ }
   }
 
+  /* 通知其他模組（例如任務欄雲端同步）登入狀態改變 */
+  function emitAuthChange(loggedIn) {
+    try { document.dispatchEvent(new CustomEvent('ciallo:studysync-changed', { detail: { loggedIn: !!loggedIn } })); }
+    catch (e) { /* 忽略 */ }
+  }
+
   async function req(path, options) {
     if (!API) return { ok: false, error: '未設定同步 API 網址' };
     const opts = Object.assign({}, options || {});
@@ -63,10 +69,11 @@
       if (!r.ok) return r;
       if (!r.token) return { ok: false, error: '伺服器沒有回傳 token' };
       setToken(r.token);
+      emitAuthChange(true);
       return { ok: true };
     },
 
-    logout: function () { clearToken(); },
+    logout: function () { clearToken(); emitAuthChange(false); },
 
     fetchLog: async function () {
       const r = await req('/data', { method: 'GET' });

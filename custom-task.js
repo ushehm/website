@@ -1,5 +1,5 @@
 /* ============================================================================
- *  custom-task.js — 自訂任務：零輸入相片上載 + 文字紀錄時間線
+ *  custom-task.js — 自訂任務：極簡相片上載（可選打字說明）+ 文字紀錄時間線
  * ----------------------------------------------------------------------------
  *  只喺 custom-task.html 載入（<body data-study-page="custom">）。
  *  頁首／頁尾由 study.js 產生；呢個檔案負責 #custom-task-app：
@@ -7,7 +7,8 @@
  *    2. 影相／揀相／拖放 → 前端 canvas 壓縮 JPEG ≤1600px、<2MB → POST /proofs/upload
  *    3. 待 AI 辨識清單（GET /proofs/pending）
  *    4. 文字紀錄時間線（GET /records、DELETE /records?id=）
- *  頁面上冇任何文字輸入框（唯一輸入係隱藏 file input）。
+ *  唯一文字輸入係可選「打字說明」textarea（#ct-note，≤200 字，留空照上傳）；
+ *  有寫就加 header X-Proof-Note（URL-encoded）畀 Worker 存喺相片 metadata。
  *  所有文字用 textContent 插入，唔用 innerHTML 塞紀錄內容。
  * ========================================================================== */
 (function () {
@@ -22,6 +23,7 @@
   const MAX_INPUT = 25 * 1024 * 1024;     /* 原始檔上限（壓縮前） */
   const MAX_SIDE = 1600;                  /* 壓縮後最長邊 */
   const PENDING_SHOW = 8;                 /* 待辨識清單最多顯示幾行 */
+  const MAX_NOTE = 200;                   /* 可選打字說明上限（Worker 亦會再截） */
 
   const root = document.getElementById('custom-task-app');
   if (!root) return;
@@ -187,14 +189,16 @@
     return '處理相片失敗，請再試。';
   }
 
-  async function uploadProof(blob) {
+  async function uploadProof(blob, note) {
     const token = getToken();
     if (!token) return { ok: false, auth: true, error: '請先去 Study Room 登入同步，返嚟再上載。' };
+    const headers = { 'Content-Type': 'image/jpeg', 'Authorization': 'Bearer ' + token };
+    if (note) headers['X-Proof-Note'] = encodeURIComponent(note);
     let res;
     try {
       res = await fetch(API + '/proofs/upload', {
         method: 'POST',
-        headers: { 'Content-Type': 'image/jpeg', 'Authorization': 'Bearer ' + token },
+        headers: headers,
         body: blob
       });
     } catch (e) {
@@ -231,7 +235,25 @@
       el('span', { 'aria-hidden': 'true', text: '📷' }),
       el('span', { text: '上載相片憑證' })
     ]),
-    el('p', { class: 'ct-card__desc', text: '影低你而家做緊嘅嘢，唔使打字：揀相／影相之後自動壓縮上傳，AI 會喺背景辨識。相片辨識完即刪，唔會保留。' })
+    el('p', { class: 'ct-card__desc', text: '影低你而家做緊嘅嘢；可以揀打幾句說明（唔打都得）。揀相／影相之後自動壓縮上傳，AI 會喺背景辨識。相片辨識完即刪，唔會保留。' })
+  ]));
+
+  /* 可選打字說明：可以留空，AI 會自己睇相；有寫就一齊送去畀 AI 參考，並顯示喺紀錄 */
+  const noteInput = el('textarea', {
+    class: 'ct-note__area', id: 'ct-note', rows: '2', maxlength: String(MAX_NOTE),
+    placeholder: '可選：打幾句說明今次做咗咩（例如：做咗邊份練習／睇咗邊章）… 唔打都得，AI 會自己睇相',
+    'aria-label': '可選打字說明'
+  });
+  const noteCount = el('span', { class: 'ct-note__count', 'aria-hidden': 'true', text: '0 / ' + MAX_NOTE });
+  noteInput.addEventListener('input', function () {
+    noteCount.textContent = noteInput.value.length + ' / ' + MAX_NOTE;
+  });
+  uploadCard.appendChild(el('div', { class: 'ct-note' }, [
+    el('div', { class: 'ct-note__head' }, [
+      el('label', { class: 'ct-note__label', 'for': 'ct-note', text: '打字說明（可選）' }),
+      noteCount
+    ]),
+    noteInput
   ]));
 
   const camInput = el('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'ct-file', id: 'ct-cam-input', tabindex: '-1', 'aria-hidden': 'true' });
@@ -379,6 +401,7 @@
   function handleFile(file) {
     if (!file || uploading) return;
     const seq = ++uploadSeq;
+    const note = (noteInput.value || '').trim().slice(0, MAX_NOTE);
     if (!canUpload()) {
       setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。');
       return;
@@ -402,16 +425,18 @@
       try {
         const out = await compressImage(file);
         if (seq !== uploadSeq) return;
-        previewMeta.textContent = '壓縮後：' + out.width + '×' + out.height + ' · ' + fmtSize(out.blob.size) + ' · JPEG';
+        previewMeta.textContent = '壓縮後：' + out.width + '×' + out.height + ' · ' + fmtSize(out.blob.size) + ' · JPEG' + (note ? ' · 附說明' : '');
         setStatus('busy', '上傳緊相片…');
-        const r = await uploadProof(out.blob);
+        const r = await uploadProof(out.blob, note);
         if (seq !== uploadSeq) return;
         if (!r.ok) {
           if (r.auth) { authError = true; renderAuth(); loadPending(); loadRecords(); }
           setStatus('err', r.error || '上傳失敗，請再試。');
           return;
         }
-        setStatus('ok', '已上傳！AI 會自動辨識，之後喺下面「文字紀錄」睇到結果。');
+        setStatus('ok', '已上傳' + (note ? '（已附上打字說明）' : '') + '！AI 會自動辨識，之後喺下面「文字紀錄」睇到結果。');
+        noteInput.value = '';
+        noteCount.textContent = '0 / ' + MAX_NOTE;
         await Promise.all([loadPending(), loadRecords()]);
         setTimeout(function () {
           if (seq === uploadSeq && !uploading) clearPreview();
@@ -459,12 +484,15 @@
     const ul = el('ul', { class: 'ct-pendlist' });
     items.slice(0, PENDING_SHOW).forEach(function (it) {
       const when = hkDateTime(it.uploadedAt || it.uploaded);
-      ul.appendChild(el('li', { class: 'ct-pendrow' }, [
+      const row = el('li', { class: 'ct-pendrow' }, [
         el('span', { class: 'ct-pendrow__dot', 'aria-hidden': 'true', text: '📷' }),
         el('span', { class: 'ct-pendrow__time', text: when || '剛剛上載' }),
         el('span', { class: 'ct-pendrow__size', text: fmtSize(it.size) }),
         el('span', { class: 'ct-pendrow__state', text: '等 AI 辨識' })
-      ]));
+      ]);
+      const rowNote = typeof it.note === 'string' ? it.note.trim() : '';
+      if (rowNote) row.appendChild(el('span', { class: 'ct-pendrow__note', text: '📝 ' + rowNote }));
+      ul.appendChild(row);
     });
     pendingBody.appendChild(ul);
     if (items.length > PENDING_SHOW) {
@@ -489,6 +517,12 @@
     ]);
     li.appendChild(head);
     li.appendChild(el('p', { class: 'ct-rec__text', text: rec.text || '' }));
+    if (rec.userNote) {
+      li.appendChild(el('p', { class: 'ct-rec__usernote' }, [
+        el('span', { class: 'ct-rec__usernote-k', text: '📝 你嘅說明：' }),
+        el('span', { text: String(rec.userNote) })
+      ]));
+    }
     const tags = Array.isArray(rec.tags) ? rec.tags.filter(function (t) { return typeof t === 'string' && t; }) : [];
     if (tags.length) {
       const tagBox = el('div', { class: 'ct-rec__tags' });
