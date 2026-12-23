@@ -8,13 +8,12 @@ workers_dev = true
 # 2) 將輸出嘅 id 貼落下面（binding 名一定要係 GATE_KV，同 worker.js 一致）
 [[kv_namespaces]]
 binding = "GATE_KV"
-id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+id = "a8f0ec702e294612b47c1ec61f7ffeac"
 
 # ── 非機密變數 ───────────────────────────────────────────────────────────────
 [vars]
 # 只允許你嘅網站 origin 呼叫 /api/*（逗號分隔，唔好加結尾斜線）
 # 如果將來放喺 GitHub Pages，加埋 https://<你的帳號>.github.io
-ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"
 
 REQUEST_TTL_SEC = "3600"       # 申請 pending 有效期（秒；最少 300）
 APPROVAL_TTL_SEC = "3600"      # Telegram 批准／拒絕連結有效期（秒）
