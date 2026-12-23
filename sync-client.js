@@ -7,6 +7,7 @@
  *    logout()
  *    fetchLog()         → { ok, logs, error, updatedAt }
  *    saveLog(logs)      → { ok, error }
+ *    fetchRecords(date) → { ok, records, error }（自訂任務文字紀錄，可選日期）
  *
  *  token 存 localStorage（只存 token，唔存密碼）。
  *  API base URL 由 data.js 的 studyRoom.syncApiUrl 設定。
@@ -87,6 +88,14 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ logs: logs })
       });
+    },
+
+    /* 自訂任務文字紀錄（可按日期 YYYY-MM-DD 篩選；需要登入 token）*/
+    fetchRecords: async function (date) {
+      const q = '?limit=500' + (date ? '&date=' + encodeURIComponent(date) : '');
+      const r = await req('/records' + q, { method: 'GET' });
+      if (!r.ok) return r;
+      return { ok: true, records: Array.isArray(r.records) ? r.records : [] };
     },
 
     /* 通用 key-value 存取（白名單 key）*/

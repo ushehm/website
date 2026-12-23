@@ -673,7 +673,11 @@
 
   function writeTaskStore(obj) {
     const ok = writeTaskStoreRaw(obj);
-    if (ok) scheduleTaskSyncPush();
+    if (ok) {
+      scheduleTaskSyncPush();
+      /* 通知其他模組（例如 Study Room 每日詳情嘅「當日完成任務」）任務資料已改 */
+      try { document.dispatchEvent(new CustomEvent('ciallo:tasks-updated')); } catch (e) { /* ignore */ }
+    }
     return ok;
   }
 

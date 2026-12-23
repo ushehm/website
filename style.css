@@ -2513,22 +2513,48 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   border-bottom: 1px solid var(--border);
 }
 
-.mtn__bar {
+/* 每根柱後面係一個全高按鈕，方便撳（包括冇紀錄嘅日子）*/
+.mtn__col {
   position: relative;
   flex: 1;
-  min-width: 3px;
+  min-width: 4px;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.mtn__col:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 3px; }
+
+.mtn__bar {
+  position: relative;
+  display: block;
+  width: 100%;
   height: var(--h);
   border-radius: 3px 3px 0 0;
   background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 100%);
   animation: mtnRise .6s ease both;
   transform-origin: bottom;
+  transition: filter .15s ease;
 }
+
+.mtn__col:hover .mtn__bar:not(.is-empty) { filter: brightness(1.25); }
 
 .mtn__bar.is-empty {
   height: 2px;
   background: var(--border);
   animation: none;
 }
+
+.mtn__col.is-selected .mtn__bar {
+  background: linear-gradient(180deg, var(--gold), #c98f1a);
+  box-shadow: 0 0 10px rgba(245, 197, 66, .3);
+}
+.mtn__col.is-selected .mtn__bar.is-empty { background: var(--gold); }
+.mtn__col.is-selected .mtn__cap { color: var(--gold); }
 
 .mtn__cap {
   position: absolute;
@@ -2538,6 +2564,7 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   font-size: 9px;
   color: var(--text-dim);
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 
 .mtn__labels {
@@ -2658,20 +2685,327 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 
 .focus__clear:hover { background: rgba(224, 92, 92, .12); }
 
+/* ── 每日詳情（打卡紀錄）────────────────────────────────────────────── */
+.day {
+  margin: 14px 0;
+  padding: 14px 16px 16px;
+  background: rgba(13, 20, 32, .55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.day:focus { outline: none; }
+
+.day__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.day__kicker {
+  margin: 0 0 2px;
+  font-size: .66rem;
+  letter-spacing: .16em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.day__date {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 1.08rem;
+  color: var(--text-bright);
+}
+.day__rel {
+  padding: 1px 8px;
+  font-size: .68rem;
+  font-weight: 700;
+  color: #0e1621;
+  background: var(--gold);
+  border-radius: 999px;
+}
+.day__nav { display: flex; gap: 6px; flex: none; }
+.day__navbtn {
+  font: inherit;
+  font-size: .76rem;
+  padding: 4px 10px;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.day__navbtn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+.day__navbtn:disabled { opacity: .35; cursor: not-allowed; }
+.day__navbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.day__summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+.day__cell {
+  padding: 8px 6px;
+  text-align: center;
+  background: rgba(23, 29, 37, .8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.day__cell-label { display: block; font-size: .66rem; color: var(--text-dim); margin-bottom: 2px; }
+.day__cell-value { display: block; font-size: .86rem; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.day-sec { margin-top: 14px; }
+.day-sec + .day-sec { padding-top: 12px; border-top: 1px dashed var(--border); }
+.day-sec__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 8px;
+  font-size: .86rem;
+  color: var(--text-bright);
+}
+.day-sec__meta { font-size: .72rem; font-weight: 400; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.day-empty { margin: 0; font-size: .78rem; color: var(--text-dim); }
+.day-err { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .78rem; color: var(--danger); }
+.day-retry {
+  font: inherit;
+  font-size: .72rem;
+  padding: 3px 10px;
+  color: var(--accent);
+  background: transparent;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+/* 科目時間分佈 */
+.day-subs { display: grid; gap: 5px; margin-bottom: 10px; }
+.day-sub { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: .78rem; }
+.day-sub__name { color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day-sub__track { height: 8px; background: rgba(255, 255, 255, .06); border-radius: 999px; overflow: hidden; }
+.day-sub__fill { display: block; height: 100%; border-radius: 999px; min-width: 4px; }
+.day-sub__val { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* 逐節時間線 */
+.day-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.day-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 8px 10px;
+  background: rgba(23, 29, 37, .8);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent-2);
+  border-radius: var(--radius);
+  font-size: .82rem;
+}
+.day-row.is-task { border-left-color: var(--gold); }
+.day-row__time { color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day-row__main { flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.day-row__subject { color: var(--text-bright); font-weight: 600; }
+.day-tag {
+  padding: 1px 7px;
+  font-size: .68rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  background: rgba(13, 20, 32, .6);
+  overflow-wrap: anywhere;
+}
+.day-tag--task { color: var(--gold); border-color: rgba(245, 197, 66, .4); background: rgba(245, 197, 66, .08); }
+.day-tag--timer { color: var(--accent); border-color: rgba(102, 192, 244, .35); background: rgba(102, 192, 244, .07); }
+.day-row__dur { color: var(--green-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.day-row__del {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font: inherit;
+  font-size: .78rem;
+  line-height: 1;
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.day-row__del:hover,
+.day-row__del:focus-visible {
+  color: var(--danger);
+  border-color: rgba(224, 92, 92, .5);
+  background: rgba(224, 92, 92, .1);
+  outline: none;
+}
+
+/* 當日完成任務 */
+.day-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+.day-task {
+  padding: 8px 10px;
+  background: rgba(23, 29, 37, .8);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: .82rem;
+}
+.day-task__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.day-task__time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.day-task__title { flex: 1 1 12em; min-width: 0; color: var(--text-bright); font-weight: 600; overflow-wrap: anywhere; }
+.day-chip {
+  padding: 1px 7px;
+  font-size: .66rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: rgba(13, 20, 32, .6);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.day-chip--bounty { color: var(--gold); border-color: rgba(245, 197, 66, .4); }
+.day-chip--side { color: #9be6c8; border-color: rgba(77, 208, 177, .4); }
+.day-chip--weekly { color: var(--accent); border-color: rgba(102, 192, 244, .4); }
+.day-task__n { color: var(--text); font-variant-numeric: tabular-nums; }
+.day-task__xp { color: var(--green-2); font-weight: 700; white-space: nowrap; }
+.day-task__coin { color: var(--gold); font-weight: 700; white-space: nowrap; }
+.day-task__note { margin: 4px 0 0; font-size: .78rem; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
+.day-task__note--muted { color: var(--text-dim); }
+
+/* 自訂任務文字紀錄 */
+.day-crecs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.day-crec {
+  padding: 8px 10px;
+  background: rgba(23, 29, 37, .8);
+  border: 1px solid var(--border);
+  border-left: 3px solid #ba9bf0;
+  border-radius: var(--radius);
+  font-size: .82rem;
+}
+.day-crec__head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 4px; }
+.day-crec__time { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.day-crec__tag { color: #d9c7ff; font-weight: 600; }
+.day-crec__note { margin: 0 0 4px; color: var(--gold); font-size: .8rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.day-crec__note-k { color: var(--text-dim); }
+.day-crec__text { margin: 0; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.day-crec__text.is-clamped { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.day-crec__more {
+  margin-top: 4px;
+  padding: 0;
+  font: inherit;
+  font-size: .74rem;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+/* 每日列表 */
+.day-list { margin-top: 16px; }
+.day-list__title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: .9rem;
+  color: var(--text-bright);
+}
+.day-list__title small { font-size: .72rem; font-weight: 400; color: var(--text-dim); }
+.day-list__rows { display: grid; gap: 5px; }
+.dayrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  width: 100%;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: .84rem;
+  text-align: left;
+  color: var(--text);
+  background: rgba(13, 20, 32, .55);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.dayrow:hover { border-color: var(--accent-2); background: rgba(23, 29, 37, .85); }
+.dayrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dayrow.is-selected { border-color: var(--gold); background: rgba(245, 197, 66, .07); }
+.dayrow__date { display: inline-flex; align-items: baseline; gap: 5px; min-width: 5.2em; color: var(--text-bright); }
+.dayrow__date strong { font-variant-numeric: tabular-nums; }
+.dayrow__date small { font-size: .7rem; color: var(--text-dim); }
+.dayrow__rel {
+  padding: 1px 7px;
+  font-size: .66rem;
+  font-weight: 700;
+  color: #0e1621;
+  background: var(--gold);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.dayrow__chips { flex: 1 1 10em; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.dayrow__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  font-size: .68rem;
+  color: var(--text-dim);
+  background: rgba(23, 29, 37, .8);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.dayrow__chip i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+.dayrow__chip--task { color: var(--gold); border-color: rgba(245, 197, 66, .35); }
+.dayrow__meta { font-size: .72rem; color: var(--text-dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dayrow__dur { color: var(--green-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dayrow__caret { color: var(--text-dim); font-size: .95rem; line-height: 1; }
+.dayrow.is-selected .dayrow__caret { color: var(--gold); }
+
+.day-list__more {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 7px 12px;
+  font: inherit;
+  font-size: .78rem;
+  color: var(--accent);
+  background: transparent;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.day-list__more:hover { border-color: var(--accent); background: rgba(102, 192, 244, .06); }
+
 @media (max-width: 640px) {
   .focus__visual { grid-template-columns: 1fr; }
   .streak__svg { width: 92px; height: 92px; }
+  .day { padding: 12px; }
+  .day__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 520px) {
   .focus__stats { grid-template-columns: 1fr; }
   .focus__log-item { flex-wrap: wrap; gap: 4px 10px; }
   .mtn__cap { display: none; }
+  .day-sub { grid-template-columns: 5.4em minmax(0, 1fr) auto; }
+  .dayrow__meta { display: none; }
+  /* 窄螢幕：日期／時長留喺第一行，科目 chips 自己落第二行 */
+  .dayrow__chips { order: 5; flex: 1 1 100%; }
+  .dayrow__dur { margin-left: auto; }
+  .day__navbtn { padding: 4px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mtn__bar { animation: none; }
   .streak__fill { transition: none; }
+  .day-sub__fill { transition: none; }
 }
 
 /* 任務清單 */
