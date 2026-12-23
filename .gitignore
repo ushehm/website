@@ -34,6 +34,8 @@ api/.wrangler/
 # 本機秘密：自訂任務 Agent token（AGENT_TOKEN）、AI API key 等，絕對唔入 git
 .dev.vars
 api/.dev.vars
+link-gate/.dev.vars
+link-gate/.wrangler/
 tools/custom-task-agent/.env
 tools/custom-task-agent/.dev.vars
 tools/custom-task-agent/.work/

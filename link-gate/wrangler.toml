@@ -1,0 +1,30 @@
+name = "link-gate"
+main = "worker.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+
+# ── KV namespace ─────────────────────────────────────────────────────────────
+# 1) 先建立：npx wrangler kv namespace create GATE_KV
+# 2) 將輸出嘅 id 貼落下面（binding 名一定要係 GATE_KV，同 worker.js 一致）
+[[kv_namespaces]]
+binding = "GATE_KV"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+# ── 非機密變數 ───────────────────────────────────────────────────────────────
+[vars]
+# 只允許你嘅網站 origin 呼叫 /api/*（逗號分隔，唔好加結尾斜線）
+# 如果將來放喺 GitHub Pages，加埋 https://<你的帳號>.github.io
+ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"
+
+REQUEST_TTL_SEC = "3600"       # 申請 pending 有效期（秒；最少 300）
+APPROVAL_TTL_SEC = "3600"      # Telegram 批准／拒絕連結有效期（秒）
+TOKEN_TTL_SEC = "60"           # 一次性 token 有效期（秒；KV 下限 60，唔好改細過 60）
+RATE_LIMIT_APPLY = "5"         # 每個 IP 每窗口最多提交幾多次 /api/apply（包括答錯）
+RATE_WINDOW_APPLY_SEC = "600"  # 速率限制窗口（秒）
+
+# ── 機密（唔好寫喺呢個檔，用 wrangler secret put 設定）──────────────────────
+#   npx wrangler secret put PIXIV_URL       # 真正目標連結（只存在 Cloudflare）
+#   npx wrangler secret put SIGN_SECRET     # HMAC-SHA256 簽名金鑰（隨機 32+ bytes）
+#   npx wrangler secret put TG_BOT_TOKEN    # Telegram BotFather 發嘅 bot token
+#   npx wrangler secret put TG_CHAT_ID      # 你嘅 Telegram chat id
+#   npx wrangler secret put QUIZ_CONFIG     # 問答設定 JSON（題目＋可接受答案）

@@ -18,6 +18,8 @@ D:\My website\
 ├─ history.html            ← ★ 歷史專區
 ├─ data.js                 ← ★ 所有內容都在這裡，你只需要改這個檔案
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
+├─ link-gate.js            ← 首頁「受保護連結」入口（問答表單＋輪詢；零知識前端，不含目標連結）
+├─ link-gate\              ← link-gate Worker 原始碼、wrangler.toml、測試同部署文件（獨立部署）
 ├─ study.js                ← 溫習相關頁面共用的程式（頁首／中轉頁卡片／任務欄）
 ├─ cs2-xp.js               ← CS2 XP 計算器（掛載於工作區 workspace.html）
 ├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於工作區 workspace.html）
@@ -551,6 +553,37 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
 > 的灰階 PNG，Wikimedia 上的官方字標是 3.14:1 的橫式字（而且授權是
 > CC BY 2.5）。所以最後用官方 App 圖示（32×32）。**在高解析度螢幕上會稍微
 > 偏軟** —— 如果你找得到更大的官方圖，換掉 `images/icons/acfun.png` 就好。
+
+
+## 受保護連結：link-gate（零知識前端＋人工授權閘道）
+
+「其他連結」最尾嗰張 **🔒 Pixiv（受保護）** 卡片唔係普通連結 —— 佢係一條要
+**答啱問題＋本人喺 Telegram 批准**先會跳轉嘅受保護連結（`#sec-links`）。
+前端 HTML / JS / CSS **冇目標連結、路徑、用戶 ID、答案或者任何可以還原連結嘅密鑰**。
+
+- **前端**：`link-gate.js` 只做三件事 —— `GET /api/quiz` 拎題目、`POST /api/apply` 提交答案＋身分備註
+  （只收返 `requestId`）、每 3 秒 `GET /api/status` 輪詢；`approved` 時自動去 `/api/go?token=...`。
+  `data.js` 嘅 `linkGate` 只放 Worker 網址同顯示文字（`enabled`／`apiUrl`／`label`／`note`）。
+- **兩把鎖**：
+  1. 問答篩選：題目同可接受答案存喺 Worker 機密 `QUIZ_CONFIG`（支援文字題／單選題、多個可接受答案、
+     寬容大小寫／全半形／多餘空格；`veto: true` 嘅否決題答錯照樣開 `pending` 但**永遠唔可以批准**），
+     答啱只會喺 KV 寫 `pending`＋回隨機 UUID，**唔會**回連結或者直接跳轉。
+  2. 人工授權：Worker 經 Telegram Bot API `sendMessage` 通知本人，附「✅ 批准」／「❌ 拒絕」
+     inline URL 按鈕（`/api/approve`、`/api/reject`，帶 `rid`／`exp`／`sig`＝HMAC-SHA256）。
+     驗簽＋驗過期＋申請仍然 `pending` 先會批准並簽發 **60 秒一次性 token**。
+     重複批准唔會重複簽發；已拒絕後唔可以批准；批准後再拒絕會即刻撤銷未用 token。
+  3. 一次性跳轉：`/api/go?token=...` 驗證後**先由 KV 刪除 token**（用完即刪、防重放）再 `302` 去
+     Worker 機密 `PIXIV_URL`；用過／過期／亂打回 `410`。
+- **防刷**：`/api/apply` 以 `CF-Connecting-IP` 做 KV 固定窗口速率限制（預設每 IP 每 10 分鐘 5 次，答錯都計）；
+  通知訊息會顯示訪客填嘅「身分備註」（必填）、申請編號、時間同 IP 畀本人核對。
+- **Worker**：`link-gate/worker.js`（單一檔案，KV binding `GATE_KV`）＋ `link-gate/wrangler.toml`；
+  機密全部用 `wrangler secret put`：`PIXIV_URL`、`SIGN_SECRET`、`TG_BOT_TOKEN`、`TG_CHAT_ID`、`QUIZ_CONFIG`。
+  `link-gate/` 已加入 `.assetsignore`（唔會當靜態資產公開）。
+- **本機測試**：`cd link-gate && node selftest.mjs`（61 項 API 檢查，Mock KV＋Mock Telegram）；
+  `node leak-scan.mjs "<目標連結>" "https://website.ciall0.workers.dev"`（掃 repo＋線上首頁／JS／CSS 零洩露）。
+- **部署步驟、QUIZ_CONFIG 範例、curl／DevTools 安全驗證清單**：見 **`link-gate/README.md`**。
+- 前端入口樣式：`style.css` 嘅 `.link-card--gate`／`.linkgate*`；輸入框 focus、選項、等待中 spinner、
+  錯誤／成功狀態、手機 390px 版面同 `prefers-reduced-motion` 都跟返網站深色主題。
 
 
 ## 溫習專區（獨立子頁面）
