@@ -280,5 +280,6 @@ curl -s "$GATE/api/status?id=<requestId>"   # → {"status":"expired"}
 - **改答案／加題**：`wrangler secret put QUIZ_CONFIG` 再 `deploy` 唔使改，前端會即時用新題目（前端冇快取）。
 - **輪換金鑰**：重新 `wrangler secret put SIGN_SECRET` 後，所有未撳嘅批准連結即時失效。
 - **網站換 domain**：記住更新 `wrangler.toml` 嘅 `ALLOWED_ORIGINS`（例如加 GitHub Pages `https://<user>.github.io`）再 `deploy`。
+- **前端顯示「暫時未能載入問題」**：先用 `curl -s -i "https://link-gate.ciall0.workers.dev/api/quiz" -H "Origin: https://website.ciall0.workers.dev"` 檢查；如果見到 `403 {"error":"Origin not allowed"}`，即係 Worker 嘅 `ALLOWED_ORIGINS` 未包含網站 origin — 確認 `wrangler.toml` `[vars]` 有 `ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"`，再 `npx wrangler deploy`（改 var 唔會影響已設定嘅 secret）。
 - **本機 `wrangler dev`**（可選）：喺 `link-gate/` 開 `.dev.vars`（已 gitignore）填 `PIXIV_URL=...`、`SIGN_SECRET=...`、`TG_BOT_TOKEN=...`、`TG_CHAT_ID=...`、`QUIZ_CONFIG=...`，再 `npx wrangler dev`（本機 KV 自動模擬；`.dev.vars` 絕對唔好 commit）。
 - **目標連結一旦外洩**（例如你自己喺公開場合貼過），閘道都幫唔到；呢個系統係「唔批准就唔會由呢個網站拎到」。

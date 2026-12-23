@@ -14,6 +14,7 @@ id = "a8f0ec702e294612b47c1ec61f7ffeac"
 [vars]
 # 只允許你嘅網站 origin 呼叫 /api/*（逗號分隔，唔好加結尾斜線）
 # 如果將來放喺 GitHub Pages，加埋 https://<你的帳號>.github.io
+ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"
 
 REQUEST_TTL_SEC = "3600"       # 申請 pending 有效期（秒；最少 300）
 APPROVAL_TTL_SEC = "3600"      # Telegram 批准／拒絕連結有效期（秒）
