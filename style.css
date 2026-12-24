@@ -235,6 +235,17 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
  *  ② 遊戲展示櫃
  * ══════════════════════════════════════════════════════════════════════════ */
 .section { margin: 0 0 46px; scroll-margin-top: 78px; }
+/* <noscript> 提示：沒有 JS 時顯示在首頁最頂（基本內容仍然看得到） */
+.noscript-note {
+  margin: 0 0 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text-dim);
+  font-size: .88rem;
+  line-height: 1.6;
+}
 
 .section__head { margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
 .section__title {

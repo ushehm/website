@@ -1,9 +1,12 @@
 <!DOCTYPE html>
 <!--
-  index.html — 版面骨架
+  index.html — 版面骨架＋首屏靜態內容
   ---------------------------------------------------------------------------
-  這裡刻意「不放任何內容」：所有文字、連結、遊戲卡片都由 script.js 讀取
-  data.js 後自動生成。要改內容請改 data.js，不要改這個檔案。
+  為了「沒有 JS 也看得到內容、分享連結有預覽、搜尋引擎收錄」，以下都直接寫在 HTML：
+    - <head> 的靜態 title／description／canonical／Open Graph／Twitter 卡片；
+    - 導覽列、橫幅（頭像＋名字＋標語）、其他連結、關於我、頁尾、各區標題。
+  script.js 仍然會讀 data.js 重建這些區塊（有 JS 時以 data.js 為準）；
+  所以改內容請改 data.js，並同步更新這裡的靜態文字與 head meta。
 
   為什麼用傳統 <script> 而不是 type="module"？
     因為這樣你直接雙擊 index.html（file:// 開啟）也能正常運作；
@@ -13,19 +16,54 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>載入中…</title>
-  <meta name="description" content="Steam 風格的個人遊戲主頁">
+  <title>ciallo 的遊戲主頁</title>
+  <meta name="description" content="Steam 風格的個人遊戲主頁，記錄我玩過的遊戲與一點自我介紹。">
+  <meta name="author" content="ciallo">
   <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e1621">
+  <link rel="canonical" href="https://website.ciall0.workers.dev/">
+
+  <!-- 分享卡片：Discord／Telegram／X 等不執行 JS 的抓取器會直接讀這裡。
+       數字要跟 data.js 的 meta、banner 對齊；換網域時記得一起改 canonical／og:url／圖片網址。 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ciallo 的遊戲主頁">
+  <meta property="og:title" content="ciallo 的遊戲主頁">
+  <meta property="og:description" content="Steam 風格的個人遊戲主頁，記錄我玩過的遊戲與一點自我介紹。">
+  <meta property="og:url" content="https://website.ciall0.workers.dev/">
+  <meta property="og:image" content="https://website.ciall0.workers.dev/images/banner.jpg">
+  <meta property="og:image:width" content="800">
+  <meta property="og:image:height" content="450">
+  <meta property="og:image:alt" content="ciallo 的遊戲主頁橫幅">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="ciallo 的遊戲主頁">
+  <meta name="twitter:description" content="Steam 風格的個人遊戲主頁，記錄我玩過的遊戲與一點自我介紹。">
+  <meta name="twitter:image" content="https://website.ciall0.workers.dev/images/banner.jpg">
+
   <link rel="icon" href="images/favicon.ico" sizes="any">
   <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
   <link rel="icon" href="images/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+  <link rel="preload" as="image" href="images/banner.jpg" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-  <!-- 分區導覽列（由 script.js 依實際存在的區塊生成） -->
-  <nav id="section-nav" class="section-nav" aria-label="區塊導覽"></nav>
+  <!-- 靜態導覽骨架；有 JS 時 renderNav() 會清空重建並加上目前區塊高亮 -->
+  <nav id="section-nav" class="section-nav" aria-label="區塊導覽">
+    <a class="section-nav__link" href="#sec-favorites">最愛</a>
+    <a class="section-nav__link" href="#sec-recent">最近</a>
+    <a class="section-nav__link" href="#sec-perfect">全成就</a>
+    <a class="section-nav__link" href="#sec-wishlist">願望</a>
+    <a class="section-nav__link" href="#sec-music">音樂</a>
+    <a class="section-nav__link" href="#sec-links">連結</a>
+    <a class="section-nav__link" href="#sec-about">關於</a>
+    <a class="section-nav__link" href="#sec-guestbook">留言</a>
+    <a class="section-nav__link" href="#sec-comic">漫畫</a>
+    <a class="section-nav__link" href="#sec-novel">小說</a>
+    <a class="section-nav__link" href="#sec-ai">AI</a>
+    <a class="section-nav__link" href="#sec-thanks">鳴謝</a>
+    <a class="section-nav__link section-nav__link--page" href="study.html" title="溫習專區（獨立頁面）">溫習</a>
+  </nav>
 
   <div class="page">
 
@@ -35,10 +73,31 @@
       <div class="banner__overlay"></div>
       <!-- 橫幅右上角：會員註冊按鈕（由 script.js 生成） -->
       <div class="banner__corner" id="banner-corner"></div>
-      <div class="banner__content" id="banner-content"></div>
+      <!-- 靜態橫幅骨架（同 data.js／renderBanner() 一致）；有 JS 時會被 data.js 重建 -->
+      <div class="banner__content" id="banner-content">
+        <div class="avatar avatar--framed">
+          <img class="avatar__img" src="images/avatar.jpg" alt="ciallo (∠・ ω )⌒☆ 的頭像" width="184" height="184">
+          <span class="avatar__level" title="Steam 等級">83</span>
+        </div>
+        <div class="banner__info">
+          <h1 class="banner__name" data-tagline="柚子廚・Galgame・偶爾打槍">ciallo (∠・ ω )⌒☆</h1>
+          <p class="banner__headline">千戀萬花？我沒玩過啊（心虛）</p>
+          <div class="banner__meta">
+            <span class="status status--on"><span class="status__dot"></span>線上</span>
+            <span class="meta-item">📍 China</span>
+            <span class="meta-item">🗓 自 2023-09-06</span>
+            <span class="meta-item">🏷 ushehm</span>
+          </div>
+          <a class="btn btn--steam" href="https://steamcommunity.com/id/ciaII0/" target="_blank" rel="noopener noreferrer">開啟 Steam 個人檔案</a>
+        </div>
+      </div>
     </header>
 
     <main class="main">
+
+      <noscript>
+        <p class="noscript-note">本頁已顯示基本內容；遊戲卡片、音樂播放、留言板與受保護連結需要開啟 JavaScript 才會出現。</p>
+      </noscript>
 
       <!-- ② 遊戲展示櫃（核心） -->
       <section id="sec-favorites" class="section">
@@ -76,8 +135,8 @@
       <!-- ④ My Favorite Music（最愛音樂） -->
       <section id="sec-music" class="section">
         <div class="section__head">
-          <h2 class="section__title"><span class="section__icon" aria-hidden="true">♪</span><span id="music-title"></span></h2>
-          <p class="section__desc" id="music-desc"></p>
+          <h2 class="section__title"><span class="section__icon" aria-hidden="true">♪</span><span id="music-title">My Favorite Music（最愛音樂）</span></h2>
+          <p class="section__desc" id="music-desc">寫程式、通勤、發呆的時候聽的。點曲目就能播，左上角可以換專輯。</p>
         </div>
         <div id="music-content"></div>
       </section>
@@ -88,7 +147,17 @@
           <h2 class="section__title"><span class="section__icon" aria-hidden="true">⚯</span>其他連結</h2>
           <p class="section__desc">想找我可以在這些地方</p>
         </div>
-        <div class="grid grid--links" id="links-grid"></div>
+        <!-- 靜態連結卡（同 data.js links 一致）；🔒 Pixiv 受保護卡由 link-gate.js 動態加入 -->
+        <div class="grid grid--links" id="links-grid">
+          <a class="link-card" href="https://steamcommunity.com/id/ciaII0/" target="_blank" rel="noopener noreferrer" style="--brand:#66c0f4"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"></path></svg></span><span class="link-card__body"><span class="link-card__label">Steam</span><span class="link-card__note">加好友一起玩</span></span></a>
+          <a class="link-card" href="https://discord.gg/7hVD65tb" target="_blank" rel="noopener noreferrer" style="--brand:#5865F2"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.946 2.4189-2.1568 2.4189Z"></path></svg></span><span class="link-card__body"><span class="link-card__label">Discord</span></span></a>
+          <a class="link-card" href="https://x.com/ushehm" target="_blank" rel="noopener noreferrer" style="--brand:#ffffff"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"></path></svg></span><span class="link-card__body"><span class="link-card__label">X</span></span></a>
+          <a class="link-card" href="https://www.instagram.com/qaq4009?stkn=MWswNnJ5Zm1nOTIycQ==" target="_blank" rel="noopener noreferrer" style="--brand:#E1306C"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"></path></svg></span><span class="link-card__body"><span class="link-card__label">Instagram</span></span></a>
+          <a class="link-card" href="https://youtube.com/@ushehm1?si=McTIk4uwz9MjqyhM" target="_blank" rel="noopener noreferrer" style="--brand:#FF0000"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"></path></svg></span><span class="link-card__body"><span class="link-card__label">YouTube</span></span></a>
+          <a class="link-card" href="https://space.bilibili.com/1456418761" target="_blank" rel="noopener noreferrer" style="--brand:#00A1D6"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z"></path></svg></span><span class="link-card__body"><span class="link-card__label">Bilibili</span></span></a>
+          <a class="link-card" href="https://m.acfun.cn/upPage/78118542?sid=5040da606812ce02" target="_blank" rel="noopener noreferrer" style="--brand:#fd4c5c"><span class="link-card__icon"><img src="images/icons/acfun.png" alt="" loading="lazy" decoding="async"></span><span class="link-card__body"><span class="link-card__label">AcFun</span><span class="link-card__note">我的 A 站主頁</span></span></a>
+          <a class="link-card" href="https://github.com/ushehm" target="_blank" rel="noopener noreferrer" style="--brand:#e6edf3"><span class="link-card__icon"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"></path></svg></span><span class="link-card__body"><span class="link-card__label">GitHub</span></span></a>
+        </div>
       </section>
 
       <!-- ⑥ 關於我／留言板 -->
@@ -96,13 +165,57 @@
         <div class="section__head">
           <h2 class="section__title"><span class="section__icon" aria-hidden="true">◈</span>關於我</h2>
         </div>
-        <div class="about" id="about-content"></div>
+        <!-- 靜態「關於我」骨架；有 JS 時由 data.js 重建 -->
+        <div class="about" id="about-content">
+          <p class="about__intro">真羡慕那些觉得旮旯game好玩的人啊，因为我的生活已经跟旮旯game一样了，上课时不经意摘下眼镜，同桌就被我惊世容颜所迷住，下课被一堆追求者围着转，问我有没有恋爱状况。平日里我也不敢跟其他人对视，怕一不小心就给他们攻略。不说了，学妹找我去公园约会，你们就继续玩旮旯game吧。</p>
+          <details class="about__steam">
+          <summary>Steam 個人簡介（原文）</summary>
+          <p class="about__quote">什么千恋万花（慌乱）（把笔记本熄屏）（四处张望）我不玩千恋万花（把笔记本藏到身后）（假装冷静）（试图走近解释）（摔倒）（狼狈爬起）（再次摔倒）（着急）（抓你们裤脚）我不玩千恋万花啊求求你们别鄙视我，求求你们不要不和我玩……我真的不是柚子厨啊，我才不会表演那个的，就是那个…… ciallo (∠・ ω )⌒☆</p>
+          </details>
+          <div class="about__block">
+          <h3 class="about__subtitle">喜歡的類型</h3>
+          <div class="tags">
+          <span class="tag tag--lg">Galgame</span>
+          <span class="tag tag--lg">視覺小說</span>
+          <span class="tag tag--lg">FPS</span>
+          <span class="tag tag--lg">大戰略</span>
+          <span class="tag tag--lg">競速</span>
+          </div>
+          </div>
+          <div class="about__block">
+          <h3 class="about__subtitle">我的設備</h3>
+          <dl class="specs">
+          <div class="specs__row">
+          <dt>顯示卡</dt>
+          <dd>RTX 5060</dd>
+          </div>
+          <div class="specs__row">
+          <dt>處理器</dt>
+          <dd>Intel Core i5-12400F</dd>
+          </div>
+          <div class="specs__row">
+          <dt>記憶體</dt>
+          <dd>光威天策 8G DDR4 3200 *2</dd>
+          </div>
+          <div class="specs__row">
+          <dt>硬碟</dt>
+          <dd>威剛 XPG 翼龍 S60 PRO 1TB</dd>
+          </div>
+          </dl>
+          </div>
+          <div class="about__block">
+          <h3 class="about__subtitle">遊玩習慣</h3>
+          <ul class="habits">
+          <li>喜歡一次破完一款，不喜歡同時開很多遊戲</li>
+          </ul>
+          </div>
+        </div>
       </section>
 
       <section id="sec-guestbook" class="section">
         <div class="section__head">
           <h2 class="section__title"><span class="section__icon" aria-hidden="true">✎</span>留言板</h2>
-          <p class="section__desc" id="guestbook-desc"></p>
+          <p class="section__desc" id="guestbook-desc">✏️ 想說什麼都可以。請保持友善，不要洗版。</p>
         </div>
         <div id="guestbook-content"></div>
       </section>
@@ -112,9 +225,9 @@
         <div class="section__head">
           <h2 class="section__title">
             <span class="section__icon" aria-hidden="true">▦</span>
-            <span id="comic-title"></span>
+            <span id="comic-title">隨機漫畫（Random Comic）</span>
           </h2>
-          <p class="section__desc" id="comic-desc"></p>
+          <p class="section__desc" id="comic-desc">按下面的按鈕隨機抽一張，也可以用左右箭嘴一張一張看，一共 26 張。</p>
         </div>
         <div id="comic-content"></div>
       </section>
@@ -124,9 +237,9 @@
         <div class="section__head">
           <h2 class="section__title">
             <span class="section__icon" aria-hidden="true">❒</span>
-            <span id="novel-title"></span>
+            <span id="novel-title">小說（Novels）</span>
           </h2>
-          <p class="section__desc" id="novel-desc"></p>
+          <p class="section__desc" id="novel-desc">我自己寫的短篇，點封面就可以在這裡直接讀。</p>
         </div>
         <div id="novel-content"></div>
       </section>
@@ -136,9 +249,9 @@
         <div class="section__head">
           <h2 class="section__title">
             <span class="section__icon" aria-hidden="true">✦</span>
-            <span id="ai-title"></span>
+            <span id="ai-title">AI 助手（GPT-6-Astra）</span>
           </h2>
-          <p class="section__desc" id="ai-desc"></p>
+          <p class="section__desc" id="ai-desc">有任何問題都可以問它，它會給你最真誠的回答。</p>
         </div>
         <div id="ai-content"></div>
       </section>
@@ -160,7 +273,17 @@
     </main>
 
     <!-- ⑥ 頁尾 -->
-    <footer class="footer" id="footer"></footer>
+    <!-- 靜態頁尾骨架；有 JS 時 renderFooter() 會重建並加上「捐款」按鈕與彩蛋提示 -->
+    <footer class="footer" id="footer">
+      <p class="footer__disclaimer">本站為個人非官方頁面，與 Valve Corporation 及 Steam 沒有任何關係。</p>
+      <p class="footer__credits">遊戲封面與名稱版權屬各自發行者所有；資料來自 Steam Web API。</p>
+      <p class="footer__privacy">本站不使用追蹤 cookie、不蒐集個人資料。</p>
+      <p class="footer__row">
+        <span>© 2026 ciallo</span>
+        <a class="footer__link" href="mailto:redteam114514@gmail.com">redteam114514@gmail.com</a>
+        <span class="footer__updated">最後更新：2026-09-25</span>
+      </p>
+    </footer>
   </div>
 
   <!-- 圖片放大檢視（點漫畫圖片後出現，內容由 script.js 生成） -->

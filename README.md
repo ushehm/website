@@ -8,7 +8,7 @@ Steam 風格的個人遊戲主頁。純靜態網站 —— 沒有框架、沒有
 
 ```
 D:\My website\
-├─ index.html              ← 主頁骨架（不含內容，通常不需要改）
+├─ index.html              ← 主頁骨架＋首屏靜態內容（head meta／導覽／橫幅／連結／關於我／頁尾；內容以 data.js 為準）
 ├─ study.html              ← ★ 溫習中轉頁（列出有哪些專區）
 ├─ rest.html               ← ★ 休息區（聽主頁 My Favorite Music）
 ├─ rest.js                 ← 休息區的音樂播放器（功能同主頁一樣）
@@ -68,6 +68,11 @@ D:\My website\
 **內容與版面是分離的**：`data.js` 只管資料，`script.js` 只管產生 DOM，
 `style.css` 只管外觀。三邊互不干擾。
 
+> 例外：為了「沒有 JS 也看到內容、分享連結有預覽、搜尋引擎收錄」，`index.html`
+> 現在有一段**首屏靜態骨架**（見下面「首屏靜態骨架、SEO 與分享卡片」）。
+> 有 JS 時 `script.js` 仍會用 `data.js` 重建，所以改內容照樣改 `data.js`；
+> 想連冇 JS／抓取器都同步，就順手更新 `index.html` 對應的靜態文字。
+
 
 ## 怎麼改內容
 
@@ -93,6 +98,45 @@ D:\My website\
 
 **關於評分與「為什麼喜歡」**：這兩個是主觀內容，我不會替你編，
 所以全部留空。填 `rating: 4.5` 會出現 4.5 顆星；填 `why: '...'` 會出現引文框。
+
+
+## 首屏靜態骨架、SEO 與分享卡片（v13）
+
+以前 `index.html` 是一個個空容器，全部靠 `script.js` 讀 `data.js` 生成，所以：
+`<title>` 一開始是「載入中…」、分享連結沒有預覽卡、沒有 JS 或抓取器只見到空白。
+現在首屏骨架直接寫進 `index.html`：
+
+- **`<head>` 靜態 meta**：真實 `<title>`、`description`、`author`、`theme-color`、
+  `canonical`、Open Graph（`og:type/site_name/title/description/url/image` 連 800×450 尺寸同 alt）、
+  Twitter `summary_large_image` 卡片；另加 `<link rel="preload" as="image" href="images/banner.jpg">`。
+  分享圖用 `images/banner.jpg`（800×450，16:9 剛好）。
+- **靜態內容**：分區導覽列（12 區＋溫習）、橫幅（頭像、名字、標語、狀態、國家、加入日期、
+  Steam 按鈕）、其他連結 8 張社交卡（含品牌 SVG）、關於我（簡介／Steam 原文 `<details>`／
+  類型／設備／習慣）、頁尾（免責聲明／版權／私隱／信箱／最後更新）同各區標題與描述。
+- **有 JS 時**：`script.js` 照舊讀 `data.js` 重建（`renderNav()` 會先清空再建，唔會重複；
+  其他 render 函式本身已清空容器），所以 runtime 資料仍然以 `data.js` 為準；
+  `init()` 亦會把 `og:title`、`og:site_name`、`og:description`、`twitter:title/description`、
+  `description` 同 `data.js` `meta` 對齊。頁尾的「捐款」掣、彩蛋提示、會員註冊掣、
+  遊戲卡、音樂、留言板、漫畫、小說、AI、鳴謝仍然由 JS 生成。
+- **受保護連結卡（🔒 Pixiv）**：由 `link-gate.js` 動態加，**唔會**出現在靜態 HTML。
+- **冇 JS 時**：仍然見到 banner、導覽、8 張連結卡、關於我、頁尾；主內容頂會顯示
+  `<noscript>` 提示 `.noscript-note`（需要開啟 JavaScript 才有遊戲卡／音樂／留言板等）。
+  橫幅背景保持動態漸層（背景圖由 JS 載入）；`details`（Steam 原文）預設收起。
+- **要改嘅時候**：
+  - 換內容 → 改 `data.js`（有 JS 時即時生效）；想冇 JS／分享抓取同步，順手改 `index.html` 對應文字。
+  - 換網域 → `index.html` 的 `canonical`、`og:url`、`og:image`、`twitter:image` 四處；
+    換分享圖 → 改 `og:image`／`twitter:image` 並保持 1200×630 或 800×450 左右。
+  - 改完可用 `curl -s https://<網站>/ | grep -E 'og:|canonical|twitter:'` 核對；
+    Discord／Telegram 會快取舊預覽，需要等一陣或用佢哋嘅 debug 工具刷新。
+
+**v13 實測**（Electron＋CDP 真實瀏覽器，24/24 PASS）：
+- 禁用 JS：title／description／canonical／OG／Twitter 正確；橫幅頭像已載入（184×184）、
+  名字／標語／Steam 按鈕可見；導覽 13 項可點；8 張連結卡 label＋href 正確且無 Pixiv 卡；
+  關於我（簡介、5 個標籤、4 行設備、1 條習慣）同頁尾全部可見；`.noscript-note` 可見；
+  桌面／手機 390px 無橫向溢出、0 重複 id。
+- 啟用 JS：標題／meta 不變；導覽清空重建仍 13 項無重複；連結卡 8＋1（受保護卡）；
+  橫幅／關於我／頁尾文字同靜態骨架逐項一致；頁尾加回捐款掣同彩蛋提示；noscript 提示隱藏；
+  遊戲卡與音樂區正常渲染；只有 1 個 `h1`、0 重複 id、0 runtime 錯誤、手機 390px 無溢出。
 
 
 ## 遊戲封面怎麼來的

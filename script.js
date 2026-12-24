@@ -2189,6 +2189,9 @@
    * ══════════════════════════════════════════════════════════════════════ */
   function renderNav() {
     const nav = document.getElementById('section-nav');
+    if (!nav) return;
+    /* index.html 已有靜態導覽骨架；先清空再用 data.js 重建，避免重複 */
+    nav.innerHTML = '';
     const items = [
       ['sec-favorites', '最愛'], ['sec-recent', '最近'], ['sec-perfect', '全成就'],
       ['sec-wishlist', '願望'], ['sec-music', '音樂'], ['sec-links', '連結'],
@@ -2234,14 +2237,23 @@
    * ══════════════════════════════════════════════════════════════════════ */
   function init() {
     const m = D.meta || {};
+    function setMeta(selector, value) {
+      const node = document.querySelector(selector);
+      if (node && value) node.setAttribute('content', value);
+    }
     if (m.siteName) {
       document.title = m.siteName;
       const h1 = document.querySelector('.banner__name');
       if (h1 && m.tagline) h1.setAttribute('data-tagline', m.tagline);
+      /* 分享卡片同 data.js 保持一致（index.html 有靜態預設值） */
+      setMeta('meta[property="og:title"]', m.siteName);
+      setMeta('meta[property="og:site_name"]', m.siteName);
+      setMeta('meta[name="twitter:title"]', m.siteName);
     }
     if (m.description) {
-      const md = document.querySelector('meta[name="description"]');
-      if (md) md.setAttribute('content', m.description);
+      setMeta('meta[name="description"]', m.description);
+      setMeta('meta[property="og:description"]', m.description);
+      setMeta('meta[name="twitter:description"]', m.description);
     }
     if (m.lang) document.documentElement.lang = m.lang;
 
