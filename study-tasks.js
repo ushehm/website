@@ -650,18 +650,21 @@
    *    - 主線／終極任務（main）：唔可以手動交付；每項 auto 設定由已完成嘅每日懸賞／
    *      每週任務自動計進度，撳入去有詳情視窗。DSE 用 kind: 'dseMilestones'，按五科
    *      累計交付比例分 25%／50%／75%／100% 四階段，進度由每週試卷首次交付即時累計。
-   *    - 支線（side）：永久保存；repeatable: true 每項可無限重複完成，次數存 repeats['side:id']。
-   *    - 懸賞 / 支線：完成要經「交付證明」：填數字（XP = base + 數字 × per）
-   *      ＋ 一句話復盤或截圖，再右滑交付；懸賞槽位未完成 🔒 鎖定、完成後 🔓 可修改
-   *      （最多完成每日 maxCompletions 次）；支線可無限再交付。
+   *    - 支線（side，v17）：每日香港 05:00 換日（key = `side:YYYY-MM-DD`）——今日完成 ids 存
+   *      `side:YYYY-MM-DD` 陣列、次數存 repeats['side:YYYY-MM-DD:id']、proofKey = `side:YYYY-MM-DD:<id>`（#2…）；
+   *      每項每日可無限重複交付，進度條／「全部試過」每日重設；金幣、XP、交付紀錄永久累積。
+   *      舊版永久 key（store.side、repeats['side:<id>']、proofs['side:<id>']）保留做歷史同舊金幣計算。
+   *    - 懸賞 / 支線：完成要經「交付證明」：填數字（XP = base + 數字 × per）＋ 一句話復盤或截圖
+   *      （支線 v16 起免相、備註可選），再右滑交付；懸賞槽位未完成 🔒 鎖定、完成後 🔓 可修改
+   *      （最多完成每日 maxCompletions 次）；支線每日可無限再交付。
    *    - 每週目錄（groups，repeatable: true + layout: 'catalog'）：每項交付後可再交付；
    *      第 2 次起 proofKey = `period:item#2`、`#3`…，次數存 `repeats[period:item]`；
    *      已交付過一次嘅項目會沉到列表最底 + 綠色邊框；總學習時數 = 全部項目 estMin 總和；
    *      本期交付次數用於每週計數，累計首次交付用於終極任務里程碑。
    *      每次交付都計 XP 同時數，主線「英文 10 篇」逐次計。
    *    - 交付成功會按 studyMin 自動寫一筆 Study Room 溫習時數紀錄（subject 科目）。
-   *    - 支線金幣 = 每項已交付次數 × items[].reward（舊下架項目用 legacyRewards 保留）；XP 總數存 `xp`，
-   *      每 100 XP 升一級；交付紀錄存 `proofs[proofKey]`（含截圖縮圖）。
+   *    - 支線金幣（v17 永久累積）＝ 舊永久紀錄次數 × reward ＋ 每日 proof 逐條 reward ＋ legacyRewards；
+   *      XP 總數存 `xp`，每 100 XP 升一級；交付紀錄存 `proofs[proofKey]`（含截圖縮圖）。
    *    - 每週（cfg.groups）沿用原本 groups / periodKey / calcStreak。
    * ──────────────────────────────────────────────────────────────────── */
   const QUEST_HOLD_MS = 1500;
@@ -1264,21 +1267,38 @@
     return n;
   }
 
+  /* 支線金幣（v17）：永久累積，唔會跟每日刷新清零。
+   *  - 舊版（v16 或之前）永久 key：side:<id>／repeats['side:<id>']／store.side → 照舊計。
+   *  - v17 起每日 proof：side:YYYY-MM-DD:<id>[#n] → 逐條 proof 計 item.reward（跨日累加）。
+   *  - 舊下架項目（legacyRewards）仍照 store.side 嘅成員資格計一次。 */
+  const SIDE_DAY_PROOF_RE = /^side:(\d{4}-\d{2}-\d{2}):([^#]+)(?:#(\d+))?$/;
+
   function calcCoins(sideCfg) {
     const s = readTaskStore();
     const done = Array.isArray(s.side) ? s.side : [];
     const items = (sideCfg && sideCfg.items) || [];
-    const current = {};
+    const itemById = {};
     let total = 0;
     items.forEach(function (it) {
-      current[it.id] = true;
+      itemById[it.id] = it;
       const n = repeatCountFromStore(s, 'side', it.id);
       total += n * (+it.reward || 0);
     });
-    /* 舊版已下架支線（例如整理筆記）賺落嘅金幣照計，唔會因為下架而少咗 */
+    const proofs = (s.proofs && typeof s.proofs === 'object') ? s.proofs : null;
     const legacy = (sideCfg && sideCfg.legacyRewards) || {};
+    if (proofs) {
+      Object.keys(proofs).forEach(function (key) {
+        const m = SIDE_DAY_PROOF_RE.exec(key);
+        if (!m) return;
+        const p = proofs[key];
+        if (!p || typeof p !== 'object') return;
+        const it = itemById[m[2]];
+        total += it ? (+it.reward || 0) : (+legacy[m[2]] || 0);
+      });
+    }
+    /* 舊版已下架支線（例如整理筆記）賺落嘅金幣照計，唔會因為下架而少咗 */
     Object.keys(legacy).forEach(function (id) {
-      if (!current[id] && done.indexOf(id) >= 0) total += +legacy[id] || 0;
+      if (!itemById[id] && done.indexOf(id) >= 0) total += +legacy[id] || 0;
     });
     return total;
   }
@@ -2559,26 +2579,29 @@
     return card;
   }
 
-  /* [★] 主線 / [?] 支線：永久清單，交付證明後鎖定 */
-  /* [★] 主線 / [?] 支線：永久清單；g.repeatable = true 時每項可無限重複交付
-   * （次數存 repeats['side:item']，第 2 次起 proofKey = side:item#2…，每次獨立計 XP／金幣）。 */
+  /* [★] 主線 / [?] 支線：清單；g.repeatable = true 時每項可無限重複交付。
+   * opts.daily = true（v17 支線）：用每日 key side:YYYY-MM-DD（香港 05:00 換日），
+   *   今日進度／已交付次數每日重設；proofKey = side:YYYY-MM-DD:<id>（第 2 次起 #2…），
+   *   金幣同 XP 永久累積（計法見 calcCoins）；舊版永久 key side:<id> 保留做歷史／舊金幣。 */
   function buildPersistentGroup(g, opts, api) {
     opts = opts || {};
     const storeKey = opts.storeKey;
     const items = g.items || [];
     const card = el('section', {
       class: 'daily__group qb-group ' + (opts.className || ''),
-      'data-cycle': 'persistent'
+      'data-cycle': opts.daily ? 'daily' : 'persistent'
     });
     if (g.repeatable) card.dataset.repeatable = 'true';
 
     function paint() {
       card.innerHTML = '';
       const store = readTaskStore();
+      /* 每日模式：key 跟香港時間 05:00 換日（同每日懸賞一致） */
+      const keyNow = opts.daily ? (storeKey + ':' + ymd(hkParts(0))) : storeKey;
       const counts = {};
       let doneCount = 0;
       items.forEach(function (it) {
-        const n = repeatCountFromStore(store, storeKey, it.id);
+        const n = repeatCountFromStore(store, keyNow, it.id);
         counts[it.id] = n;
         if (n > 0) doneCount++;
       });
@@ -2612,7 +2635,7 @@
         const repeatable = item.repeatable !== undefined ? !!item.repeatable : !!g.repeatable;
         const count = counts[item.id] || 0;
         const isDone = count > 0;
-        const base = storeKey + ':' + item.id;
+        const base = keyNow + ':' + item.id;
         const lastProof = count > 0 ? api.getProof(proofKeyFor(base, count)) : null;
 
         const body = el('span', { class: 'qb-item__body' }, [
@@ -2641,7 +2664,7 @@
           });
           action.addEventListener('click', function () {
             const curStore = readTaskStore();
-            const cur = repeatCountFromStore(curStore, storeKey, item.id);
+            const cur = repeatCountFromStore(curStore, keyNow, item.id);
             const ordinal = cur + 1;
             const study = resolveStudy(item, null, g);
             api.askProof({
@@ -2654,12 +2677,13 @@
               allowPhoto: g.noPhoto !== true,
               repeatHint: repeatable
                 ? '⚠ 每次交付都會計 XP' + (study.minutes > 0 ? '同溫習時數' : '') +
-                  (item.reward ? '，並再賺 ' + item.reward + ' 金幣' : '') + '；呢項委託可以無限次再交付。'
+                  (item.reward ? '，並再賺 ' + item.reward + ' 金幣' : '') +
+                  (opts.daily ? '；呢項委託今日可以無限次再交付，每日凌晨 5:00 刷新進度（金幣同 XP 永久累積）。' : '；呢項委託可以無限次再交付。')
                 : '',
               markDone: function (s) {
-                const arr = Array.isArray(s[storeKey]) ? s[storeKey] : [];
+                const arr = Array.isArray(s[keyNow]) ? s[keyNow] : [];
                 if (arr.indexOf(item.id) < 0) arr.push(item.id);
-                s[storeKey] = arr;
+                s[keyNow] = arr;
                 if (repeatable) {
                   if (!s.repeats || typeof s.repeats !== 'object') s.repeats = {};
                   s.repeats[base] = Math.max(Number(s.repeats[base]) || 0, ordinal);
@@ -3842,7 +3866,8 @@
     if (cfg.main) grid.appendChild(buildMainGroup(cfg.main, cfg, api));
     if (cfg.side) {
       grid.appendChild(buildPersistentGroup(cfg.side, {
-        storeKey: 'side', className: 'qb-side', badgeClass: 'qb-badge--side', barLabel: 'SIDE PROGRESS'
+        storeKey: 'side', className: 'qb-side', badgeClass: 'qb-badge--side', barLabel: 'SIDE PROGRESS',
+        daily: cfg.side.dailyReset !== false
       }, api));
     }
 

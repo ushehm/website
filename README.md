@@ -274,6 +274,47 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
 - Study Room 每日詳情即時收錄 5 項：飲水 500 mL／飲水 375 mL（第 2 次＋備註）／跑步 20 分鐘／休息 15 分鐘＋備註／懸賞；
 - 手機 390px：飲水視窗置中、4 個晶片全部喺畫面內、冇橫向溢出；支線卡單欄排版正常；0 runtime 錯誤。
 
+## 任務欄 v17：支線每日刷新（金幣／XP／歷史永久累積）
+
+問題：v16 之前支線係永久進度，做完一次之後進度條永遠 3 / 3 綠色。
+v17 將支線改為**每日香港時間凌晨 5:00 換日**（同每日懸賞一致，`TASK_RESET_HOUR = 5`）：
+
+1. **每日重設嘅嘢**：今日進度 `N / 3`、進度條顏色（新一日 0 / 3 紅色）、每項「🔁 已交付 ×N」、
+   掣變返「交付」、完成盒「今日支線全部試過！」。全部按今日 key `side:YYYY-MM-DD` 計算，
+   所以過咗 05:00 自動由零開始（04:59 仍屬前一日）。
+2. **永久累積嘅嘢**：金幣、XP、所有交付紀錄（`proofs`）。今日每項仍然可以無限次重複交付。
+3. **Storage（`ciallo:tasks:v2`）**
+   - 今日完成 ids：`side:YYYY-MM-DD`（– 例如 `side:2026-12-24`: `['side-water']`）
+   - 今日次數：`repeats['side:YYYY-MM-DD:<id>'] = N`
+   - 交付紀錄：`proofs['side:YYYY-MM-DD:<id>']`，第 2 次起 `#2`、`#3`…
+   - 舊版永久 key（`side` 陣列、`repeats['side:<id>']`、`proofs['side:<id>']`）**原封不動保留**做歷史；
+     v17 起唔會再寫舊 key。
+4. **金幣計算（`calcCoins`）**：舊永久紀錄次數 × `reward` ＋ 每日 side proofs 逐條 × `reward`
+   ＋ `legacyRewards`（舊下架 id，例如 `side-notes`，按 `side` 陣列成員計一次）。
+   因為金幣由 proofs 推導，跨裝置同步 merge union proofs 之後兩邊金幣都唔會少。
+5. **舊資料兼容**：舊用家升級後今日進度由 0 / 3 開始（唔會被舊永久進度鎖住綠色），
+   舊金幣／XP 全部保留；今日再交付用新 key，新舊並存唔重複計。舊 proof 照樣顯示喺當日每日詳情。
+6. **同步**：`side:YYYY-MM-DD` 陣列 union；`repeats` 逐 key 取最大；`proofs` union；
+   `xp` 取最大值（含全部 proofs 總和）；金幣即時由 proofs 重算。跨日 key 各自獨立，互不干擾。
+7. **可設定**：`data-study.js` → `dailyTasks.side.dailyReset`（預設 `true`）；
+   改 `false` 會變返 v16 永久模式（用 `side:<id>` 舊 key）。
+
+**v17 實測**（Electron＋CDP，真頁面＋真 localStorage＋mock Worker 同步，29/29 PASS）：
+- 新鮮一日：0 / 3、`--hue:0` 紅色、按鈕「交付」、金幣 0；文案／提示標明每日 05:00 刷新、金幣永久、`data-cycle=daily`；
+- 飲水 #1（500 mL）→ proof `side:YYYY-MM-DD:side-water`、`store['side:日期']=['side-water']`、
+  `repeats['side:日期:side-water']=1`、`store.side` 冇被寫入；金幣 5、XP 15、1 / 3（`--hue:40`）、按鈕「再交付」；
+- 飲水 #2（375 mL＋備註）→ `#2`、repeats 2、金幣 10、XP 28、進度仍 1 / 3；詳情有兩項飲水；
+- 跑步 20 分鐘 → 2 / 3（`--hue:80` 黃綠）、金幣 20；休息 15 分鐘 → 3 / 3 翠綠、完成盒「今日支線全部試過！」、
+  金幣 25、XP 78、詳情 4 項；
+- 模擬跨日（將今日所有 `side:日期*` key 改名為前一日、`proof.at` − 24h → 重載）：
+  支線返 0 / 3 紅色、按鈕「交付」、冇完成盒；**金幣仍 25、XP 仍 78**；前一日 4 項詳情全部照顯示；
+- 舊資料兼容（`side:['side-water','side-notes']`、`repeats['side:side-water']=2`、舊 proofs `#1/#2`、XP 27）：
+  今日 0 / 3 紅色；金幣 = 2×5＋legacy 20＝30；舊詳情兩項「杯」紀錄照顯示（1 杯 +7 XP、2 杯 +9 XP 第 2 次）；
+  今日再交付飲水 500 mL → 金幣 35、1 / 3、XP 42、舊 `side` 陣列保持不變；
+- 跨裝置同步（mock Worker）：A 交水、雲端混入 B 交跑步 → 合併後今日陣列 union、進度 2 / 3、金幣 15、XP 45；
+  本機再交休息 → 3 / 3、金幣 20、XP 65、雲端 3 條 proof；雲端再混入前一日飲水 proof → 金幣 25、
+  今日進度仍 3 / 3（跨日互不干擾）；0 runtime 錯誤；截圖核對完成日與跨日重置畫面。
+
 ## 遊戲封面怎麼來的
 
 不用自己上傳。`script.js` 會用遊戲的 `appid` 自動組出 Steam 官方封面：
@@ -954,6 +995,10 @@ targetISO: '2027-04-08T00:00:00+08:00'
   飲水輸入**實際毫升 mL**（快速填入 250／500／750／1000 mL，XP `base 5 ＋ 每 50 mL × 1 XP`）。
   舊版已下架項目（整理筆記、生字卡、框架溫習紙、重做錯題、整理書枱）唔再顯示，但之前賺落嘅金幣
   會用 `side.legacyRewards` 照計，唔會少咗。
+  **v17**：支線改為**每日香港時間凌晨 5:00 刷新**（同每日懸賞一致）——進度條、「已交付 ×N」、
+  「今日支線全部試過！」每日重設（新一日返去 0 / 3 紅色）；每項**每日**可無限次重複交付，
+  proof key 用 `side:YYYY-MM-DD:<id>`（`#2`…）；**金幣、XP、交付紀錄永久累積**（唔會跟每日清零；
+  舊版永久支線紀錄照計），所以進度條唔會再永遠綠色。
 - **[🗓] 每週任務（Weekly）**：每週一香港凌晨 5:00 重設計數；全寬目錄，共 **181 項**
   （英文每週作文 1 項＋五科 2012–2026 DSE 共 180 份試卷），**每項都可以重複交付**。
   **預設係收合狀態**，只顯示標題列（總項數、總時數、已交付項數）同「展開 ▾」按鈕，
@@ -1064,15 +1109,17 @@ targetISO: '2027-04-08T00:00:00+08:00'
   寫入進度條容器 `--hue`，CSS 用 `hsla(var(--hue) …)` 砌 fill 漸層、外發光同百分比文字顏色；
   fill 另有一道定時掃過嘅柔光（`dailySheen`），100% 完成後加柔和呼吸光（`dailyDonePulse`）。
   `prefers-reduced-motion` 會停用動畫同 transition。
-- **支線可重複完成（v9）**：`side.repeatable: true`，每項有「🔁 可重複完成」標籤，
-  交付後變「🔁 已交付 ×N · 可再交付」、掣變「再交付」，**冇上限**；每次交付獨立 proofKey
-  （`side:side-break`、`#2`、`#3`…），XP 逐次加，`reward` 金幣亦逐次加
-  （錢包 = 每項交付次數 × reward ＋ `legacyRewards` 舊項目）。支線進度 `N / 3`
-  同「支線全部試過！」done box 只計試過幾多項，唔會鎖住再交付（`studyMin: 0` 唔計時數）。
+- **支線可重複完成（v9）＋每日刷新（v17）**：`side.repeatable: true` + `side.dailyReset: true`，
+  每項有「🔁 可重複完成」標籤，交付後變「🔁 已交付 ×N · 可再交付」、掣變「再交付」，
+  **每日冇上限**；每次交付獨立 proofKey（`side:YYYY-MM-DD:side-break`、`#2`、`#3`…），
+  XP 逐次加，`reward` 金幣亦逐次加（錢包 = 舊永久紀錄次數 × reward ＋ 每日 proofs 逐條 reward
+  ＋ `legacyRewards` 舊項目，**永久累積**）。支線進度 `N / 3` 同「今日支線全部試過！」done box
+  只計**今日**試過幾多項，每日 05:00 重設；唔會鎖住再交付（`studyMin: 0` 唔計時數）。
+  想改返永久唔刷新：`data-study.js` 的 `side.dailyReset: false`（會用返 `side:<id>` 舊 key）。
 - **槽位鎖定／解鎖（v10）**：未完成任務嘅槽位保持 🔒 鎖定、不可修改，亦冇「放棄」或「更換」掣；
   完成後自動解鎖為 🔓 可修改，可以繼續原先任務或者更換其他任務（做滿 3 次只代表該任務冇得再交付，
   槽位仍然可修改用嚟換其他任務）。每日懸賞會隨**香港時間凌晨 05:00** 換新一日
-  （04:59 仍屬前一日）；每週任務同支線唔受槽位限制，可以重複交付（見下）。
+  （04:59 仍屬前一日）；每週任務同支線唔受槽位限制，可以重複交付；支線亦每日 05:00 刷新（見下）。
 - **XP／等級**：總 XP 存 `xp`，每 100 XP 升一級；頂部有 LV、XP 條、總計 XP。
 - **音效**：全部用 Web Audio 即時合成（無外部檔案）——充能低頻、鎖定機械聲、
   結算三連音、XP 掃頻。右上角「🔊 音效／🔇 靜音」可以開關（存 `ciallo:tasks:sound`）。
@@ -1125,7 +1172,8 @@ targetISO: '2027-04-08T00:00:00+08:00'
   登入／登出事件、`online`、以及頁面可見時每 30 秒都會 pull + merge；
   有遠端改動即時重畫任務欄（`renderDailyTasks()` 每次清空再畫）。
 - **合併規則（唔會互相蓋走）**：
-  - `side`、`main`、`daily:*`、`weekly:*`、`monthly:*`：id 陣列 union。
+  - `side`（舊版永久歷史）、`side:YYYY-MM-DD`（v17 每日支線）、`main`、`daily:*`、`weekly:*`、
+    `monthly:*`：id 陣列 union；支線每日 proofs 逐條 union（金幣由 proofs 累加，唔會漏）。
   - `repeats`：逐個 key 取最大次數。
   - `proofs`：按 proofKey union（同一 key 揀較新 `at`，同時間揀較高 XP）。
   - `bounty:YYYY-MM-DD`（v10 slots 模型）：`done` 永久 union；`slots[]` **逐格 LWW**——
@@ -1276,20 +1324,26 @@ targetISO: '2027-04-08T00:00:00+08:00'
     `repeats['bounty:YYYY-MM-DD:item-id']`。舊格式（冇 `slots`、只有 `accepted`／`manual`）
     載入時自動遷移；`manual` 缺席時跟舊規則推斷。）
   - 模式偏好：另有 `ciallo:tasks:bounty-mode`（`random` / `manual`），舊紀錄冇 `mode` 會跟偏好推斷
-  - 支線：`side` → 已完成過 id 陣列（永久；保留舊下架 id）；重複交付次數存
-    `repeats['side:item-id']`；金幣由各項 `repeats` 次數 × `reward` ＋ `legacyRewards` 舊 id 即時計算；
+  - 支線（v17 每日）：今日已完成 ids 存 `side:YYYY-MM-DD` 陣列（香港 05:00 換日）；
+    重複交付次數存 `repeats['side:YYYY-MM-DD:item-id']`；proofKey = `side:YYYY-MM-DD:<id>`（`#2`…）。
+    金幣由「舊永久 `side` 紀錄次數 × `reward`」＋「每條每日 side proof × `reward`」＋
+    `legacyRewards` 舊 id 即時計算 → 進度每日清零、金幣永久累積。
+    舊版永久 key（`side` 陣列、`repeats['side:<id>']`、`proofs['side:<id>']`）保留做歷史／舊金幣，
+    唔會被改寫（亦保留舊下架 id，例如 `side-notes`）；v17 之後唔會再寫舊 key。
     終極任務進度由 `bounty:*` / `weekly:*` 嘅 done 紀錄即時推算，唔另存
   - 其他週期：`weekly:YYYY-MM-DD`（該週週一，不重複 id 陣列）／`daily:YYYY-MM-DD`／`monthly:YYYY-MM`
-  - 重複交付次數：`repeats['<period>:<id>'] = N`（總交付次數）；週期 key 包括
-    `weekly:YYYY-MM-DD`、每日 `bounty:YYYY-MM-DD`、永久支線 `side`。第 1 次 proofKey 係
-    `<period>:<id>`，第 2 次起係 `#2`、`#3`…；舊資料冇 `repeats` 會由 `proofs` 後備推算。
+  - 重複交付次數：`repeats['<period>:<id>'] = N`（該週期總交付次數）；週期 key 包括
+    `weekly:YYYY-MM-DD`、每日 `bounty:YYYY-MM-DD`、每日支線 `side:YYYY-MM-DD`（舊版永久 `side`）。
+    第 1 次 proofKey 係 `<period>:<id>`，第 2 次起係 `#2`、`#3`…；舊資料冇 `repeats` 會由 `proofs` 後備推算。
     每週目錄各項嘅累計交付／XP／首次日期／各週次數由所有 `weekly:*` key 即時推算
     （`collectWeeklyItemStats`）；DSE 里程碑由 `calcDseMilestones` 按科目首次交付份數推算
   - `xp`：總經驗值（終極任務唔會再加 XP）；`proofs`：以 `proofKey`（例如
     `bounty:2026-12-22:routine-shadow-10`、`bounty:2026-12-22:routine-shadow-10#2`
-    （每日第 2 次）、`side:side-break`、`side:side-break#2`（支線再交付）、
+    （每日第 2 次）、`side:2026-12-25:side-break`、`side:2026-12-25:side-break#2`
+    （v17 每日支線再交付；舊版永久 key 係 `side:side-break`，照樣讀得返）、
     `weekly:2026-12-21:eng-essay#2`、`weekly:2026-12-21:dse-2026-zh-p1#2`）存
     `{ n, unit, xp, note, shot, at }`；`shot` 係壓縮後嘅 JPEG dataURL。
+    Study Room 每日詳情解析 `side:YYYY-MM-DD:<id>` 同舊版 `side:<id>` 兩種 key（按 `proof.at` 歸日）。
   - 任務交付成功亦會喺 `ciallo:studyRoom:v1` 加一筆
     `{ ts, subject, ms, label, source: 'task' }`（`ms = studyMin × 60000`）。
 - 寫入失敗（例如 localStorage 爆滿）而又有截圖時，會自動退回唔存截圖再試；仲失敗先報錯。

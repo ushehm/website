@@ -407,7 +407,14 @@
     if (kindRaw === 'bounty' || kindRaw === 'daily') {
       kind = 'bounty'; dateKey = parts[1] || ''; id = parts.slice(2).join(':');
     } else if (kindRaw === 'side') {
-      kind = 'side'; id = parts.slice(1).join(':');
+      kind = 'side';
+      /* v17 起：side:YYYY-MM-DD:<id>（每日支線）；舊版：side:<id>（永久，歷史紀錄相容） */
+      if (/^\d{4}-\d{2}-\d{2}$/.test(parts[1] || '')) {
+        dateKey = parts[1];
+        id = parts.slice(2).join(':');
+      } else {
+        id = parts.slice(1).join(':');
+      }
     } else if (kindRaw === 'weekly' || kindRaw === 'monthly') {
       kind = 'weekly'; dateKey = parts[1] || ''; id = parts.slice(2).join(':');
     } else {

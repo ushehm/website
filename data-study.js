@@ -312,18 +312,18 @@ function buildDseWeeklyItems() {
       ]
     },
 
-    /* [?] 支線委託：只保留休息／生活習慣類，每項可重複完成（永久保存）
-     * v16：支線唔使交相（side.noPhoto: true），一句話備註改為可選；
-     *      飲水量（mL）同跑步分鐘由用戶自行輸入（metric.quick 提供快速填入選項）。 */
+    /* [?] 支線委託：休息／生活習慣類，每項每日可重複完成（v17：每日 05:00 刷新進度，
+     *      金幣／XP／交付紀錄永久累積；v16：唔使交相 side.noPhoto，飲水量 mL／跑步分鐘自行輸入） */
     side: {
       kicker: 'SIDE QUESTS',
       title: '支線委託',
       icon: '?',
-      description: '休息、跑步、飲水等生活小習慣，每項都可以無限次重複完成（再做再賺 XP 同金幣）；飲水量（mL）同跑步分鐘由你自行輸入，唔使交相；金幣永久累積。',
-      doneTitle: '支線全部試過！',
-      doneText: '休息、跑步、飲水都做過；想再做可以繼續重複交付賺金幣。',
-      resetHint: '永久保存；每項可重複完成、唔使交相（交付次數同紀錄永久累積）；想加新委託就喺 data-study.js 嘅 dailyTasks.side.items 加',
+      description: '休息、跑步、飲水等生活小習慣，每項今日可以無限次重複完成（再做再賺 XP 同金幣）；飲水量（mL）同跑步分鐘由你自行輸入，唔使交相；今日進度每日凌晨 5:00 刷新，金幣永久累積。',
+      doneTitle: '今日支線全部試過！',
+      doneText: '今日休息、跑步、飲水都做過；想再做可以繼續重複交付賺金幣，聽日 05:00 再嚟過。',
+      resetHint: '每日香港時間凌晨 5:00 刷新今日進度（已交付次數同「全部試過」重置）；每項每日可無限次重複完成、唔使交相；交付紀錄、XP 同金幣永久累積。想加新委託就喺 data-study.js 嘅 dailyTasks.side.items 加',
       repeatable: true,
+      dailyReset: true,
       noPhoto: true,
       metric: { q: '呢項委託實際做咗幾多？', unit: '次', base: 10, per: 2 },
       subject: '其他',
