@@ -280,8 +280,9 @@ function buildDseWeeklyItems() {
       items: [
         {
           id: 'main-zh-16', text: '中文：完成 16 篇範文第一輪溫習',
-          note: '每日懸賞完成一篇中文範文（隨機抽中或自選接取）就自動 +1',
-          auto: { kind: 'dailyCat', cat: 'chinese', target: 16, unit: '篇' }
+          note: '每日懸賞完成一篇中文範文（隨機抽中或自選接取）就自動 +1；文言文查字詞唔計入呢 16 篇。',
+          /* exclude：池入面屬於同一分類、但唔計入呢個里程碑嘅項目（例如文言文查字詞） */
+          auto: { kind: 'dailyCat', cat: 'chinese', exclude: ['zh-classical-5'], target: 16, unit: '篇' }
         },
         {
           id: 'main-hist-11', text: '歷史：完成 11 本筆記第一輪溫習',

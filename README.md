@@ -315,6 +315,35 @@ v17 將支線改為**每日香港時間凌晨 5:00 換日**（同每日懸賞一
   本機再交休息 → 3 / 3、金幣 20、XP 65、雲端 3 條 proof；雲端再混入前一日飲水 proof → 金幣 25、
   今日進度仍 3 / 3（跨日互不干擾）；0 runtime 錯誤；截圖核對完成日與跨日重置畫面。
 
+## 任務欄 v18：中文終極任務補回《青玉案・元夕》
+
+問題：中文懸賞池係「文言文查字詞（`zh-classical-5`）＋16 篇範文」共 17 項，
+但終極任務 `main-zh-16` 用 `auto.cat = 'chinese'`、`target = 16` 直接攞頭 16 項再去 slice，
+結果**文言文查字詞佔咗一個名額、排最後嘅《青玉案・元夕》被切走**，
+詳情視窗只列 15 篇範文＋查字詞，甚至做咗查字詞就可以當 16 / 16 完成。
+
+修正：
+
+1. `data-study.js` → `main-zh-16.auto` 加 `exclude: ['zh-classical-5']`
+   （同時 `note` 講明文言文查字詞唔計入呢 16 篇）。
+2. `study-tasks.js` → `describeMainItem` 嘅 `dailyCat` 分支先過濾 `auto.exclude` 再砌 slots：
+   `poolItems = bounty.pool.filter(it => it.cat === auto.cat && excluded.indexOf(it.id) < 0)`，
+   之後 target／count／詳情清單只計真正嘅 16 篇範文；查字詞仍然保留喺懸賞池可抽可交付，
+   只係唔會再計入中文里程碑。
+3. 以後喺 `chinese` 分類加其他練習類項目，記得加埋落 `exclude`（或者加 `target`），
+   否則又會佔咗範文名額。
+
+**v18 實測**（Electron＋CDP，真頁面＋真 localStorage，14/14 PASS）：
+- 已有 15 篇範文＋文言文查字詞完成紀錄（獨欠《青玉案・元夕》）：終極任務卡中文第一列顯示
+  **15 / 16 篇**（修正前會係 16 / 16）、未完成；總進度 15 / 217；
+- 打開中文詳情：`15 / 16 篇 · 94%`、剛好 16 項、全部係範文、無「文言文查字詞」、
+  順序同懸賞池一致；**第 16 項（最後）就係《青玉案・元夕》（未打勾）**，其餘 15 項已打勾；
+  備註寫明「文言文查字詞唔計入呢 16 篇」；
+- 經懸賞槽位真實交付《青玉案・元夕》（4 頁＋備註）→ 終極任務即時變 **16 / 16 篇**、
+  該列完成、總進度 16 / 217；詳情 `16 / 16 篇 · 100% · 已完成`、16 項全部打勾，
+  最後一項顯示「4 頁 · +16 XP · 溫完青玉案上片意象」；懸賞池仍保留文言文查字詞（17 項）；
+- 0 runtime 錯誤；截圖核對修正前後詳情清單（青玉案在最後）。
+
 ## 遊戲封面怎麼來的
 
 不用自己上傳。`script.js` 會用遊戲的 `appid` 自動組出 Steam 官方封面：
@@ -1235,7 +1264,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 | `auto.kind` | 計法 | 目前設定 |
 | :-- | :-- | :-- |
-| `dailyCat` | 對應 `bounty.cats[].id` 嘅懸賞，逐個不重複項目計（跨日累積） | 中文 16 篇（`chinese`）、歷史 11 本（`history`） |
+| `dailyCat` | 對應 `bounty.cats[].id` 嘅懸賞，逐個不重複項目計（跨日累積）；可用 `auto.exclude: [id…]` 排除同分類但唔計入嘅項目（例：文言文查字詞） | 中文 16 篇（`chinese`，`exclude: ['zh-classical-5']`）、歷史 11 本（`history`） |
 | `weeklyPeriods` | 對應每週 group 嘅指定項目；逐次交付計（同一週重複交付會逐篇累加） | 英文 10 篇作文（`weekly` / `eng-essay`） |
 | `dseMilestones` | 對應每週目錄入面指定科目嘅全部 DSE 試卷（`calcDseMilestones`），**首次交付**就計 1；唔限年份順序 | 五科 2012–2026 共 180 份（`weekly`） |
 | `dailyDays` | 指定懸賞項目每完成一日計 1（舊版用；現已冇項目使用，保留程式相容） | — |
@@ -1273,7 +1302,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 | `bounty.cats[].studyMin` / `item.studyMin` | 完成後計入溫習時數嘅分鐘數（item > cat；0 = 唔計） |
 | `item.estMin` | 預計所需分鐘（結算視窗顯示；每週目錄總時數按佢加總；`estMinutesOf` 優先讀 `estMin`，冇就 fallback `resolveStudy`） |
 | `bounty.cats[].subject` / `item.subject` | 打卡紀錄嘅科目（對應 `studyRoom.subjects`） |
-| `main.items[]` | 終極任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.group`+`auto.item` / `auto.items[]` / `auto.stages[]`） |
+| `main.items[]` | 終極任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.exclude` / `auto.group`+`auto.item` / `auto.items[]` / `auto.stages[]`） |
 | `side.items[]` | 支線委託：`{ id, text, reward, estMin?, metric?, subject?, studyMin?, note? }`（`reward` 係金幣；`metric.quick` 可選，提供快速填入數字）；`side.repeatable: true` 令每項可無限重複完成；`side.noPhoto: true` 令支線免交相、備註可選（v16）；`side.legacyRewards` 係舊下架 id → 金幣對照表（保留舊金幣） |
 | `groups[]` | 其他週期任務（每週／每月等），欄位同舊版；可用 `subject` / `studyMin` / `estMin` 統一設定該組；`repeatable: true` 令該組每項可重複交付；`layout: 'catalog'` 用每週目錄版面（分組、展開細節、總時數、已交付沉底綠框） |
 

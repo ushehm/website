@@ -3250,7 +3250,12 @@
 
     if (kind === 'dailyCat') {
       const cat = (bcfg.cats || []).filter(function (c) { return c.id === auto.cat; })[0] || null;
-      const poolItems = (bcfg.pool || []).filter(function (it) { return it.cat === auto.cat; });
+      /* auto.exclude：同分類但唔計入呢個里程碑嘅項目（例：文言文查字詞唔算 16 篇範文），
+       * 一定要先排除再砌 slots，否則會佔咗目標名額、令最後一篇範文被 slice 走。 */
+      const excluded = Array.isArray(auto.exclude) ? auto.exclude : [];
+      const poolItems = (bcfg.pool || []).filter(function (it) {
+        return it.cat === auto.cat && excluded.indexOf(it.id) < 0;
+      });
       const doneMap = collectBountyDone();
       sourceLabel = '每日懸賞 · ' + ((cat && cat.label) || auto.cat || '');
       requirement = '完成每日懸賞入面嘅 ' + ((cat && cat.label) || auto.cat || '') + ' 項目';
