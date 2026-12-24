@@ -28,7 +28,8 @@ Cloudflare Worker 機密 `PIXIV_URL`，要同時過兩把鎖先會被 302 跳轉
 link-gate/
 ├─ worker.js      ← 單一 Worker（全部 API、HMAC、Telegram、CORS）
 ├─ wrangler.toml  ← KV binding「GATE_KV」＋非機密 vars（機密用 secret put）
-├─ selftest.mjs   ← 本機自動測試（61 項檢查；Mock KV + Mock Telegram，唔使 Cloudflare 帳號）
+├─ selftest.mjs   ← 本機自動測試（70 項檢查；Mock KV + Mock Telegram，唔使 Cloudflare 帳號）
+├─ check.mjs      ← 部署後線上自檢（/api/health、CORS、題目介面、首頁 meta；唔使金鑰）
 ├─ leak-scan.mjs  ← 零洩露掃描（掃 repo 同線上首頁/JS/CSS）
 └─ README.md      ← 呢份文件
 ```
@@ -49,6 +50,7 @@ Worker 原始碼同文件已加入 `.assetsignore`，唔會被當靜態資源公
 | GET | `/api/approve?rid=&exp=&sig=` | HMAC-SHA256＋過期時間 | Telegram 按鈕；批准後簽發 `TOKEN_TTL_SEC`（預設 60 秒）一次性 token |
 | GET | `/api/reject?rid=&exp=&sig=` | HMAC-SHA256＋過期時間 | Telegram 按鈕；拒絕（如果之前已批准，會即刻撤銷未用 token） |
 | GET | `/api/go?token=` | 一次性 token | 先由 KV 刪除 token（防重放）再 `302` 去 `env.PIXIV_URL`；無效／用過／過期回 `410` |
+| GET | `/api/health` | CORS（或 curl 冇 Origin） | 部署自檢：`{ok, checks, missing, quiz:{questions,choice,veto}, origins, limits}`；設定齊回 `200`，否則 `503`；**唔回任何機密值、題目內容或目標連結** |
 
 - 簽名訊息：`v1|<action>|<rid>|<exp>`（`action` = `approve` 或 `reject`），HMAC-SHA256、base64url（43 字元）。
   `exp` 係 Unix 秒；批准／拒絕連結有效期由 `APPROVAL_TTL_SEC` 控制（預設 3600 秒）。
@@ -62,6 +64,45 @@ Worker 原始碼同文件已加入 `.assetsignore`，唔會被當靜態資源公
 - 所有 API 回應 `Cache-Control: no-store`；HTML 頁有 CSP、`Referrer-Policy: no-referrer`、`X-Frame-Options: DENY`。
 - 速率限制：`/api/apply` 以 `CF-Connecting-IP` 計，KV 固定窗口，預設每 IP 每 10 分鐘最多 5 次
   （**答錯都計**）；超過回 `429`＋`Retry-After`。KV 只存 IP 嘅 HMAC 雜湊，唔存原 IP。
+
+### `/api/health` 部署自檢
+
+`GET /api/health` 只回「設定齊唔齊」同數量，**唔會**回任何機密值、題目文字、答案或者目標連結：
+
+| 欄位 | 內容 |
+| :-- | :-- |
+| `ok` | 六個 checks 全部 true 先係 `true`；否則 HTTP `503` |
+| `checks` | `kv`（`GATE_KV` binding）／`target`（`PIXIV_URL` 存在且 `https://`）／`signing`（`SIGN_SECRET` ≥ 16 字元）／`telegram`（`TG_BOT_TOKEN`＋`TG_CHAT_ID` 都有）／`quiz`（`QUIZ_CONFIG` 可解析）／`origins`（`ALLOWED_ORIGINS` 非空） |
+| `missing` | 未通過嘅 check 名（例如漏設 `ALLOWED_ORIGINS` → `["origins"]`） |
+| `quiz` | `{questions, choice, veto}` 數量；`QUIZ_CONFIG` 壞咗會係 `null` |
+| `origins` | 白名單 origin 數量 |
+| `limits` | token／申請／批准 TTL、申請限流數字 |
+
+- 由瀏覽器帶 `Origin` 呼叫都要喺 `ALLOWED_ORIGINS` 白名單（陌生 Origin `403`）；`curl` 冇 Origin 可以直接睇。
+- 健康檢查只保證**設定齊**；「Telegram 真係送到」「KV 真係寫到」要真係提交一次申請先驗到。
+
+### 前端錯誤文案（v14）
+
+以前乜錯都寫「請檢查網絡」，但最常見嘅其實係 Worker 漏設 `ALLOWED_ORIGINS`
+（403 `{"error":"Origin not allowed"}`）。而家 `link-gate.js` 按原因分開講：
+
+| 情境 | 顯示文案 |
+| :-- | :-- |
+| 載入問題 403 `Origin not allowed` | 受保護連結服務暫時拒絕咗呢個網站嘅請求（設定問題），請通知站長。 |
+| 載入問題 404 | 搵唔到受保護連結服務（可能未部署或網址有誤），請通知站長。 |
+| 載入問題 5xx | 伺服器暫時出錯，請稍後再試。 |
+| 載入問題回應唔係題目 JSON | 伺服器回應異常，請稍後再試。 |
+| 網絡斷（fetch 失敗） | 連唔到伺服器，請檢查網絡後再試。 |
+| 提交時 403 `Origin not allowed` | 同「設定問題」提示（唔會再誤導成「答案不正確」） |
+| 提交時 403 其他 | 答案不正確，請再試一次。 |
+| 提交時 429 | 提交太頻繁，請 N 分鐘／秒後再試。 |
+| 提交時 400 | 顯示 Worker 回嘅中文錯誤（例如「提交內容過大」） |
+| 提交時 500 `系統未設定完成` | 受保護連結服務未設定完成，暫時未能處理申請，請通知站長。 |
+| 提交時 502 | 通知本人失敗，請稍後再試。 |
+| 提交時其他 5xx | 伺服器暫時出錯，請稍後再試。 |
+| 輪詢時 403／404／5xx／斷網 | 輪詢列顯示原因：「服務暫時拒絕咗本站請求（設定問題），請通知站長。」／「搵唔到服務端點，請通知站長。」／「伺服器暫時出錯，重試中…」／「網絡唔穩定，重試中…」 |
+
+載入錯誤有「重試」掣；提交錯誤保留已填答案，按鈕恢復做「提交申請」，直接再撳即可。
 
 ### KV 資料（binding：`GATE_KV`）
 
@@ -176,6 +217,20 @@ npx wrangler deploy
 `https://link-gate.ciall0.workers.dev`，改 `data.js` 嘅 `linkGate.apiUrl`；如果網站唔係
 `https://website.ciall0.workers.dev`，改 `wrangler.toml` 嘅 `ALLOWED_ORIGINS` 再 `deploy` 一次。
 
+### 3.4b 部署後自檢（每次 deploy 完即做）
+
+```powershell
+cd "D:\My website\link-gate"
+node check.mjs
+# 預設檢查 https://link-gate.ciall0.workers.dev ＋ https://website.ciall0.workers.dev
+# 可自訂：node check.mjs https://<worker> https://<site>
+# → 13 / 13 通過、SELF_CHECK_OK
+```
+
+`check.mjs` 會驗：`/api/health`（200 `ok:true`、白名單欄位唔洩露機密）、網站 Origin 嘅 CORS、
+`/api/quiz` 只回題目、`OPTIONS` 預檢 204、陌生 Origin 403、假 requestId／假 token 唔會跳轉，
+同首頁靜態 title／`og:title`／`canonical`。佢**唔會**提交申請、唔會通知 Telegram、唔使任何金鑰。
+
 ### 3.5 部署前端
 
 改咗 `data.js`／`link-gate.js`／`style.css`／`index.html`，commit＋push 上 GitHub 就會自動部署靜態站。
@@ -186,10 +241,12 @@ npx wrangler deploy
 ```powershell
 cd "D:\My website\link-gate"
 node selftest.mjs
-# → 61 / 61 通過、SELFTEST_OK
+# → 70 / 70 通過、SELFTEST_OK
 
 node leak-scan.mjs "https://<你嘅目標連結>" "https://website.ciall0.workers.dev"
 # → ✅ 零洩露（本地 repo ＋線上首頁／JS／CSS 都搵唔到目標 host／路徑／ID）
+
+node check.mjs   # 線上自檢（要已部署 Worker＋前端）→ 13 / 13 通過、SELF_CHECK_OK
 ```
 
 ---
@@ -197,6 +254,16 @@ node leak-scan.mjs "https://<你嘅目標連結>" "https://website.ciall0.worker
 ## 4. 安全驗證清單（部署後照做）
 
 以下 `<GATE>` 代表 `https://link-gate.<子網域>.workers.dev`。
+
+### 4.0 一鍵自檢
+
+```powershell
+node check.mjs        # 全部通過會印 SELF_CHECK_OK；有 FAIL 會列明邊項同 HTTP 狀態
+```
+
+如果 `/api/health` 回 `503 {"ok":false,"missing":["origins"],...}`，即係
+`wrangler.toml` `[vars]` 漏咗 `ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"`，
+補返再 `npx wrangler deploy`（改 var 唔會影響已設定嘅 secret）。
 
 ### 4.1 前端零洩露
 
@@ -280,6 +347,8 @@ curl -s "$GATE/api/status?id=<requestId>"   # → {"status":"expired"}
 - **改答案／加題**：`wrangler secret put QUIZ_CONFIG` 再 `deploy` 唔使改，前端會即時用新題目（前端冇快取）。
 - **輪換金鑰**：重新 `wrangler secret put SIGN_SECRET` 後，所有未撳嘅批准連結即時失效。
 - **網站換 domain**：記住更新 `wrangler.toml` 嘅 `ALLOWED_ORIGINS`（例如加 GitHub Pages `https://<user>.github.io`）再 `deploy`。
-- **前端顯示「暫時未能載入問題」**：先用 `curl -s -i "https://link-gate.ciall0.workers.dev/api/quiz" -H "Origin: https://website.ciall0.workers.dev"` 檢查；如果見到 `403 {"error":"Origin not allowed"}`，即係 Worker 嘅 `ALLOWED_ORIGINS` 未包含網站 origin — 確認 `wrangler.toml` `[vars]` 有 `ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"`，再 `npx wrangler deploy`（改 var 唔會影響已設定嘅 secret）。
+- **前端顯示「暫時未能載入問題」**：先 `cd link-gate && node check.mjs`；如果 `/api/health` 回 `503 {"ok":false,"missing":["origins"]}` 或 `error:"Origin not allowed"`，即係 Worker 嘅 `ALLOWED_ORIGINS` 未包含網站 origin — 確認 `wrangler.toml` `[vars]` 有 `ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"`，再 `npx wrangler deploy`（改 var 唔會影響已設定嘅 secret）。
+- **前端錯誤提示點睇**：v14 起會分清「設定問題（403 Origin not allowed）」「答案錯」「太頻繁」「伺服器錯」「網絡斷」；見上面「前端錯誤文案」表。如果見到「拒絕咗呢個網站嘅請求（設定問題）」＝ Worker 白名單／健康檢查問題，唔係訪客網絡問題。
+- **健康檢查唔會幫你試 Telegram／KV**：`/api/health` 只查設定存在同格式；實際 sendMessage 或 KV 寫入失敗要睇 `wrangler tail` 或者真係提交一次申請。
 - **本機 `wrangler dev`**（可選）：喺 `link-gate/` 開 `.dev.vars`（已 gitignore）填 `PIXIV_URL=...`、`SIGN_SECRET=...`、`TG_BOT_TOKEN=...`、`TG_CHAT_ID=...`、`QUIZ_CONFIG=...`，再 `npx wrangler dev`（本機 KV 自動模擬；`.dev.vars` 絕對唔好 commit）。
 - **目標連結一旦外洩**（例如你自己喺公開場合貼過），閘道都幫唔到；呢個系統係「唔批准就唔會由呢個網站拎到」。

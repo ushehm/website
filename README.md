@@ -623,11 +623,20 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
 - **Worker**：`link-gate/worker.js`（單一檔案，KV binding `GATE_KV`）＋ `link-gate/wrangler.toml`；
   機密全部用 `wrangler secret put`：`PIXIV_URL`、`SIGN_SECRET`、`TG_BOT_TOKEN`、`TG_CHAT_ID`、`QUIZ_CONFIG`。
   `link-gate/` 已加入 `.assetsignore`（唔會當靜態資產公開）。
-- **本機測試**：`cd link-gate && node selftest.mjs`（61 項 API 檢查，Mock KV＋Mock Telegram）；
-  `node leak-scan.mjs "<目標連結>" "https://website.ciall0.workers.dev"`（掃 repo＋線上首頁／JS／CSS 零洩露）。
+- **本機測試**：`cd link-gate && node selftest.mjs`（70 項 API 檢查，Mock KV＋Mock Telegram，含 `/api/health`）；
+  `node leak-scan.mjs "<目標連結>" "https://website.ciall0.workers.dev"`（掃 repo＋線上首頁／JS／CSS 零洩露）；
+  部署後 `node check.mjs`（線上自檢 13 項：`/api/health`、CORS、題目介面、首頁 meta，唔使金鑰）。
+- **自檢與錯誤文案（v14）**：`GET /api/health` 只回 `{ok, checks:{kv,target,signing,telegram,quiz,origins}, missing, quiz:{questions,choice,veto}}`
+  等布林／數量（唔回機密、題目或目標連結）；設定漏咗會 `503` 並喺 `missing` 指名（例如漏 `ALLOWED_ORIGINS` → `["origins"]`）。
+  前端 `link-gate.js` 會分清「403 Origin 被拒（設定問題）」「404 未部署」「429 太頻繁」「5xx 伺服器錯」
+  「網絡斷」同「答案不正確」，唔會再將設定問題講成網絡問題；輪詢列亦會顯示對應原因。
 - **部署步驟、QUIZ_CONFIG 範例、curl／DevTools 安全驗證清單**：見 **`link-gate/README.md`**。
 - 前端入口樣式：`style.css` 嘅 `.link-card--gate`／`.linkgate*`；輸入框 focus、選項、等待中 spinner、
   錯誤／成功狀態、手機 390px 版面同 `prefers-reduced-motion` 都跟返網站深色主題。
+- **v14 實測**：`node selftest.mjs` 70/70（含 health 白名單／唔洩露機密／漏設定 503）；線上 `node check.mjs` 13/13
+  （health 200、CORS、quiz 只回題目、預檢 204、陌生 Origin 403、假 id/token 唔跳轉、首頁靜態 meta）；
+  Electron+CDP 23/23（載入 6 種失敗文案＋重試、提交 8 種失敗文案、429 手機 390px 無溢出、輪詢 4 種失敗提示＋pending 清空、
+  收起後卡片顯示等待中、線上真 Worker 載入表單）；0 runtime 錯誤；leak-scan 0 命中。
 
 
 ## 溫習專區（獨立子頁面）

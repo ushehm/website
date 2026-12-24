@@ -53,6 +53,53 @@
     });
   }
 
+  /* ── 錯誤文案：分清「設定問題／答案錯／太頻繁／伺服器壞／網絡斷」──────────
+   *  以前一律寫「請檢查網絡」，但 403 Origin not allowed 其實係 Worker
+   *  ALLOWED_ORIGINS 漏咗網站網址，唔係訪客網絡問題。 */
+  function errorTextOf(data) {
+    return (data && typeof data.error === 'string') ? data.error : '';
+  }
+  function isOriginBlocked(data) {
+    return /origin not allowed/i.test(errorTextOf(data));
+  }
+  const MSG_ORIGIN = '受保護連結服務暫時拒絕咗呢個網站嘅請求（設定問題），請通知站長。';
+  const MSG_NOTFOUND = '搵唔到受保護連結服務（可能未部署或網址有誤），請通知站長。';
+  const MSG_NOTREADY = '受保護連結服務暫時未準備好，請稍後再試。';
+  const MSG_SERVER = '伺服器暫時出錯，請稍後再試。';
+  const MSG_NETWORK = '連唔到伺服器，請檢查網絡後再試。';
+  const MSG_BADRESP = '伺服器回應異常，請稍後再試。';
+
+  function loadErrorText(res, data) {
+    if (res.status === 403) return MSG_ORIGIN; /* /api/quiz 嘅 403 只會係 Origin 被拒 */
+    if (res.status === 404) return MSG_NOTFOUND;
+    if (res.status === 503) return MSG_NOTREADY;
+    if (res.status >= 500) return MSG_SERVER;
+    return '暫時未能載入問題，請稍後再試。';
+  }
+  function applyErrorText(res, data) {
+    if (res.status === 403) return isOriginBlocked(data) ? MSG_ORIGIN : '答案不正確，請再試一次。';
+    if (res.status === 429) {
+      const sec = Number(data && data.retryAfter) || 0;
+      return '提交太頻繁，請 ' + (sec >= 60 ? Math.ceil(sec / 60) + ' 分鐘' : Math.max(1, sec) + ' 秒') + '後再試。';
+    }
+    if (res.status === 400) {
+      const m = errorTextOf(data);
+      if (m) return m;
+    }
+    if (res.status === 404) return MSG_NOTFOUND;
+    if (res.status === 500 && /未設定完成/.test(errorTextOf(data))) return '受保護連結服務未設定完成，暫時未能處理申請，請通知站長。';
+    if (res.status === 502) return errorTextOf(data) || '通知站長失敗，請稍後再試。';
+    if (res.status === 503) return MSG_NOTREADY;
+    if (res.status >= 500) return MSG_SERVER;
+    return '系統暫時未能處理，請稍後再試。';
+  }
+  function pollErrorText(res, data) {
+    if (res.status === 403) return '服務暫時拒絕咗本站請求（設定問題），請通知站長。';
+    if (res.status === 404) return '搵唔到服務端點，請通知站長。';
+    if (res.status >= 500) return '伺服器暫時出錯，重試中…';
+    return '伺服器忙緊，重試中…';
+  }
+
   let gateCard = null;
   let panel = null;
   let bodyEl = null;
@@ -165,17 +212,27 @@
     if (questions && questions.length) { showForm(); scrollToPanel(); return; }
     showLoading();
     scrollToPanel();
+    const retryLoad = function () { questions = null; openGate(); };
+    let out;
     try {
-      const out = await apiJson('/api/quiz');
-      const data = out.data;
-      if (!out.res.ok || !data || !Array.isArray(data.questions) || !data.questions.length) throw new Error('bad quiz');
-      questions = data.questions;
-      if (panel.hidden) return; /* 載入期間已經收咗起 */
-      showForm();
+      out = await apiJson('/api/quiz');
     } catch (e) {
       if (panel.hidden) return;
-      showError('暫時未能載入問題，請檢查網絡再試。', function () { questions = null; openGate(); });
+      showError(MSG_NETWORK, retryLoad);
+      return;
     }
+    if (panel.hidden) return;
+    if (!out.res.ok) {
+      showError(loadErrorText(out.res, out.data), retryLoad);
+      return;
+    }
+    const data = out.data;
+    if (!data || !Array.isArray(data.questions) || !data.questions.length) {
+      showError(MSG_BADRESP, retryLoad);
+      return;
+    }
+    questions = data.questions;
+    showForm();
   }
 
   function closeGate() {
@@ -289,7 +346,7 @@
       } catch (e) {
         submitBtn.disabled = false;
         submitBtn.textContent = '提交申請';
-        showFormError('網絡連唔到伺服器，請檢查網絡再試。');
+        showFormError('連唔到伺服器，請檢查網絡後再試。');
         return;
       }
       const res = out.res, data = out.data;
@@ -302,16 +359,7 @@
       }
       submitBtn.disabled = false;
       submitBtn.textContent = '提交申請';
-      if (res.status === 403) {
-        showFormError('答案不正確，請再試一次。');
-      } else if (res.status === 429) {
-        const sec = Number(data && data.retryAfter) || 0;
-        showFormError('提交太頻繁，請 ' + (sec >= 60 ? Math.ceil(sec / 60) + ' 分鐘' : Math.max(1, sec) + ' 秒') + '後再試。');
-      } else if (res.status === 400 && data && typeof data.error === 'string') {
-        showFormError(data.error);
-      } else {
-        showFormError('系統暫時未能處理，請稍後再試。');
-      }
+      showFormError(applyErrorText(res, data));
       try { errEl.scrollIntoView({ block: 'nearest' }); } catch (e) { /* ignore */ }
     });
 
@@ -401,7 +449,7 @@
       if (id !== activeRequestId || view !== 'waiting') return;
       const res = out.res, data = out.data;
       if (!res || !res.ok || !data || !data.status) {
-        setPollNote('伺服器忙緊，重試中…');
+        setPollNote(res ? pollErrorText(res, data) : '伺服器忙緊，重試中…');
         return;
       }
       const st = data.status;

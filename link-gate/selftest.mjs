@@ -367,6 +367,43 @@ async function main() {
     t('速率限制：另一個 IP 照常可以提交（200）', other.status === 200 && tgCalls.length === tgBefore + 1, other.status);
   }
 
+  /* 10b. /api/health 自檢 */
+  {
+    const res = await call('/api/health');
+    const b = await jsonBody(res);
+    const raw = JSON.stringify(b);
+    const allowedKeys = ['ok', 'service', 'version', 'time', 'checks', 'missing', 'quiz', 'origins', 'limits'];
+    t('GET /api/health（完整設定）→ 200 ok:true、全部 checks true、missing 空',
+      res.status === 200 && b.ok === true && b.service === 'link-gate' && typeof b.version === 'string' &&
+      ['kv', 'target', 'signing', 'telegram', 'quiz', 'origins'].every((k) => b.checks[k] === true) &&
+      Array.isArray(b.missing) && b.missing.length === 0, b);
+    t('/api/health 只回白名單欄位＋quiz 數量（questions 3、choice 1、veto 1）＋origins 2',
+      Object.keys(b).every((k) => allowedKeys.includes(k)) && b.quiz && b.quiz.questions === 3 && b.quiz.choice === 1 && b.quiz.veto === 1 && b.origins === 2, b);
+    t('/api/health 唔會洩露目標連結、簽名金鑰、TG token／chat id、題目／答案',
+      !raw.includes(TARGET) && !raw.includes('998877') && !raw.includes(SIGN_SECRET) &&
+      !raw.includes('TEST-TOKEN-NOT-REAL') && !raw.includes('999000') &&
+      !raw.includes('示例') && !raw.includes('114514') && !raw.includes('Blue'), raw);
+    t('/api/health 有 no-store', res.headers.get('Cache-Control') === 'no-store');
+    const resO = await call('/api/health', { headers: { Origin: ORIGIN } });
+    t('/api/health 允許 Origin → 200 + ACAO', resO.status === 200 && resO.headers.get('Access-Control-Allow-Origin') === ORIGIN);
+    const resBad = await call('/api/health', { headers: { Origin: 'https://evil.example' } });
+    t('/api/health 外來 Origin → 403、冇 ACAO', resBad.status === 403 && !resBad.headers.get('Access-Control-Allow-Origin'), resBad.status);
+    const resPost = await call('/api/health', { method: 'POST' });
+    t('POST /api/health → 405 + Allow GET', resPost.status === 405 && resPost.headers.get('Allow') === 'GET');
+    const rNoOrigin = await call('/api/health', { env: Object.assign({}, env, { ALLOWED_ORIGINS: '' }) });
+    const bNoOrigin = await jsonBody(rNoOrigin);
+    t('漏設 ALLOWED_ORIGINS → 503 ok:false、missing:["origins"]（curl 冇 Origin 都照提示）',
+      rNoOrigin.status === 503 && bNoOrigin.ok === false && bNoOrigin.missing.join(',') === 'origins' && bNoOrigin.checks.origins === false, bNoOrigin);
+    const rMissing = await call('/api/health', {
+      env: { QUIZ_CONFIG: '{bad json', ALLOWED_ORIGINS: ORIGIN }
+    });
+    const bMissing = await jsonBody(rMissing);
+    t('缺 KV／目標／簽名／TG／壞 QUIZ → 503、missing 列出 [' + bMissing.missing.join(',') + ']、quiz:null',
+      rMissing.status === 503 && bMissing.ok === false &&
+      ['kv', 'target', 'signing', 'telegram', 'quiz'].every((k) => bMissing.missing.includes(k)) &&
+      bMissing.quiz === null, bMissing);
+  }
+
   /* 11. 其他 */
   {
     let r = await call('/api/status?id=00000000-0000-4000-8000-000000000000', { headers: { Origin: ORIGIN } });

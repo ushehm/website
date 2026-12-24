@@ -15,6 +15,9 @@
  *                          批准後簽發 60 秒一次性 token
  *    GET  /api/reject    → ?rid=&exp=&sig=（同上簽名；拒絕，若已批准會撤銷未用 token）
  *    GET  /api/go        → ?token= 驗證後即刻刪 token（防重放）再 302 去 env.PIXIV_URL
+ *    GET  /api/health    → 部署自檢：{ok, checks:{kv,target,signing,telegram,quiz,origins},
+ *                          missing:[], quiz:{questions,choice,veto}, origins, limits}
+ *                          只回布林值／數量，唔會回任何機密值、題目內容或目標連結
  *
  *  設定（wrangler secret / vars，見 wrangler.toml 同 README.md）：
  *    GATE_KV（KV binding）、PIXIV_URL、SIGN_SECRET、TG_BOT_TOKEN、TG_CHAT_ID、
@@ -40,7 +43,8 @@ const HTML_HEADERS = {
   'X-Robots-Tag': 'noindex, nofollow',
   'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
 };
-const API_PATHS = ['/api/quiz', '/api/apply', '/api/status', '/api/approve', '/api/reject', '/api/go'];
+const API_PATHS = ['/api/quiz', '/api/apply', '/api/status', '/api/approve', '/api/reject', '/api/go', '/api/health'];
+const WORKER_VERSION = '2026-12-24';
 const K_REQ = 'req:';
 const K_TOK = 'tok:';
 const K_RL = 'rl:';
@@ -78,6 +82,10 @@ async function route(request, env) {
     return new Response('OK', { status: 200, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
   }
 
+  if (path === '/api/health') {
+    if (method !== 'GET') return methodNotAllowed('GET', cors.headers);
+    return handleHealth(env, cors.headers);
+  }
   if (path === '/api/quiz') {
     if (method !== 'GET') return methodNotAllowed('GET', cors.headers);
     return handleQuiz(env, cors.headers);
@@ -306,6 +314,48 @@ async function sendTelegram(env, text, buttons) {
   let data = null;
   try { data = await res.json(); } catch (e) { data = null; }
   if (!res.ok || !data || data.ok !== true) throw new Error('telegram send failed');
+}
+
+/* ── GET /api/health ─────────────────────────────────────────────────────
+ *  部署後自檢用：只報告「設定有冇齊」同數量，唔回任何值。
+ *  - 200 { ok:true, checks 全部 true }
+ *  - 503 { ok:false, missing:[...] }（例如漏咗 ALLOWED_ORIGINS／QUIZ_CONFIG）
+ * ─────────────────────────────────────────────────────────────────────── */
+function handleHealth(env, cors) {
+  const quiz = parseQuiz(env);
+  const origins = parseOrigins(env);
+  const checks = {
+    kv: !!env.GATE_KV,
+    target: typeof env.PIXIV_URL === 'string' && /^https:\/\/\S+$/i.test(env.PIXIV_URL),
+    signing: typeof env.SIGN_SECRET === 'string' && env.SIGN_SECRET.length >= 16,
+    telegram: !!(env.TG_BOT_TOKEN && env.TG_CHAT_ID),
+    quiz: !!(quiz && quiz.length),
+    origins: origins.length > 0
+  };
+  const missing = Object.keys(checks).filter(function (k) { return !checks[k]; });
+  const ok = missing.length === 0;
+  const body = {
+    ok: ok,
+    service: 'link-gate',
+    version: WORKER_VERSION,
+    time: new Date().toISOString(),
+    checks: checks,
+    missing: missing,
+    quiz: quiz ? {
+      questions: quiz.length,
+      choice: quiz.filter(function (q) { return q.type === 'choice'; }).length,
+      veto: quiz.filter(function (q) { return q.veto; }).length
+    } : null,
+    origins: origins.length,
+    limits: {
+      tokenTtlSec: num(env.TOKEN_TTL_SEC, 60, 60, 600),
+      requestTtlSec: num(env.REQUEST_TTL_SEC, 3600, 300, 86400),
+      approvalTtlSec: num(env.APPROVAL_TTL_SEC, 3600, 60, 86400),
+      rateLimitApply: num(env.RATE_LIMIT_APPLY, 5, 1, 100),
+      rateWindowApplySec: num(env.RATE_WINDOW_APPLY_SEC, 600, 60, 86400)
+    }
+  };
+  return json(body, ok ? 200 : 503, cors);
 }
 
 /* ── GET /api/quiz ────────────────────────────────────────────────────── */
