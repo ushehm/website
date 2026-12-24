@@ -2,7 +2,7 @@
  *  study-room.js — 讀書計時 + 打卡紀錄
  * ----------------------------------------------------------------------------
  *  只喺 study-room.html 載入。紀錄以雲端 (R2) 為主，localStorage 只做快取。
- *  study.js 已處理頁首、任務庫、頁尾；這裡只處理 #focus-timer 同 #study-log。
+ *  study-core.js 負責頁首／頁尾、study-tasks.js 負責任務庫；這裡只處理 #focus-timer 同 #study-log。
  *
  *  計時用「累計毫秒」而唔係每秒 +1，避免背景分頁計錯：
  *    elapsed = accumulated + (running ? Date.now() - startedAt : 0)
@@ -1130,7 +1130,7 @@
     renderSyncBar();
     renderTimer();
 
-    /* 任務交付（study.js）會加溫習時數紀錄並派呢個 event，即時重畫 */
+    /* 任務交付（study-tasks.js）會加溫習時數紀錄並派呢個 event，即時重畫 */
     document.addEventListener('ciallo:studylog-updated', function (ev) {
       const logs = (ev && ev.detail && Array.isArray(ev.detail.logs)) ? ev.detail.logs : readCache();
       cloudLog = logs;
@@ -1138,7 +1138,7 @@
       renderLog(logs);
     });
 
-    /* 任務欄交付／接取／雲端合併（study.js）：更新「當日完成任務」，保留而家睇緊嘅日子 */
+    /* 任務欄交付／接取／雲端合併（study-tasks.js）：更新「當日完成任務」，保留而家睇緊嘅日子 */
     document.addEventListener('ciallo:tasks-updated', function () {
       renderLog(activeLog);
     });

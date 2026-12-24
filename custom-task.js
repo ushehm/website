@@ -2,7 +2,7 @@
  *  custom-task.js — 自訂任務：極簡相片上載（可選打字說明）+ 文字紀錄時間線
  * ----------------------------------------------------------------------------
  *  只喺 custom-task.html 載入（<body data-study-page="custom">）。
- *  頁首／頁尾由 study.js 產生；呢個檔案負責 #custom-task-app：
+ *  頁首／頁尾由 study-core.js 產生；呢個檔案負責 #custom-task-app：
  *    1. 登入狀態（重用 StudySync token localStorage['ciallo:studySync:token']）
  *    2. 影相／揀相／拖放 → 前端 canvas 壓縮 JPEG ≤1600px、<2MB → POST /proofs/upload
  *    3. 待 AI 辨識清單（GET /proofs/pending）

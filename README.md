@@ -16,15 +16,18 @@ D:\My website\
 ├─ workspace.js            ← 工作區分頁切換（#bus / #cs2 深鏈、記住上次分頁）
 ├─ chinese.html            ← ★ 中文專區
 ├─ history.html            ← ★ 歷史專區
-├─ data.js                 ← ★ 所有內容都在這裡，你只需要改這個檔案
+├─ data.js                 ← ★ 主頁／全站基本資料（meta、banner、遊戲、音樂、連結、關於我…）
+├─ data-study.js           ← ★ 溫習相關資料（每日任務、英文、Study Room、DSE 試卷庫、書單；只溫習頁載入）
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
 ├─ link-gate.js            ← 首頁「受保護連結」入口（問答表單＋輪詢；零知識前端，不含目標連結）
 ├─ link-gate\              ← link-gate Worker 原始碼、wrangler.toml、測試同部署文件（獨立部署）
-├─ study.js                ← 溫習相關頁面共用的程式（頁首／中轉頁卡片／任務欄）
+├─ study-core.js           ← 溫習頁共用程式（頁首／中轉頁／書單／DSE 試卷庫／頁尾）
+├─ study-tasks.js          ← Study Room 任務欄（每日懸賞／主線／支線／每週；只 study-room.html 載入）
 ├─ cs2-xp.js               ← CS2 XP 計算器（掛載於工作區 workspace.html）
 ├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於工作區 workspace.html）
-├─ novels.js               ← 小說內文（很長，所以從 data.js 拆出來）
+├─ novels.js               ← 小說內文（首頁按需要懶載入：捲到小說區或撳「閱讀」先下載）
 ├─ erosion.js              ← 貪饕侵蝕氛圍特效（全站一次；設定在 data.js 的 erosion）
+├─ erosion-boot.js         ← 等頁面 load 完先非同步載入 erosion.js（特效唔阻首屏）
 ├─ style.css               ← 樣式，顏色集中在最上面的 :root；全部頁面共用
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
@@ -34,8 +37,10 @@ D:\My website\
 │   └─ audio\              ← 冷戰各國民謠 MP3（還沒放，見裡面的 README.txt）
 ├─ images\
 │   ├─ avatar.jpg          ← 你的 Steam 頭像
-│   ├─ banner.jpg          ← 橫幅背景圖（沒有這個檔案就自動退回漸層）
-│   ├─ thanks-preview.jpg  ← 特別鳴謝那顆按鈕的預覽圖
+│   ├─ banner.webp         ← 橫幅背景圖（50 KB；頁面用，失敗退回 banner.jpg 再退回漸層）
+│   ├─ banner.jpg          ← 同一張橫幅的 JPEG（109 KB；只用於 og:image／twitter:image 分享卡）
+│   ├─ thanks-preview.webp ← 特別鳴謝那顆按鈕的預覽圖（58 KB）
+│   ├─ timetable.webp      ← 上課時間表全圖（128 KB，1179 × 1761）
 │   ├─ favicon.ico / .png  ← 分頁圖示（由你提供的圖轉出來的）
 │   ├─ icon-192.png        ← Android 加到主畫面用
 │   ├─ apple-touch-icon.png← iOS 加到主畫面用
@@ -54,6 +59,7 @@ D:\My website\
 │       ├─ aokana\
 │       └─ yuzusoft\
 ├─ tools\
+│   ├─ perf-budget.mjs     ← 效能預算檢查（node tools/perf-budget.mjs；見「效能」章節）
 │   ├─ fetch-steam.mjs     ← 從 Steam API 重新抓資料的工具
 │   ├─ make-favicon.ps1    ← 從一張方形圖重新產生 favicon
 │   └─ steam-data.json     ← 抓下來的原始資料（給你參考，網站本身不讀它）
@@ -65,23 +71,32 @@ D:\My website\
 └─ steam-api-key.txt       ← ⚠ 你的 Steam Web API 金鑰，不要上傳到公開網站
 ```
 
-**內容與版面是分離的**：`data.js` 只管資料，`script.js` 只管產生 DOM，
-`style.css` 只管外觀。三邊互不干擾。
+**內容與版面是分離的**：`data.js`／`data-study.js` 只管資料，`script.js`／`study-*.js` 只管產生 DOM，
+`style.css` 只管外觀。幾邊互不干擾。
+
+> **資料放在哪個檔？**（v15 起拆分）
+> - 主頁／全站（banner、遊戲、音樂、連結、關於我、novels 清單、erosion…）→ **`data.js`**
+> - 溫習相關（dseCountdown、dailyTasks、english、study、studyRoom、rest、workspace、customTask、dse、chinese、history）→ **`data-study.js`**
+> - 小說內文 → `novels.js`；樣式 → `style.css`。
 
 > 例外：為了「沒有 JS 也看到內容、分享連結有預覽、搜尋引擎收錄」，`index.html`
 > 現在有一段**首屏靜態骨架**（見下面「首屏靜態骨架、SEO 與分享卡片」）。
 > 有 JS 時 `script.js` 仍會用 `data.js` 重建，所以改內容照樣改 `data.js`；
 > 想連冇 JS／抓取器都同步，就順手更新 `index.html` 對應的靜態文字。
+>
+> 首頁首屏只下載 `data.js`（唔再下載溫習資料）；`novels.js`、`lrc.js`、`lyrics-panel.js`、`erosion.js`
+> 改為按需要／load 後才載入 —— 詳見下面「效能：按頁分包、懶載入、WebP 與效能預算（v15）」。
 
 
 ## 怎麼改內容
 
-打開 `data.js`，裡面的註解分成兩種標記：
+打開 `data.js`（主頁／全站）或者 `data-study.js`（溫習相關），裡面的註解分成兩種標記：
 
 - **✅ 已填真實資料** —— 我從你的 Steam 帳號抓的，可以直接用
 - **✏️ 需要你自己填** —— 我留的空位
 
 改完存檔，重新整理瀏覽器就生效，不用重啟任何東西。
+（改完 JS/CSS/圖之後，順手跑 `node tools/perf-budget.mjs` 睇下有冇超出效能預算。）
 
 
 ## 目前還需要你填的東西
@@ -108,8 +123,8 @@ D:\My website\
 
 - **`<head>` 靜態 meta**：真實 `<title>`、`description`、`author`、`theme-color`、
   `canonical`、Open Graph（`og:type/site_name/title/description/url/image` 連 800×450 尺寸同 alt）、
-  Twitter `summary_large_image` 卡片；另加 `<link rel="preload" as="image" href="images/banner.jpg">`。
-  分享圖用 `images/banner.jpg`（800×450，16:9 剛好）。
+  Twitter `summary_large_image` 卡片；另加 `<link rel="preload" as="image" href="images/banner.webp" fetchpriority="high">`（v15 起轉 WebP）。
+  分享圖用 `images/banner.jpg`（800×450，16:9 剛好；JPEG 保證分享抓取器讀到）。
 - **靜態內容**：分區導覽列（12 區＋溫習）、橫幅（頭像、名字、標語、狀態、國家、加入日期、
   Steam 按鈕）、其他連結 8 張社交卡（含品牌 SVG）、關於我（簡介／Steam 原文 `<details>`／
   類型／設備／習慣）、頁尾（免責聲明／版權／私隱／信箱／最後更新）同各區標題與描述。
@@ -138,6 +153,88 @@ D:\My website\
   橫幅／關於我／頁尾文字同靜態骨架逐項一致；頁尾加回捐款掣同彩蛋提示；noscript 提示隱藏；
   遊戲卡與音樂區正常渲染；只有 1 個 `h1`、0 重複 id、0 runtime 錯誤、手機 390px 無溢出。
 
+
+## 效能：按頁分包、懶載入、WebP 與效能預算（v15）
+
+原則：**首屏只載入當前頁真正需要的嘢**；首屏以下嘅內容／特效／歌詞／小說內文一律延後。
+
+### 做了什麼
+
+1. **`data.js` 按用途拆兩份**
+   - `data.js`（主頁／全站基本資料，gzip 29.1 → 13.4 KB）：meta、banner、profile、links、linkGate、
+     games、about、guestbook、footer、easterEgg、thanks、music、member、galleryEgg、donate、comic、ai、novels、erosion。
+   - `data-study.js`（溫習頁專用，gzip 16.9 KB）：dseCountdown、dailyTasks（連 DSE 每週 180 份）、
+     english、study、studyRoom、rest、workspace、customTask、dse、chinese、history。
+   - 冇 `data.js` 嘅頁（study-room／custom-task／workspace／english／dse／chinese／history）由
+     `data-study.js` 自己掛 `window.SITE_DATA`；`study.html` 同 `rest.html` 兩份都載入
+     （study 要 `music` 曲目數、rest 要 `music` 播放器），`data-study.js` 會 `Object.assign` 合併入 `SITE_DATA`。
+2. **`study.js` 拆成兩份**
+   - `study-core.js`（gzip 8.5 KB）：頁首、閱讀器、中轉頁、專區書單、DSE 倒計時／試卷庫、頁尾。
+   - `study-tasks.js`（gzip 41.8 KB）：Study Room 任務欄（每日懸賞槽位 v10、主線里程碑、支線、
+     每週目錄、交付視窗、XP／金幣、雲端同步、打卡時數）。只有 `study-room.html` 載入。
+   - `study.html`／`dse`／`chinese`／`history`／`rest`／`workspace`／`custom-task` 唔使再下載
+     165 KB 原始碼（gzip 41.8 KB）。
+3. **首頁懶載入**
+   - `novels.js`（gzip 12.5 KB）：捲到小說區附近或撳「閱讀」先載入；載完自動重畫卡片補回簡介／字數
+     （`data.js` 的 `novels.books[].title` 令未載入前都顯示正確書名，唔會閃 key）。
+   - `lrc.js`＋`lyrics-panel.js`（gzip 6.3 KB）：捲到音樂區或撳歌先載入，載完自動 mount 歌詞面板。
+4. **`erosion.js` 延後載入（全站）**
+   - 新 `erosion-boot.js`（0.7 KB gz）喺 `load` 完、空閒時間（`requestIdleCallback`，timeout 2.5s）
+     先非同步插入 `erosion.js`；氛圍特效唔再同首屏爭 bandwidth／主線程。`rest.html` 本身冇 erosion。
+5. **圖片轉 WebP（ffmpeg libwebp）**
+   - `images/banner.webp`：109 KB → 50 KB（−54%）；head `<link rel="preload">` 改指 .webp；
+     `script.js` 載入失敗時退回 `banner.jpg`，再失敗保持漸層。
+   - `images/banner.jpg` 保留（109 KB）：只作 `og:image`／`twitter:image`（分享抓取器一定支援 JPEG）。
+   - `images/thanks-preview.webp`：105 → 58 KB；`images/timetable.webp`：254 → 128 KB
+     （`timetable.html` 3 個連結＋1 張 img 全部改 .webp，舊 jpg 已移除）。
+6. **CSS 未拆**：`style.css`（gzip 39.4 KB）仍然全站共用；下一步可再拆 `study.css`
+   （估計每頁再省 ~8–10 KB gz），今次未做。
+
+### 首屏 JS+CSS（gzip）前後對比
+
+| 頁面 | 改前 | 改後 | 省 |
+| :-- | --: | --: | --: |
+| index.html | 132.2 KB | 90.6 KB | −31.5% |
+| study.html | 125.9 KB | 78.9 KB | −37.3% |
+| study-room.html | 141.7 KB | 123.2 KB | −13.1% |
+| custom-task.html | 135.5 KB | 75.2 KB | −44.5% |
+| rest.html | 131.0 KB | 92.2 KB | −29.6% |
+| workspace.html | 146.0 KB | 85.6 KB | −41.4% |
+| english.html | 86.2 KB | 66.0 KB | −23.4% |
+| dse.html／chinese.html／history.html | 125.9 KB | 65.5 KB | −48.0% |
+| timetable.html | 48.3 KB | 40.1 KB | −17.0% |
+
+（gzip level 9；只計 HTML 標籤直接載入嘅本地 JS/CSS，lazy 檔案唔計首屏。首頁 raw 511.4 → 377.8 KB。）
+
+### 效能預算（`tools/perf-budget.mjs`）
+
+```powershell
+cd "D:\My website"
+node tools/perf-budget.mjs            # 檢查全部頁面＋關鍵圖片
+node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip 大小
+# → PERF_BUDGET_OK — 全部頁面同關鍵圖片都在預算內
+```
+
+- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 98、study ≤ 86、study-room ≤ 130、custom-task ≤ 82、
+  rest ≤ 100、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
+  圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB。
+- 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
+- **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`rest`／`workspace`／`customTask`／
+  `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；
+  `study-tasks.js` 只可以喺 `study-room.html` 加減，其他溫習頁唔好加返；
+  `data.js` 嘅 `novels.books[].title` 要同 `novels.js` 內文標題一致（懶載入前後顯示同一書名）。
+
+**v15 實測**（Electron＋CDP，20/20 PASS）：
+- 首頁：初始唔載入 novels.js／lrc.js／lyrics-panel.js；小說卡用 `data.js` title 顯示正確書名（無 key、無簡介）；
+  捲到音樂區自動載 lrc＋lyrics-panel 並掛歌詞面板；捲到小說區自動載 novels.js、4 張卡補回簡介（>15 字）同字數；
+  撳閱讀開到《重生之我有無限Token》段落；`erosion-boot.js` 載入後出現 `#erosion-root`；
+  導覽 13／連結卡 9／1 個 h1／0 runtime 錯誤。
+- 溫習頁：`study.html` 8 張專區卡＋休息區曲目數正確（用 data.js music）＋倒計時；`dse.html` 科目欄＋工具列＋書單；
+  `chinese` 1 本／`history` 12 本；`study-room.html` 頁首＋計時器＋打卡紀錄＋四組任務欄，
+  真實交付支線「飲水」成功寫入 proof（n=2＋備註）；`custom-task`／`english`／`rest`（歌詞面板）／
+  `workspace`（兩個分頁＋CS2／交通預報）／`timetable`（WebP 1179px 載入、3 連結＋1 img 指向 .webp）全部正常；
+  每頁 0 runtime 錯誤。
+- `node tools/perf-budget.mjs` → `PERF_BUDGET_OK`（11 頁＋4 圖全過）。
 
 ## 遊戲封面怎麼來的
 
@@ -303,7 +400,7 @@ music: {
 YouTube 網址支援 `youtu.be/xxx`、`watch?v=xxx`、`/embed/xxx`、`/shorts/xxx`
 等各種格式，程式會自動取出影片 ID，你直接貼分享連結就行。
 
-要換預覽圖，把圖覆蓋到 `images/thanks-preview.jpg`，或改 `thanks.preview`
+要換預覽圖，把圖覆蓋到 `images/thanks-preview.webp`，或改 `thanks.preview`
 指到別的檔案。標題與說明文字在 `thanks.heading` / `thanks.description`。
 
 > 用 YouTube 內嵌時走的是 `youtube-nocookie.com`，不會在訪客瀏覽器放追蹤 cookie。
@@ -655,7 +752,7 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
 - **標語**：依剩餘天數自動換（>100 天、30、7、1、0 各有不同一句）
 - **螢幕閱讀器**：有 `aria-live` 的一句話，但每分鐘才更新一次（每秒更新會吵）
 
-資料在 `data.js` 的 `dseCountdown`。
+資料在 `data-study.js` 的 `dseCountdown`。
 
 #### Boss 血條 / 任務進度條
 
@@ -765,19 +862,19 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 預設揀今日（今日冇資料就揀最近有資料嗰日）；完成打卡或者有新任務交付會跳返今日；
   完全冇計時紀錄又冇任務 proofs 時維持原本「還沒有紀錄」空狀態，唔會顯示空白詳情。
 - 底部「清除紀錄」照舊（有確認；只清 `logs`，唔會清任務 proofs 同自訂任務紀錄）。
-- 想改日數：改 `data.js` 的 `studyRoom.chartDays`（山峰圖日數）
+- 想改日數：改 `data-study.js` 的 `studyRoom.chartDays`（山峰圖日數）
   同 `studyRoom.streakGoal`（連續環目標）。
 - `prefers-reduced-motion` 時山峰升起動畫同平滑捲動會關掉。
 - 本機快取存喺瀏覽器 `localStorage`（key `ciallo:studyRoom:v1`）；有登入同步就以雲端為準（見同步章節）。
-- **完成任務自動計入時數**：交付每日懸賞／支線／每週任務成功後，會按 `data.js` 嘅
+- **完成任務自動計入時數**：交付每日懸賞／支線／每週任務成功後，會按 `data-study.js` 嘅
   `studyMin`（分鐘）同 `subject`（科目）自動加一筆打卡紀錄（例如「背單字 15 分鐘」→
   `英文 · 15 分`，`label` 記任務名、`source: 'task'`）。每週任務可以重複交付，
-  **每交付一次就再加一筆**（做主線詳情亦逐次計）。`study.js` 每次寫入任務 store
+  **每交付一次就再加一筆**（做主線詳情亦逐次計）。`study-tasks.js` 每次寫入任務 store
   （`writeTaskStore`）同雲端合併後會派 `ciallo:tasks-updated`；Study Room 收到即刻重畫
   今日／本週／累計、山峰圖、每日詳情同每日列表（包括 `studyMin: 0` 唔加時數嘅支線，
   「當日完成任務」會即時多一項）；有登入同步會先拉雲端最新紀錄再追加，唔會蓋走其他裝置嘅打卡。
   休息／整理書枱呢類設 `studyMin: 0` 就唔計時數。
-- 想加／改科目：改 `data.js` 的 `studyRoom.subjects`。
+- 想加／改科目：改 `data-study.js` 的 `studyRoom.subjects`。
 - **v11 每日詳情實測（Electron + CDP，真頁面 + CDP Fetch 攔截 mock Worker）**：
   - 種子 9 筆計時／任務時數（5 個唔同日）＋ 8 個 task proofs（懸賞／支線／每週／舊下架 id）＋ 4 條自訂任務紀錄；
   - 今日／昨日／3 日前／5 日前（只有任務）／8 日前（長文本）／空白日全部核對：摘要四格、
@@ -880,7 +977,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
   - **同批懲罰**：同一次抽 3 個期間，某分類已抽過就再 × `sameBatchPenalty`（0.55）^次數，
     避免一日三格全中同一類。
   - 權重下限 `minWeight`（0.01）。歷史紀錄直接由所有早於今日嘅 `bounty:*` done 紀錄推算，
-    唔另存；參數喺 `data.js` 的 `bounty.weighting`。
+    唔另存；參數喺 `data-study.js` 的 `bounty.weighting`。
 - **長按接取（Hold to Accept，自選模式）**：懸賞唔係點一下就接。要按住按鈕 **1.5 秒**，
   圓形進度環跑完、伴隨低沉機械充能音效，先會鎖入「進行中」佔用槽位。
   中途放手會取消並回彈，唔會接取。接咗就佔住槽位，冇「放棄」掣。
@@ -1065,7 +1162,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 #### 改任務 / 加新週期
 
-主要改 `data.js` 的 `dailyTasks`：
+主要改 `data-study.js` 的 `dailyTasks`：
 
 | 位置 | 內容 |
 | :-- | :-- |
@@ -1092,7 +1189,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 如果想加「一次性」任務，用 `cycle: 'once'` — key 固定不變，永遠不重置。
 - 每週 `repeatable: true` 時，交付掣會變「再交付」；想某一項唔准重複就要拆去另一個
   group 或者改程式（現時整個 weekly group 一齊開）。
-- DSE 目錄由 `data.js` 頂部 `DSE_WEEKLY_SPEC` 生成，唔使逐項手寫：
+- DSE 目錄由 `data-study.js` 頂部 `DSE_WEEKLY_SPEC` 生成，唔使逐項手寫：
   - `years: [2026, 2025, …, 2012]`（15 年，由近至遠）；
   - `subjects[]`：`{ id, name, short, subject, papers: [{ id, label, name, minutes }] }`，
     目前五科：`zh` 中文（`p1` 卷一 閱讀 90、`p2` 卷二 寫作 135）、
@@ -1155,23 +1252,24 @@ targetISO: '2027-04-08T00:00:00+08:00'
   唔用 `document.getElementById()`。結算視窗係 `document.body` 下面嘅 fixed overlay。
 
 > 這塊原本放 `study.html`，因為那頁愈來愈迫，已搬到 `study-room.html`。
-> 程式仍在 `study.js`（用 `data-study-page="room"` 分支呼叫），沒有分叉。
+> 程式在 `study-core.js`（頁首／頁尾）＋`study-tasks.js`（任務欄，`PAGE === 'room'` 分支），
+> `study-room.html` 兩個都載入，沒有分叉。
 
 ### 時間表（`timetable.html`）
 
 溫習專區**右上角**有一個「**📅 時間表 ↗**」按鈕，點進去是獨立分頁
 `timetable.html`，顯示整張上課時間表。
 
-- 圖片在 **`images/timetable.jpg`**（1179 × 1761，260 KB）
+- 圖片在 **`images/timetable.webp`**（1179 × 1761，128 KB；v15 由 254 KB JPEG 轉 WebP）
 - 原始檔是 `user provide image/WhatsApp Image 2026-10-19 at 4.49.23 PM.jpeg`。
   **必須複製進來**，因為 `user provide image/` 被 `.gitignore` 和 `.assetsignore`
   擋著，放在那裡不會被上傳。
-- 頁面沒有 JavaScript，純 HTML + CSS
+- 頁面內容純 HTML + CSS（氛圍特效 erosion 由 `erosion-boot.js` 喺 load 後非同步載入，唔影響內容）
 - 點圖片或「查看原圖 ↗」會開原圖，手機可以雙指放大
 - 圖片有明確 `width` / `height`，避免載入時版面跳動
 
 > ⚠️ 這張時間表包含**班別（6C）、班主任姓名、主班房間**，而網站是公開的。
-> 貼上去之前請確認你接受這些資訊公開。要換圖直接覆蓋 `images/timetable.jpg` 就好，
+> 貼上去之前請確認你接受這些資訊公開。要換圖直接覆蓋 `images/timetable.webp` 就好（如換成 JPEG，記得改 HTML 4 個引用），
 > 程式不用改。
 
 ### 三個頁面
@@ -1182,7 +1280,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 | **`chinese.html`** | 中文專區 |
 | **`history.html`** | 歷史專區 |
 
-三頁**共用同一份程式 `study.js`**，差別只在 `<body>` 上的兩個屬性：
+三頁**共用同一份程式 `study-core.js`**，資料在 `data-study.js`，差別只在 `<body>` 上的兩個屬性：
 
 ```html
 <!-- 中轉頁 -->
@@ -1192,7 +1290,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 <body data-study-page="subject" data-subject="history">
 ```
 
-`data-subject` 就是 `data.js` 裡的區塊名稱（`chinese` / `history`）。
+`data-subject` 就是 `data-study.js` 裡的區塊名稱（`chinese` / `history`）。
 
 ### 目前有什麼
 
@@ -1222,15 +1320,15 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 ### 要加一科（例如英文）
 
-1. 在 `data.js` 的 `study.subjects` 陣列補一項（`key` / `name` / `icon` / `page`）
-2. 在 `data.js` 新增一個**同名的區塊**（照 `chinese` 的格式，裡面放 `books`）
+1. 在 `data-study.js` 的 `study.subjects` 陣列補一項（`key` / `name` / `icon` / `page`）
+2. 在 `data-study.js` 新增一個**同名的區塊**（照 `chinese` 的格式，裡面放 `books`）
 3. 複製 `chinese.html`，把 `data-subject` 改成新的 key，檔名改成新的一頁
 4. 把 PDF 放進新的資料夾（**檔名用英文數字**）
 
 ### 要加書或改書名
 
 1. 把 PDF 放進對應的資料夾（`history/` 或 `chinese/`，**檔名用英文數字**）
-2. 在 `data.js` 對應區塊的 `books` 陣列補一筆：
+2. 在 `data-study.js` 對應區塊的 `books` 陣列補一筆：
 
 ```js
 { level: '其他', title: '顯示的書名', note: '', size: '1.5 MB', file: 'history/xxx.pdf' }
@@ -1243,7 +1341,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 
 原始檔名（在 `E:\history`、`E:\chinese`）有中文、空格、括號，在網址裡都要編碼，
 容易出問題。所以複製進來時改成 `s4-ww1.pdf` 這種名字，
-**中文標題保留在 `data.js` 裡顯示**。原始檔完全沒動。
+**中文標題保留在 `data-study.js` 裡顯示**。原始檔完全沒動。
 
 ### 上傳大小
 
@@ -1259,7 +1357,7 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
   （高過一般內容、低過 sticky 導覽列 40 與 modal 100）。唯一可點擊的是右下角浮動按鈕
   `#erosion-purge`「解除侵蝕 / PURGE」。入面分四層：`.erosion__vignette`（暗角）、
   `.erosion__ink`（墨漬 Canvas）、`.erosion__pulse`（暗紅脈動）、`.erosion__bolt`（閃電 Canvas）。
-- **進度跟住 DSE 進度條**（讀 `data.js` → `dseCountdown` 的 `startISO` → `targetISO`）：
+- **進度跟住 DSE 進度條**（讀 `data-study.js` → `dseCountdown` 的 `startISO` → `targetISO`；主頁唔載入 data-study.js，所以 `erosion.js` 內置同一對預設日期做 fallback，改日期時兩邊要一齊改）：
   `ratio = (現在 − 開學) / (開考 − 開學)`、`erosionLevel = ratio × 50%`（封頂）。
   - `ratio` 50%–75%（level 25%–37.5%）**潛伏期**：四角暗紫／深黑漸層暗角＋慢呼吸
     （7.5 秒一輪）；每 5–8 秒 1–2 個 `.quest__kicker` / `.daily__kicker` 裝飾文字短暫
@@ -1381,7 +1479,7 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
 
 #### 實作位置
 
-- 科目分組寫在 `data.js` 的 **`dse.subjects`**：
+- 科目分組寫在 `data-study.js` 的 **`dse.subjects`**：
 
 ```js
 { key: 'ths', name: 'THS', icon: '旅',
@@ -1391,12 +1489,12 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
   `groups` 裡的每個字串要**一字不差**對到 `books` 的 `level`，
   加新科目就補一筆，`books` 用新的 `level` 值。
 
-- 畫面由 `study.js` 的 `renderDse()` 產生；`renderList()` 改成可以外部傳入清單
+- 畫面由 `study-core.js` 的 `renderDse()` 產生；`renderList()` 改成可以外部傳入清單
   （`renderList(list)`），這樣切科目／搜尋只要重算陣列再重畫。
 
 ### 多欄排列
 
-份數超過 24 時，`study.js` 會給書單加上 `books--dense` class，
+份數超過 24 時，`study-core.js` 會給書單加上 `books--dense` class，
 `style.css` 那段會改成 `repeat(auto-fill, minmax(300px, 1fr))` 多欄排列。
 不然一份一張往下排，頁面會長到一萬多 px。
 
@@ -1405,7 +1503,7 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
 開 `https://pub-xxx.r2.dev/` 會回 **404**，不會列出檔案。實測四個 bucket 都一樣
 （連 `?list-type=2` 也是 404）。
 
-所以**試卷清單只能手寫在 `data.js`**，沒有辦法自動抓。加新試卷就在
+所以**試卷清單只能手寫在 `data-study.js`**，沒有辦法自動抓。加新試卷就在
 `dse.books` 加一行：
 
 ```js
@@ -1416,7 +1514,7 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
 
 ### 跨網域的下載按鈕
 
-`study.js` 會判斷 `file` 是不是 `http(s)` 開頭：
+`study-core.js` 會判斷 `file` 是不是 `http(s)` 開頭：
 
 - **是**（R2 的 PDF）→ 按鈕改成「**開啟 PDF ↗**」並開新分頁。
   因為瀏覽器會忽略跨網域的 `download` 屬性，寫「下載」但做不到會誤導。
@@ -1595,7 +1693,9 @@ assets/
 
 ```
 study-room.html
-  ├─ study.js       頁首、任務庫、頁尾
+  ├─ data-study.js  溫習資料（dailyTasks／studyRoom／…）
+  ├─ study-core.js  頁首、頁尾
+  ├─ study-tasks.js 任務欄（每日懸賞／主線／支線／每週）
   ├─ sync-client.js 登入 / 讀取 / 上傳 / 自訂任務紀錄（call API）
   └─ study-room.js  計時器、圖表、打卡、每日詳情
           ↓ HTTPS
@@ -1632,7 +1732,7 @@ study-room-sync bucket → study-room/logs.json
    完成後會顯示一個網址，例如
    `https://study-room-sync.xxxx.workers.dev` — 複製佢。
 
-5. **貼返網址入 `data.js`**：
+5. **貼返網址入 `data-study.js`**：
    改 `studyRoom.syncApiUrl` 做嗰個網址，然後用「更新網站」快捷方式 push 上 GitHub。
 
 6. **如果 domain 唔止一個**：改 `api/wrangler.toml` 嘅 `ALLOWED_ORIGINS`，
@@ -1691,7 +1791,7 @@ study-room-sync bucket → study-room/logs.json
 
 #### 加單字
 
-只改 `data.js` 的 `english.words`，格式：
+只改 `data-study.js` 的 `english.words`，格式：
 
 ```js
 {
@@ -1724,7 +1824,7 @@ study-room-sync bucket → study-room/logs.json
 相片只係暫存，辨識完即刻刪（R2 lifecycle 3 日後備清除），所以 R2 唔會爆。
 
 **點樣入去**：`study.html` 專區卡「📷 自訂任務」或 `study-room.html` 標題列「📷 自訂任務 ↗」
-→ `custom-task.html`（頁首／頁尾由 `study.js` `data-study-page="custom"` 產生）。
+→ `custom-task.html`（頁首／頁尾由 `study-core.js` `data-study-page="custom"` 產生）。
 要先喺 Study Room 登入同步（token 存 `localStorage['ciallo:studySync:token']`）；未登入／
 token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣停用。
 
@@ -1821,8 +1921,8 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
     可播放、暫停、上一首／下一首（同專輯內循環）、前後跳 10 秒。
   - 播放中分頁標題會變成 `♪ 歌名 — 休息區 — ciallo`。
   - 背景有一層好淡的專輯主題色柔光（`--rest-accent`），跟住換專輯變色。
-- **頁首／頁尾**：由 `study.js` 的 `data-study-page="rest"` 分支產生，
-  文字在 `data.js` → `rest`（`title` / `subtitle` / `description` / `hint`）。
+- **頁首／頁尾**：由 `study-core.js` 的 `data-study-page="rest"` 分支產生，
+  文字在 `data-study.js` → `rest`（`title` / `subtitle` / `description` / `hint`）。
 - **改內容**：只改 `data.js` 的 `music`（同主頁共用），
   `rest` 只係呢一頁的標題同提示字。
 - **休息區冇貪饕侵蝕**：`rest.html` 刻意唔載入 `erosion.js`，
@@ -1836,9 +1936,9 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
 溫習中轉頁 `study.html` 的專區卡片多咗一張「**⚒ 工作區**」，就喺「♪ 休息區」旁邊。
 同休息區一樣，工作區係**獨立分頁** `workspace.html`（唔再係 `/study` 入面的一個 section）：
 
-- **頁首／頁尾**：由 `study.js` 的 `data-study-page="workspace"` 分支產生，
-  文字在 `data.js` → `workspace`（`title` / `subtitle` / `description`）。
-- **中轉頁卡片**：`data.js` → `study.subjects`（`key: 'workspace'`、`icon: '⚒'`、
+- **頁首／頁尾**：由 `study-core.js` 的 `data-study-page="workspace"` 分支產生，
+  文字在 `data-study.js` → `workspace`（`title` / `subtitle` / `description`）。
+- **中轉頁卡片**：`data-study.js` → `study.subjects`（`key: 'workspace'`、`icon: '⚒'`、
   `page: 'workspace.html'`、`meta: '2 個工具'`）。
 - **分頁切換**：`workspace.js`，用 localStorage key `ciallo:study:workspace-tab` 記住上次揀邊個：
 

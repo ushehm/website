@@ -19,7 +19,7 @@
  *    - 收藏車站存 localStorage（ciallo:hkbus:fav:v1）
  *    - 到站結果每 30 秒自動更新；分頁喺背景時暫停，返嚟先補一次
  *
- *  對外：window.HKBusEta = { mount, load }，由 study.js 喺切到工作區分頁時叫。
+ *  對外：window.HKBusEta = { mount, load }，由 workspace.js 喺切到工作區分頁時叫。
  * ========================================================================== */
 (function () {
   'use strict';

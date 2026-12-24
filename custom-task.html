@@ -12,7 +12,7 @@
   自訂任務（獨立分頁 custom-task.html）
   ----------------------------------------------------------------------------
   極簡上傳頁（可選打字說明）＋文字紀錄時間線（custom-task.js）。
-  頁首／頁尾由 study.js（data-study-page="custom" 分支）產生。
+  頁首／頁尾由 study-core.js（data-study-page="custom" 分支）產生。
   上載相片憑證 → Worker POST /proofs/upload（暫存 temp-proofs/，3 日到期）；
   AI 背景辨識後經 POST /proofs/recognize 寫入 records/ 並即時刪除相片。
   需要先喺 Study Room 登入同步（Authorization: Bearer token）。
@@ -53,10 +53,10 @@
   <footer class="footer" id="sub-footer"></footer>
 </div>
 
-<script src="data.js"></script>
-<script src="study.js"></script>
+<script src="data-study.js"></script>
+<script src="study-core.js"></script>
 <script src="sync-client.js"></script>
 <script src="custom-task.js"></script>
-<script src="erosion.js"></script>
+<script src="erosion-boot.js"></script>
 </body>
 </html>

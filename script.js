@@ -188,11 +188,17 @@
       bg.style.setProperty('--g3', g[2] || g[1] || g[0]);
       if (b.height) document.getElementById('banner').style.setProperty('--banner-h', b.height + 'px');
 
-      // 有橫幅圖就用圖；載入失敗自動退回漸層（不會留破圖）
+      // 有橫幅圖就用圖（banner.webp）；WebP 失敗退回 banner.jpg；再失敗保持漸層（不會留破圖）
       if (b.image) {
         const probe = new Image();
-        probe.onload = function () { bg.style.backgroundImage = 'url("' + b.image + '")'; bg.classList.add('has-image'); };
-        probe.onerror = function () { /* 保持漸層 */ };
+        let triedFallback = false;
+        probe.onload = function () { bg.style.backgroundImage = 'url("' + probe.src + '")'; bg.classList.add('has-image'); };
+        probe.onerror = function () {
+          if (!triedFallback && b.fallbackImage && probe.getAttribute('src') !== b.fallbackImage) {
+            triedFallback = true;
+            probe.src = b.fallbackImage;
+          }
+        };
         probe.src = b.image;
       }
     }
@@ -368,6 +374,83 @@
   }
 
   /* ══════════════════════════════════════════════════════════════════════
+   *  動態載入（效能 v15）：歌詞面板、小說內文唔再佔首屏下載量
+   * ----------------------------------------------------------------------
+   *  - lrc.js（2.5KB gz）＋ lyrics-panel.js（3.8KB gz）：音樂區接近視窗先載入
+   *  - novels.js（12.5KB gz）：小說區接近視窗或者撳「閱讀」先載入
+   *  兩者載入後都會自動掛返／重畫，體驗同同步 <script> 一樣。
+   * ══════════════════════════════════════════════════════════════════════ */
+  const loadedScripts = {};
+
+  function loadScriptOnce(src) {
+    if (loadedScripts[src]) return loadedScripts[src];
+    loadedScripts[src] = new Promise(function (resolve) {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(true); };
+      s.onerror = function () { loadedScripts[src] = null; resolve(false); };
+      document.head.appendChild(s);
+    });
+    return loadedScripts[src];
+  }
+
+  /** 捲到接近某個區塊（或者瀏覽器唔支援 IntersectionObserver）先叫 cb */
+  function whenNear(selector, margin, cb) {
+    const target = document.querySelector(selector);
+    if (!target) return;
+    if (!('IntersectionObserver' in window)) { cb(); return; }
+    const obs = new IntersectionObserver(function (entries) {
+      if (entries.some(function (en) { return en.isIntersecting; })) {
+        obs.disconnect();
+        cb();
+      }
+    }, { rootMargin: margin || '300px 0px' });
+    obs.observe(target);
+  }
+
+  /* ── 歌詞面板：lrc.js → lyrics-panel.js → mount 落現有播放器 ── */
+  let lyricsPromise = null;
+  function ensureLyrics(cb) {
+    if (window.MusicLyrics && window.LRC) { if (cb) cb(true); return; }
+    if (!lyricsPromise) {
+      lyricsPromise = loadScriptOnce('lrc.js')
+        .then(function (ok) { return ok ? loadScriptOnce('lyrics-panel.js') : false; })
+        .then(function (ok) { return !!(ok && window.LRC && window.MusicLyrics); });
+    }
+    lyricsPromise.then(function (ok) {
+      if (ok) mountLyrics();
+      if (cb) cb(ok);
+    });
+  }
+  function mountLyrics() {
+    if (!music.root || music.lyrics || !window.MusicLyrics) return;
+    const audio = music.audio || document.getElementById('music-audio');
+    if (!audio) return;
+    const host = el('div', { class: 'music__lyrics-host', id: 'music-lyrics' });
+    /* 放喺播放器控制列下面、audio 前面（同原本順序一樣） */
+    const anchor = music.root.querySelector('audio');
+    if (anchor && anchor.parentNode === music.root) music.root.insertBefore(host, anchor);
+    else music.root.appendChild(host);
+    music.lyrics = window.MusicLyrics.mount({ container: host, audio: audio });
+    const album = musicAlbums()[music.albumIndex];
+    const track = album && (album.tracks || [])[music.trackIndex];
+    music.lyrics.setTrack(music.trackIndex >= 0 && track ? track : null);
+  }
+
+  /* ── 小說內文：撳「閱讀」或者捲到小說區先載入；載完重畫卡片補返簡介／字數 ── */
+  let novelsPromise = null;
+  function ensureNovels(cb) {
+    if (typeof NOVELS !== 'undefined' && NOVELS) { if (cb) cb(true); return; }
+    if (!novelsPromise) {
+      novelsPromise = loadScriptOnce('novels.js').then(function (ok) {
+        return !!(ok && typeof NOVELS !== 'undefined' && NOVELS);
+      });
+    }
+    novelsPromise.then(function (ok) { if (cb) cb(ok); });
+  }
+
+  /* ══════════════════════════════════════════════════════════════════════
    *  4. My Favorite Music（音樂播放器）
    * ----------------------------------------------------------------------
    *  整個頁面只用「一個」 <audio>：切歌只換 src，不重新建立元素，
@@ -479,13 +562,8 @@
     music.root.appendChild(stage);
     music.root.appendChild(player);
 
-    /* LRC 歌詞面板：讀歌曲旁同名 .lrc，時間軸精確同步、下一句提前亮起 */
-    if (window.MusicLyrics) {
-      const lyricHost = el('div', { class: 'music__lyrics-host', id: 'music-lyrics' });
-      music.root.appendChild(lyricHost);
-      music.lyrics = window.MusicLyrics.mount({ container: lyricHost, audio: audio });
-      music.lyrics.setTrack(null);
-    }
+    /* LRC 歌詞面板（lrc.js＋lyrics-panel.js）改為 lazy：音樂區接近視窗先載入 → mountLyrics() */
+    whenNear('#sec-music', '350px 0px', function () { ensureLyrics(); });
 
     music.root.appendChild(audio);
     box.appendChild(music.root);
@@ -605,6 +683,7 @@
     music.scrub.ratio = 0;
     audio.src = track.src;
     if (music.lyrics) music.lyrics.setTrack(track);
+    else ensureLyrics();
     const t = document.getElementById('music-now-title');
     const a = document.getElementById('music-now-album');
     if (t) t.textContent = track.title || '未命名';
@@ -2051,11 +2130,17 @@
     return ps.length ? ps[0] : '';
   }
 
-  function openReader(key) {
+  function openReader(key, novelLoadFailed) {
     const modal = document.getElementById('reader-modal');
     const host = document.getElementById('reader-content');
     const cfg = D.novels || {};
     if (!modal || !host) return;
+
+    /* novels.js 係 lazy 載入：第一次撳「閱讀」時先下載，載完再開 */
+    if (typeof NOVELS === 'undefined' && !novelLoadFailed) {
+      ensureNovels(function (ok) { openReader(key, !ok); });
+      return;
+    }
 
     const novel = novelText(key);
     host.innerHTML = '';
@@ -2138,7 +2223,8 @@
     const grid = el('div', { class: 'novels' });
     sorted.forEach(function (b) {
       const novel = novelText(b.key);
-      const title = (novel && novel.title) || b.key;
+      /* 標題優先用 novels.js 內文，未載入時用 data.js books[].title（避免閃 key） */
+      const title = (novel && novel.title) || b.title || b.key;
       const blur = b.description || autoBlurb(novel);
       const chars = novel ? countWords(novel.paragraphs || []) : 0;
 
@@ -2182,6 +2268,13 @@
     });
 
     box.appendChild(grid);
+
+    /* 小說內文（novels.js）改為 lazy：捲到小說區附近先下載，載完重畫卡片補返簡介／字數 */
+    if (typeof NOVELS === 'undefined') {
+      whenNear('#sec-novel', '400px 0px', function () {
+        ensureNovels(function (ok) { if (ok) renderNovels(); });
+      });
+    }
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -2206,14 +2299,13 @@
 
     // 溫習是獨立的中轉頁（不是本頁的區塊），所以另外接一項。
     // 加 --page 修飾子，用一個小箭頭提示「這會離開這一頁」。
-    if (D.study && (D.study.subjects || []).length) {
-      nav.appendChild(el('a', {
-        class: 'section-nav__link section-nav__link--page',
-        href: 'study.html',
-        text: '溫習',
-        title: '溫習專區（獨立頁面）'
-      }));
-    }
+    // 註：study 設定已搬到 data-study.js（主頁唔載入），但 study.html 一直存在，所以直接加。
+    nav.appendChild(el('a', {
+      class: 'section-nav__link section-nav__link--page',
+      href: 'study.html',
+      text: '溫習',
+      title: '溫習專區（獨立頁面）'
+    }));
 
     // 捲動時高亮目前區塊
     const links = Array.prototype.slice.call(nav.querySelectorAll('.section-nav__link'));

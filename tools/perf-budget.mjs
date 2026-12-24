@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+/* ============================================================================
+ *  tools/perf-budget.mjs — 靜態頁面「首屏 JS＋CSS」重量預算檢查（唔使開瀏覽器）
+ * ----------------------------------------------------------------------------
+ *  用法：
+ *    node tools/perf-budget.mjs              # 檢查全部頁面＋關鍵圖片
+ *    node tools/perf-budget.mjs --verbose    # 同時列出每頁每個檔案嘅 gzip 大小
+ *
+ *  計法：
+ *    - 掃 HTML 入面 <script src="..."> 同 <link rel="stylesheet" href="..."> 指向嘅本地
+ *      JS／CSS（去重複），用 zlib level 9 壓縮後加總（KB，1KB = 1024 bytes）。
+ *    - 動態 lazy 載入嘅檔案（novels.js／lrc.js／lyrics-panel.js／erosion.js）
+ *      唔喺 HTML 標籤入面，所以唔計入首屏預算 —— 呢個正正係 v15 想鎖住嘅成果。
+ *    - 任何一頁超支或者關鍵圖片超重，會列明並以 exit code 1 結束（可以放 CI）。
+ *
+ *  改完效能相關嘢（加 script、加大 CSS、換圖）之後跑一次，確保冇反彈。
+ * ========================================================================== */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const VERBOSE = process.argv.includes('--verbose');
+
+/* 每頁首屏 JS＋CSS 預算（gzip KB）。數值係 v15 實測 + 約 6–8% 緩衝。 */
+const PAGE_BUDGETS_KB = {
+  'index.html': 98,
+  'study.html': 86,
+  'study-room.html': 130,
+  'custom-task.html': 82,
+  'rest.html': 100,
+  'workspace.html': 93,
+  'english.html': 72,
+  'dse.html': 72,
+  'chinese.html': 72,
+  'history.html': 72,
+  'timetable.html': 45
+};
+
+/* 關鍵圖片預算（KB，原檔大小）。
+ * banner.jpg 只係 og:image／twitter:image 用（分享抓取器唔一定支援 WebP），
+ * 頁面本身載入 banner.webp。 */
+const IMAGE_BUDGETS_KB = {
+  'images/banner.webp': 60,
+  'images/banner.jpg': 120,
+  'images/thanks-preview.webp': 65,
+  'images/timetable.webp': 140
+};
+
+function gzipKB(file) {
+  const buf = fs.readFileSync(file);
+  return { raw: buf.length, gz: zlib.gzipSync(buf, { level: 9 }).length };
+}
+
+function refsOf(html) {
+  const set = new Set();
+  const re = /(?:src|href)="([^"#?]+\.(?:js|css))(?:\?[^"]*)?"/g;
+  let m;
+  while ((m = re.exec(html))) {
+    const r = m[1];
+    if (/^https?:|^\/\//.test(r)) continue;
+    set.add(r);
+  }
+  return [...set];
+}
+
+let failed = 0;
+const pad = (s, n) => String(s).padEnd(n);
+const padS = (s, n) => String(s).padStart(n);
+
+console.log('頁面'.padEnd(18) + padS('JS+CSS raw', 12) + padS('gzip', 9) + padS('預算', 9) + '  結果');
+console.log('-'.repeat(58));
+
+for (const [page, budget] of Object.entries(PAGE_BUDGETS_KB)) {
+  const file = path.join(ROOT, page);
+  if (!fs.existsSync(file)) {
+    console.log(pad(page, 18) + ' 檔案不存在');
+    failed++;
+    continue;
+  }
+  const refs = refsOf(fs.readFileSync(file, 'utf8'));
+  let raw = 0, gz = 0;
+  const parts = [];
+  for (const r of refs) {
+    const f = path.join(ROOT, r);
+    if (!fs.existsSync(f)) {
+      console.log(pad(page, 18) + '  缺少檔案：' + r);
+      failed++;
+      continue;
+    }
+    const s = gzipKB(f);
+    raw += s.raw;
+    gz += s.gz;
+    parts.push({ r, raw: s.raw, gz: s.gz });
+  }
+  const gzKB = gz / 1024;
+  const over = gzKB > budget;
+  if (over) failed++;
+  console.log(
+    pad(page, 18) +
+    padS((raw / 1024).toFixed(1) + ' KB', 12) +
+    padS(gzKB.toFixed(1) + ' KB', 9) +
+    padS('≤ ' + budget, 9) +
+    (over ? '  ❌ 超支 ' + (gzKB - budget).toFixed(1) + ' KB' : '  ✅')
+  );
+  if (VERBOSE) {
+    parts.sort((a, b) => b.gz - a.gz).forEach((p) => {
+      console.log('    ' + pad(p.r, 26) + padS((p.raw / 1024).toFixed(1) + ' KB raw', 13) + padS((p.gz / 1024).toFixed(1) + ' KB gz', 12));
+    });
+  }
+}
+
+console.log('\n關鍵圖片');
+console.log('-'.repeat(58));
+for (const [img, budget] of Object.entries(IMAGE_BUDGETS_KB)) {
+  const f = path.join(ROOT, img);
+  if (!fs.existsSync(f)) {
+    console.log(pad(img, 30) + ' 檔案不存在');
+    failed++;
+    continue;
+  }
+  const kb = fs.statSync(f).size / 1024;
+  const over = kb > budget;
+  if (over) failed++;
+  console.log(
+    pad(img, 30) +
+    padS(kb.toFixed(1) + ' KB', 10) +
+    padS('≤ ' + budget + ' KB', 11) +
+    (over ? '  ❌ 超支 ' + (kb - budget).toFixed(1) + ' KB' : '  ✅')
+  );
+}
+
+console.log('');
+if (failed) {
+  console.log('❌ 效能預算未通過：' + failed + ' 項超支／缺失');
+  process.exitCode = 1;
+} else {
+  console.log('PERF_BUDGET_OK — 全部頁面同關鍵圖片都在預算內');
+}

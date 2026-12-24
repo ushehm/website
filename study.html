@@ -14,7 +14,7 @@
   主頁導覽列最右邊那一項「溫習」會開這一頁。
   這一頁只列出 data.js 的 study.subjects 裡的專區，點進去各自的頁面。
 
-  只載入 style.css + data.js + study.js 三個檔案。
+  只載入 style.css + data.js + data-study.js + study-core.js。
 -->
 
 <link rel="icon" href="images/favicon.ico">
@@ -44,7 +44,7 @@
 
   <main>
 
-    <!-- DSE 倒計時（內容由 study.js 從 data.js 的 dseCountdown 產生）-->
+    <!-- DSE 倒計時（內容由 study-core.js 從 data-study.js 的 dseCountdown 產生）-->
     <section id="dse-countdown" aria-label="DSE 倒計時"></section>
 
     <div id="study-list"></div>
@@ -58,7 +58,8 @@
 </div>
 
 <script src="data.js"></script>
-<script src="study.js"></script>
-<script src="erosion.js"></script>
+<script src="data-study.js"></script>
+<script src="study-core.js"></script>
+<script src="erosion-boot.js"></script>
 </body>
 </html>

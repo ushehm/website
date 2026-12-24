@@ -43,7 +43,7 @@
   <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
   <link rel="icon" href="images/icon-192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-  <link rel="preload" as="image" href="images/banner.jpg" fetchpriority="high">
+  <link rel="preload" as="image" href="images/banner.webp" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -353,13 +353,11 @@
     觸發後會出現「廣告位招租」。
   -->
   <script src="data.js"></script>
-  <!-- 小說內文（很長，所以獨立一個檔案）。必須排在 script.js 前面。 -->
-  <script src="lrc.js"></script>
-<script src="lyrics-panel.js"></script>
-<script src="novels.js"></script>
   <script src="script.js"></script>
   <!-- 受保護連結（零知識前端；只呼叫 link-gate Worker，唔含任何目標連結） -->
   <script src="link-gate.js"></script>
-<script src="erosion.js"></script>
+  <!-- 氛圍特效改為 load 完先非同步載入（erosion-boot.js → erosion.js），唔阻首屏 -->
+  <script src="erosion-boot.js"></script>
+  <!-- novels.js（小說內文 12KB gz）、lrc.js＋lyrics-panel.js（歌詞面板 6KB gz）由 script.js 按需要懶載入 -->
 </body>
 </html>

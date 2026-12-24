@@ -20,7 +20,7 @@
  *    - 未清除：轉頁／重新整理都係「同一次」，進度照時間線延續，唔會重播。
  *    - 已清除（purgedAt）：任何分頁永久唔再出現，連按鈕都唔會建。
  *
- *  ⚠ 同 study.js 一樣：節點未插入 document 之前唔可以用 getElementById，
+ *  ⚠ 同 study-core.js 一樣：節點未插入 document 之前唔可以用 getElementById，
  *    所有新節點都用變數直接操作。
  * ========================================================================== */
 (function () {
@@ -57,7 +57,9 @@
     ariaLabel: '解除侵蝕特效，淨化系統'
   }, (D && D.erosion) || {});
 
-  /* 時間線唯一來源：dseCountdown（跟 DSE 進度條同一條線） */
+  /* 時間線唯一來源：dseCountdown（跟 DSE 進度條同一條線）。
+   * 注意：dseCountdown 喺 data-study.js（主頁唔載入），所以主頁會用下面兩個預設日期；
+   * 改 data-study.js 的 startISO／targetISO 時，記得同步改呢度。 */
   const START_MS = Date.parse(CFG.startISO || DC.startISO || '2026-09-01T00:00:00+08:00');
   const TARGET_MS = Date.parse(CFG.targetISO || DC.targetISO || '2027-04-08T00:00:00+08:00');
 
