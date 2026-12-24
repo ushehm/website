@@ -312,16 +312,19 @@ function buildDseWeeklyItems() {
       ]
     },
 
-    /* [?] 支線委託：只保留休息／生活習慣類，每項可重複完成（永久保存） */
+    /* [?] 支線委託：只保留休息／生活習慣類，每項可重複完成（永久保存）
+     * v16：支線唔使交相（side.noPhoto: true），一句話備註改為可選；
+     *      飲水量（mL）同跑步分鐘由用戶自行輸入（metric.quick 提供快速填入選項）。 */
     side: {
       kicker: 'SIDE QUESTS',
       title: '支線委託',
       icon: '?',
-      description: '休息、跑步、飲水等生活小習慣，每項都可以無限次重複完成（再做再賺 XP 同金幣）；金幣永久累積。',
+      description: '休息、跑步、飲水等生活小習慣，每項都可以無限次重複完成（再做再賺 XP 同金幣）；飲水量（mL）同跑步分鐘由你自行輸入，唔使交相；金幣永久累積。',
       doneTitle: '支線全部試過！',
       doneText: '休息、跑步、飲水都做過；想再做可以繼續重複交付賺金幣。',
-      resetHint: '永久保存；每項可重複完成（交付次數同紀錄永久累積）；想加新委託就喺 data.js 嘅 dailyTasks.side.items 加',
+      resetHint: '永久保存；每項可重複完成、唔使交相（交付次數同紀錄永久累積）；想加新委託就喺 data-study.js 嘅 dailyTasks.side.items 加',
       repeatable: true,
+      noPhoto: true,
       metric: { q: '呢項委託實際做咗幾多？', unit: '次', base: 10, per: 2 },
       subject: '其他',
       studyMin: 0,
@@ -333,10 +336,12 @@ function buildDseWeeklyItems() {
       items: [
         { id: 'side-break', text: '休息 10 分鐘，唔睇螢幕', reward: 5, estMin: 10, studyMin: 0,
           metric: { q: '今次休息咗幾多分鐘？', unit: '分鐘', base: 5, per: 1 } },
-        { id: 'side-run-10', text: '跑步 10 分鐘', reward: 10, estMin: 10, studyMin: 0,
-          metric: { q: '今次跑咗幾多分鐘？', unit: '分鐘', base: 10, per: 1 } },
+        { id: 'side-run-10', text: '跑步', reward: 10, estMin: 10, studyMin: 0,
+          note: '自行輸入今次跑咗幾多分鐘（例：20 分鐘）',
+          metric: { q: '今次跑咗幾多分鐘？', unit: '分鐘', base: 10, per: 1, quick: [10, 20, 30] } },
         { id: 'side-water', text: '飲水', reward: 5, estMin: 1, studyMin: 0,
-          metric: { q: '今次飲咗幾多杯水？', unit: '杯', base: 5, per: 2 } }
+          note: '自行輸入今次飲咗幾多毫升（例：250 mL）',
+          metric: { q: '今次飲咗幾多毫升水？', unit: 'mL', base: 5, per: 0.02, quick: [250, 500, 750, 1000] } }
       ]
     },
 

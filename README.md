@@ -236,6 +236,44 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
   每頁 0 runtime 錯誤。
 - `node tools/perf-budget.mjs` → `PERF_BUDGET_OK`（11 頁＋4 圖全過）。
 
+## 任務欄 v16：支線免相、自行輸入、進度條紅→黃→綠
+
+1. **支線委託唔使交相**（`side.noPhoto: true`）
+   - 支線結算視窗唔再顯示截圖上傳（冇 `.qb-drop`／file input），標籤由「一句話復盤 ／ 截圖上傳」
+     改為「**一句話備註（可選）**」，可以完全留空直接右滑交付（數字本身就係紀錄）；
+     `proof.shot` 固定 `''`、`proof.note` 可以係 `''`。
+   - 其他任務（每日懸賞／每週）維持原本規則：一定要一句話復盤**或**截圖（至少一樣）。
+2. **跑步／飲水改為自行輸入**（`data-study.js` → `dailyTasks.side.items`）
+   - 跑步：標題由「跑步 10 分鐘」改為「**跑步**」，`metric` 問「今次跑咗幾多分鐘？」，單位 `分鐘`，
+     `base 10 / per 1`（例：20 分鐘 → 30 XP），快速填入 10／20／30 分鐘。
+   - 飲水：由「幾多杯」改為「**今次飲咗幾多毫升水？**」，單位 `mL`，`base 5 / per 0.02`
+     （例：250 mL → 10 XP、500 mL → 15 XP），提示自動換算做「每 50 mL × 1 XP」，
+     快速填入 250／500／750／1000 mL。
+   - 休息維持原本「今次休息咗幾多分鐘？」（本身已係自行輸入）。
+   - `metric.quick` 係可選陣列：結算視窗會將每個值畫成快速填入晶片，撳一下填數字＋更新 XP 預覽
+     （晶片有選中狀態、鍵盤可操作）；手動輸入其他數字就自動取消晶片選中。
+   - 舊有 proof 紀錄保留原本 `n`／`unit`（例如舊飲水「2 杯」照顯示），唔會被改寫。
+3. **進度條跟完成度變色（0% 暖紅 → 50% 琥珀黃 → 100% 翠綠）**
+   - `study-tasks.js` 每個進度條容器寫 `style="--hue:<0–120>"`（`progressHue(pct) = round(pct × 1.2)`）；
+     `style.css` 用 `hsla(var(--hue) …)` 砌 fill 漸層、外發光同百分比文字顏色，
+     所以每日懸賞、支線、每週、終極任務、DSE 里程碑、詳情視窗同主線小進度條全部一齊跟。
+   - 進度條 fill 加一道定時掃過嘅柔光（`dailySheen`），完成後 100% 翠綠＋柔和呼吸光
+     （`dailyDonePulse`）；`prefers-reduced-motion` 會停用動畫同 transition。
+
+**v16 實測**（Electron＋CDP，真頁面／真 localStorage，34/34 PASS）：
+- 初始：支線 3 項（休息／跑步／飲水）、進度 0 / 3、`--hue:0`、fill 紅色、`::after` 動畫 `dailySheen`；
+- 飲水視窗：問題「今次飲咗幾多毫升水？」、單位 mL、提示「每 50 mL × 1 XP」、快速晶片 250／500／750／1000 mL、
+  **冇截圖上傳**、標籤「一句話備註（可選）」；撳 500 mL → 數字 500、預覽 +15 XP、晶片高亮；
+- 留空備註右滑交付：proof `n=500 / unit=mL / xp=15 / note='' / shot=''`、金幣 +5、進度 1 / 3（`--hue:40`、fill 橙紅）；
+- 飲水第 2 次自訂 375 mL＋備註：預覽 +13 XP、proof `#2` 保留備註、repeats 2、XP 28、金幣 10、進度仍 1 / 3；
+- 跑步視窗：快速 10／20／30 分鐘，撳 20 分鐘 → +30 XP、proof `n=20 / 分鐘 / xp=30`、進度 2 / 3（`--hue:80`、fill 黃綠）；
+- 休息 15 分鐘＋備註「閉目養神」→ +20 XP；支線 3 / 3 → `--hue:120`、fill 翠綠、`is-complete`、
+  「支線全部試過！」完成盒、完成動畫 `dailyDonePulse`；
+- 每日懸賞仍然有 `.qb-drop`、標籤「一句話復盤 ／ 截圖上傳」；只填數字直接滑 → 被擋並提示；
+  填備註後交付 → 進度 1 / 9、`--hue:13`、fill 仍偏紅；
+- Study Room 每日詳情即時收錄 5 項：飲水 500 mL／飲水 375 mL（第 2 次＋備註）／跑步 20 分鐘／休息 15 分鐘＋備註／懸賞；
+- 手機 390px：飲水視窗置中、4 個晶片全部喺畫面內、冇橫向溢出；支線卡單欄排版正常；0 runtime 錯誤。
+
 ## 遊戲封面怎麼來的
 
 不用自己上傳。`script.js` 會用遊戲的 `appid` 自動組出 Steam 官方封面：
@@ -909,9 +947,13 @@ targetISO: '2027-04-08T00:00:00+08:00'
     進度條會跟每週任務交付即時更新；**唔限年份順序**，可以自由揀任何年份操練。
     卡片直接顯示五科進度條＋階段，撳科目可以打開詳情視窗睇齊該科每份試卷狀態。
 - **[?] 支線委託（Side Quests）**：只保留生活／休息類 3 項 —— **休息 10 分鐘，唔睇螢幕（+5 🪙）、
-  跑步 10 分鐘（+10 🪙）、飲水（+5 🪙）**；**每項都可以無限次重複完成**（再做再計 XP、再賺金幣；
-  金幣永久累積，全部 `studyMin: 0` 唔計溫習時數）。舊版已下架項目（整理筆記、生字卡、框架溫習紙、
-  重做錯題、整理書枱）唔再顯示，但之前賺落嘅金幣會用 `side.legacyRewards` 照計，唔會少咗。
+  跑步（+10 🪙）、飲水（+5 🪙）**；**每項都可以無限次重複完成**（再做再計 XP、再賺金幣；
+  金幣永久累積，全部 `studyMin: 0` 唔計溫習時數）。
+  **v16**：支線交付**唔使交相**（`side.noPhoto: true`；結算視窗冇截圖上傳、一句話備註改為可選）；
+  跑步同飲水嘅數字改由**用戶自行輸入** —— 跑步輸入**實際分鐘**（快速填入 10／20／30 分鐘），
+  飲水輸入**實際毫升 mL**（快速填入 250／500／750／1000 mL，XP `base 5 ＋ 每 50 mL × 1 XP`）。
+  舊版已下架項目（整理筆記、生字卡、框架溫習紙、重做錯題、整理書枱）唔再顯示，但之前賺落嘅金幣
+  會用 `side.legacyRewards` 照計，唔會少咗。
 - **[🗓] 每週任務（Weekly）**：每週一香港凌晨 5:00 重設計數；全寬目錄，共 **181 項**
   （英文每週作文 1 項＋五科 2012–2026 DSE 共 180 份試卷），**每項都可以重複交付**。
   **預設係收合狀態**，只顯示標題列（總項數、總時數、已交付項數）同「展開 ▾」按鈕，
@@ -926,7 +968,8 @@ targetISO: '2027-04-08T00:00:00+08:00'
   （交付後計入 Study Room 溫習時數嘅分鐘；`estMin` 唔寫就 fallback `studyMin`）。
 - 已修正不合理時數（v5 歷史修正：框架溫習紙由 20 → 7 分鐘、錯題／筆記 15 分鐘、生字卡 10 分鐘、
   書枱 5 分鐘、休息 10 分鐘；每週英文作文 45 → 90 分鐘）：
-  - 現時支線只保留：休息 10 分鐘（`estMin: 10`）、跑步 10 分鐘（`estMin: 10`）、飲水（`estMin: 1`），
+  - 現時支線只保留：休息 10 分鐘（`estMin: 10`）、跑步（`estMin: 10`；v16 起標題唔再寫死 10 分鐘，
+    實際跑咗幾多分鐘由用戶自行輸入）、飲水（`estMin: 1`；v16 起由幾多杯改為自行輸入幾多毫升 mL），
     三項都 `studyMin: 0`（唔計溫習時數，只賺 XP 同金幣）。
   - 每日懸賞：背單字 15、翻譯三段 15、跟讀英語 10、聽 Podcast 20、歷史筆記每本 20、
     中文範文每篇 20、文言文查字詞 20 分鐘。
@@ -983,10 +1026,12 @@ targetISO: '2027-04-08T00:00:00+08:00'
   中途放手會取消並回彈，唔會接取。接咗就佔住槽位，冇「放棄」掣。
 - **交付證明（Proof of Work）**：懸賞／支線／每週都冇 checkbox 一鍵完成（主線唔使交付）。
   按「交付」會彈出結算視窗，要填：
-  1. **硬指標數字**（例如今日背咗幾多個生字／溫習咗幾多頁／作文寫咗幾多字），
-     XP 會跟數字浮動計算：`XP = base + 數字 × per`（由 `metric` 設定，即時預覽）。
+  1. **硬指標數字**（例如今日背咗幾多個生字／溫習咗幾多頁／作文寫咗幾多字／跑咗幾多分鐘／飲咗幾多 mL），
+     XP 會跟數字浮動計算：`XP = base + 數字 × per`（由 `metric` 設定，即時預覽）；
+     如果 `metric.quick` 有值（例如飲水 `[250, 500, 750, 1000]`），下面會有快速填入晶片，撳一下即填。
   2. **一句話復盤 或 截圖上傳**（至少一樣）。截圖可以拖入去或撳掣揀圖，
      會自動壓縮成細 JPEG 存在交付紀錄；用 `×` 可以移除。
+     **支線委託例外（v16）**：唔使交相，冇截圖上傳區，一句話備註改為可選（可以留空直接交付）。
 - **交付同時計入溫習時數**：結算視窗會寫明「交付後自動計入溫習時數：科目 · N 分鐘」
   （`studyMin: 0` 嘅項目寫「呢項唔計入溫習時數（預計需時 N 分鐘）」）；成功交付後自動寫入
   Study Room 打卡紀錄。可重複交付項目嘅視窗底部會寫明每次交付計 XP／時數同剩餘次數
@@ -1014,6 +1059,11 @@ targetISO: '2027-04-08T00:00:00+08:00'
     最新 store 重新驗證（同步／並發修改後舊視窗會拒絕並提示「任務未完成，槽位保持鎖定」）。
   - 更換保留舊任務今日嘅 done／repeats／proof／XP；`accepted`／`manual` 鏡像即時由
     `slots` 重新生成。
+- **進度條動態變色（v16）**：所有任務進度條（每日懸賞／支線／每週／終極任務／DSE 里程碑／詳情視窗／
+  主線小進度條）跟完成度由 **0% 暖紅 → 50% 琥珀黃 → 100% 翠綠**：`progressHue(pct) = round(pct × 1.2)`
+  寫入進度條容器 `--hue`，CSS 用 `hsla(var(--hue) …)` 砌 fill 漸層、外發光同百分比文字顏色；
+  fill 另有一道定時掃過嘅柔光（`dailySheen`），100% 完成後加柔和呼吸光（`dailyDonePulse`）。
+  `prefers-reduced-motion` 會停用動畫同 transition。
 - **支線可重複完成（v9）**：`side.repeatable: true`，每項有「🔁 可重複完成」標籤，
   交付後變「🔁 已交付 ×N · 可再交付」、掣變「再交付」，**冇上限**；每次交付獨立 proofKey
   （`side:side-break`、`#2`、`#3`…），XP 逐次加，`reward` 金幣亦逐次加
@@ -1176,13 +1226,15 @@ targetISO: '2027-04-08T00:00:00+08:00'
 | `item.estMin` | 預計所需分鐘（結算視窗顯示；每週目錄總時數按佢加總；`estMinutesOf` 優先讀 `estMin`，冇就 fallback `resolveStudy`） |
 | `bounty.cats[].subject` / `item.subject` | 打卡紀錄嘅科目（對應 `studyRoom.subjects`） |
 | `main.items[]` | 終極任務：`{ id, text, note?, auto: { kind, target, unit, ... } }`（見上表；`auto.cat` / `auto.group`+`auto.item` / `auto.items[]` / `auto.stages[]`） |
-| `side.items[]` | 支線委託：`{ id, text, reward, estMin?, metric?, subject?, studyMin? }`（`reward` 係金幣）；`side.repeatable: true` 令每項可無限重複完成；`side.legacyRewards` 係舊下架 id → 金幣對照表（保留舊金幣） |
+| `side.items[]` | 支線委託：`{ id, text, reward, estMin?, metric?, subject?, studyMin?, note? }`（`reward` 係金幣；`metric.quick` 可選，提供快速填入數字）；`side.repeatable: true` 令每項可無限重複完成；`side.noPhoto: true` 令支線免交相、備註可選（v16）；`side.legacyRewards` 係舊下架 id → 金幣對照表（保留舊金幣） |
 | `groups[]` | 其他週期任務（每週／每月等），欄位同舊版；可用 `subject` / `studyMin` / `estMin` 統一設定該組；`repeatable: true` 令該組每項可重複交付；`layout: 'catalog'` 用每週目錄版面（分組、展開細節、總時數、已交付沉底綠框） |
 
 - 每個 `id` 只要獨特、定了就不要改（改了舊記錄會失效）；文字隨便改。
 - `metric`：`q` 係問題文字、`unit` 係單位、`base` 係基礎 XP、`per` 係每 1 單位加幾多 XP。
+  可選 `quick: [250, 500]` 提供快速填入晶片（顯示為「250 mL」等；`per` 太細時提示會自動換算，
+  例如 `per: 0.02` → 「每 50 mL × 1 XP」）。
   冇寫就 fallback 去 `cat.metric` / group `metric`，最後預設 `{ q:'今日實際做咗幾多？', unit:'次', base:10, per:1 }`。
-- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `subject` / `studyMin` / `estMin`）；`side.repeatable: true` 時自動可以無限再交付（想某項唔准重複就用 `item.repeatable: false` override）。
+- 支線想加新委託：喺 `side.items` 加 `{ id, text, reward }` 就得（可加 `metric` / `quick` / `subject` / `studyMin` / `estMin` / `note`）；`side.repeatable: true` 時自動可以無限再交付（想某項唔准重複就用 `item.repeatable: false` override）。支線預設唔使交相（`side.noPhoto: true`）；想恢復上傳截圖就刪走 `noPhoto`（同時備註會變回必填或截圖二選一）。
 - 想改每日懸賞每項可做幾多次：改 `bounty.maxCompletions`（預設 3）；想個別項目唔同就喺 item 加 `maxCompletions`。
   槽位解鎖規則（v10）唔使額外設定：未完成 locked、完成過至少 1 次自動 editable；如要改槽位數改 `bounty.acceptCount`（資料遷移會自動補／截 slots）。
 - `studyMin` / `subject` 可直接寫喺 item，或寫喺上層 cat / group 做預設；都冇寫就唔計時數（subject 預設「其他」）。

@@ -2335,25 +2335,56 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 .daily__pct {
   font-size: .78rem;
   font-weight: 700;
-  color: var(--text-bright);
+  color: hsla(var(--hue, 60), 88%, 74%, 1);
   font-variant-numeric: tabular-nums;
+  transition: color .45s ease;
 }
 
+/* 進度條（v16）：--hue 由 JS 跟完成度寫入（0 = 暖紅、60 = 琥珀黃、120 = 翠綠），
+ * 所以 0% 紅 → 50% 黃 → 100% 綠，唔再係死板單色。 */
 .daily__track {
+  position: relative;
   height: 14px;
   border-radius: 7px;
-  background: #0d1420;
+  background:
+    linear-gradient(90deg,
+      rgba(255, 96, 96, .10) 0%,
+      rgba(255, 200, 70, .09) 50%,
+      rgba(110, 235, 130, .11) 100%),
+    #0d1420;
   border: 1px solid rgba(255,255,255,.06);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, .38);
   overflow: hidden;
 }
 
 .daily__fill {
+  position: relative;
   height: 100%;
   width: 0;
   border-radius: inherit;
-  background: linear-gradient(90deg, #b3121b, #ff4747, #ff7b6b);
-  box-shadow: 0 0 12px rgba(255, 71, 71, .45);
-  transition: width .35s ease;
+  background: linear-gradient(90deg,
+    hsla(calc(var(--hue, 0) - 12), 86%, 42%, 1),
+    hsla(var(--hue, 0), 90%, 55%, 1),
+    hsla(calc(var(--hue, 0) + 10), 90%, 64%, 1));
+  box-shadow: 0 0 12px hsla(var(--hue, 0), 88%, 54%, .55);
+  transition: width .55s cubic-bezier(.22, 1.25, .36, 1), box-shadow .45s ease;
+  overflow: hidden;
+}
+
+/* 流動高光：一道柔光定時掃過，令進度條有「活緊」嘅感覺 */
+.daily__fill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 28%, rgba(255, 255, 255, .30) 50%, transparent 72%);
+  transform: translateX(-100%);
+  animation: dailySheen 3.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes dailySheen {
+  0%, 58% { transform: translateX(-100%); }
+  100%    { transform: translateX(100%); }
 }
 
 /* 任務清單 */
@@ -2471,9 +2502,15 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   background: rgba(245, 197, 66, .08);
 }
 
+/* 100% 時 --hue = 120 已經係翠綠；完成後加一層柔和呼吸光 */
 .daily__group.is-complete .daily__fill {
-  background: linear-gradient(90deg, #8a6d11, var(--gold), #ffe9a3);
-  box-shadow: 0 0 14px rgba(245, 197, 66, .5);
+  box-shadow: 0 0 16px hsla(120, 80%, 54%, .62);
+  animation: dailyDonePulse 2.6s ease-in-out infinite;
+}
+
+@keyframes dailyDonePulse {
+  0%, 100% { filter: brightness(1); }
+  50%      { filter: brightness(1.14); }
 }
 
 .daily__group.is-complete {
@@ -4944,6 +4981,22 @@ body.is-qb-modal { overflow: hidden; }
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .qb-field__hint { margin: 5px 0 0; font-size: .68rem; color: var(--text-dim); line-height: 1.5; }
+
+/* 快速填入（飲水量 mL／跑步分鐘，v16）*/
+.qb-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.qb-quick__chip {
+  padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--border); background: rgba(13, 20, 32, .55);
+  color: var(--text); font-family: inherit; font-size: .76rem; font-weight: 700;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+  transition: border-color .18s, color .18s, background .18s, box-shadow .18s;
+}
+.qb-quick__chip:hover { border-color: var(--accent); color: #fff; }
+.qb-quick__chip.is-on {
+  border-color: var(--accent); background: rgba(102, 192, 244, .16);
+  color: #d9f2ff; box-shadow: 0 0 0 2px rgba(102, 192, 244, .14);
+}
+.qb-quick__chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .qb-field__area {
   display: block; width: 100%; resize: vertical; min-height: 58px;
   padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px;
@@ -5045,6 +5098,9 @@ body.is-qb-modal { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .qb-overlay, .qb-modal, .qb-xp__float.is-show { animation: none; }
   .qb-xp__fill { transition: none; }
+  .daily__fill, .daily__pct { transition: none; }
+  .daily__fill::after { animation: none; opacity: 0; }
+  .daily__group.is-complete .daily__fill { animation: none; }
 }
 
 /* ── 任務欄 v3：主線自動進度／詳情視窗、交付計入溫習時數 ───────────────── */
@@ -5102,13 +5158,15 @@ body.is-qb-modal { overflow: hidden; }
 }
 .qb-mainrow__fill {
   display: block; height: 100%; border-radius: inherit;
-  background: linear-gradient(90deg, var(--accent-2), var(--accent));
-  box-shadow: 0 0 8px rgba(102, 192, 244, .35);
-  transition: width .4s cubic-bezier(.22, 1, .36, 1);
+  background: linear-gradient(90deg,
+    hsla(calc(var(--hue, 0) - 12), 86%, 42%, 1),
+    hsla(var(--hue, 0), 90%, 55%, 1),
+    hsla(calc(var(--hue, 0) + 10), 90%, 64%, 1));
+  box-shadow: 0 0 8px hsla(var(--hue, 0), 88%, 54%, .45);
+  transition: width .45s cubic-bezier(.22, 1.25, .36, 1);
 }
 .qb-mainrow.is-done .qb-mainrow__fill {
-  background: linear-gradient(90deg, var(--green), var(--green-2));
-  box-shadow: 0 0 8px rgba(164, 208, 7, .45);
+  box-shadow: 0 0 10px hsla(120, 80%, 54%, .55);
 }
 .qb-mainrow__meta {
   display: flex; align-items: center; justify-content: space-between; gap: 6px 10px;

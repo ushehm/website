@@ -1283,19 +1283,45 @@
     return total;
   }
 
-  /* 交付證明指標：item.metric > group.metric > 預設 */
+  /* 交付證明指標：item.metric > group.metric > 預設（quick 快速填入選項一併帶過去） */
   function resolveMetric(item, group) {
     const m = (item && item.metric) || (group && group.metric) || {};
     return {
       q: m.q || '今日實際做咗幾多？',
       unit: m.unit || '次',
       base: isFinite(+m.base) ? +m.base : 10,
-      per: isFinite(+m.per) ? +m.per : 1
+      per: isFinite(+m.per) ? +m.per : 1,
+      quick: Array.isArray(m.quick) ? m.quick.slice() : []
     };
   }
 
   function calcXp(metric, n) {
     return Math.max(1, Math.round(metric.base + n * metric.per));
+  }
+
+  /* 交付證明提示：per 太細（例如飲水每 mL × 0.02）就換算成「每 50 mL × 1 XP」 */
+  function metricRateText(metric) {
+    const unit = metric.unit || '次';
+    let per = Number(metric.per);
+    if (!isFinite(per) || per <= 0) return '';
+    let step = 1;
+    if (per < 0.1) {
+      step = Math.round(1 / per);
+      per = Math.round(per * step * 100) / 100;
+    }
+    return '每 ' + step + ' ' + unit + ' × ' + per + ' XP';
+  }
+
+  /* ── 任務進度條顏色（v16）──────────────────────────────────────────────
+   *  hue：0 = 暖紅、60 = 琥珀黃、120 = 翠綠；--hue 寫喺進度條容器上，
+   *  CSS 用 hsla(var(--hue) …) 砌 fill 漸層、外發光同百分比文字顏色。
+   *  進度 0% 紅 → 50% 黃 → 100% 綠，完成就自動變翠綠。 */
+  function progressHue(pct) {
+    const p = Math.max(0, Math.min(100, Number(pct) || 0));
+    return Math.round(p * 1.2);
+  }
+  function progressStyle(pct) {
+    return '--hue:' + progressHue(pct);
   }
 
   /* ── 溫習時數：完成任務自動加一筆 Study Room 打卡紀錄 ─────────────────
@@ -1501,9 +1527,12 @@
     });
   }
 
-  /* 交付證明結算視窗：數字 + 一句話／截圖 + 右滑交付 */
+  /* 交付證明結算視窗：數字（＋快速填入）+ 一句話／截圖（支線免相）+ 右滑交付 */
   function openProofModal(opts) {
     const metric = opts.metric;
+    /* 支線委託：opts.allowPhoto === false → 唔顯示截圖上傳、備註改為可選（數字已係紀錄） */
+    const allowPhoto = opts.allowPhoto !== false;
+    const requireNote = opts.requireNote !== undefined ? !!opts.requireNote : allowPhoto;
     const prevFocus = document.activeElement;
     let noteVal = '';
     let shot = '';
@@ -1534,7 +1563,7 @@
       el('p', { class: 'qb-modal__quest', text: opts.title })
     ]));
 
-    /* 1) 硬指標數字 */
+    /* 1) 硬指標數字（＋快速填入：例如 250 / 500 mL、10 / 20 分鐘） */
     const numInput = el('input', {
       class: 'qb-field__input', id: 'qb-num', type: 'number',
       min: '0', step: 'any', inputmode: 'decimal', placeholder: '0',
@@ -1550,7 +1579,38 @@
       const n = currentN();
       xpPreview.textContent = n > 0 ? '+' + calcXp(metric, n) + ' XP' : '+0 XP';
     }
-    numInput.addEventListener('input', function () { updatePreview(); clearError(); });
+    const quickVals = (Array.isArray(metric.quick) ? metric.quick : [])
+      .map(function (v) { return Number(v); })
+      .filter(function (v) { return isFinite(v) && v > 0; });
+    const quickWrap = quickVals.length
+      ? el('div', { class: 'qb-quick', role: 'group', 'aria-label': '快速填入（' + metric.unit + '）' })
+      : null;
+    function syncQuick() {
+      if (!quickWrap) return;
+      const cur = parseFloat(numInput.value);
+      Array.prototype.forEach.call(quickWrap.children, function (chip) {
+        const on = isFinite(cur) && Number(chip.getAttribute('data-val')) === cur;
+        chip.classList.toggle('is-on', on);
+        chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    if (quickWrap) {
+      quickVals.forEach(function (v) {
+        const chip = el('button', {
+          type: 'button', class: 'qb-quick__chip', 'data-val': String(v),
+          'aria-pressed': 'false', text: v + ' ' + metric.unit
+        });
+        chip.addEventListener('click', function () {
+          numInput.value = String(v);
+          updatePreview();
+          syncQuick();
+          clearError();
+          numInput.focus();
+        });
+        quickWrap.appendChild(chip);
+      });
+    }
+    numInput.addEventListener('input', function () { updatePreview(); syncQuick(); clearError(); });
     updatePreview();
 
     dialog.appendChild(el('div', { class: 'qb-field' }, [
@@ -1559,9 +1619,10 @@
         el('div', { class: 'qb-field__numwrap' }, [numInput, unitEl]),
         xpPreview
       ]),
+      quickWrap,
       el('p', {
         class: 'qb-field__hint',
-        text: '基礎 ' + metric.base + ' XP ＋ 每 1 ' + metric.unit + ' × ' + metric.per + ' XP（跟數字浮動計算）'
+        text: '基礎 ' + metric.base + ' XP ＋ ' + metricRateText(metric) + '（跟數字浮動計算）'
       })
     ]));
 
@@ -1582,10 +1643,12 @@
       }
     }
 
-    /* 2) 一句話復盤 / 截圖 */
+    /* 2) 一句話復盤 / 截圖（支線委託 allowPhoto=false：冇截圖上傳，備註可選） */
     const noteInput = el('textarea', {
       class: 'qb-field__area', id: 'qb-note', rows: '2', maxlength: '160',
-      placeholder: '一句話復盤：剛才完成了什麼？（或上傳截圖）'
+      placeholder: allowPhoto
+        ? '一句話復盤：剛才完成了什麼？（或上傳截圖）'
+        : '（可選）寫一句話備註，例如做完之後嘅感覺…'
     });
     const noteCount = el('span', { class: 'qb-field__count', text: '0 / 160' });
     noteInput.addEventListener('input', function () {
@@ -1594,61 +1657,71 @@
       clearError();
     });
 
-    const fileInput = el('input', { type: 'file', accept: 'image/*', class: 'qb-drop__file' });
-    fileInput.hidden = true;
-    const drop = el('div', {
-      class: 'qb-drop', tabindex: '0', role: 'button', 'aria-label': '上傳截圖或相片'
-    }, [
-      el('span', { class: 'qb-drop__icon', 'aria-hidden': 'true', text: '🖼' }),
-      el('span', { class: 'qb-drop__text', text: '拖一張截圖／相片入嚟，或撳呢度揀圖（同上面句子至少一樣）' })
-    ]);
-    const previewWrap = el('div', { class: 'qb-drop__preview' });
-    previewWrap.hidden = true;
-    const previewImg = el('img', { class: 'qb-drop__img', alt: '已上傳截圖預覽' });
-    const removeShot = el('button', { type: 'button', class: 'qb-drop__remove', text: '移除截圖' });
-    previewWrap.appendChild(previewImg);
-    previewWrap.appendChild(removeShot);
+    let fileInput = null;
+    let drop = null;
+    let previewWrap = null;
+    let previewImg = null;
 
-    function handleFile(file) {
-      if (!file) return;
-      if (!/^image\//.test(file.type)) { showError('只接受圖片檔（PNG／JPG／截圖）'); return; }
-      if (file.size > 15 * 1024 * 1024) { showError('圖片太大（上限 15MB）'); return; }
-      compressImage(file).then(function (dataUrl) {
-        shot = dataUrl;
-        previewImg.src = dataUrl;
-        previewWrap.hidden = false;
-        drop.hidden = true;
-        clearError();
-      }).catch(function () { showError('讀取圖片失敗，請再試一次'); });
-    }
-    drop.addEventListener('click', function () { fileInput.click(); });
-    drop.addEventListener('keydown', function (ev) {
-      if (ev.key !== 'Enter' && ev.key !== ' ') return;
-      ev.preventDefault();
-      fileInput.click();
-    });
-    drop.addEventListener('dragover', function (ev) { ev.preventDefault(); drop.classList.add('is-over'); });
-    drop.addEventListener('dragleave', function () { drop.classList.remove('is-over'); });
-    drop.addEventListener('drop', function (ev) {
-      ev.preventDefault();
-      drop.classList.remove('is-over');
-      const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
-      handleFile(f);
-    });
-    fileInput.addEventListener('change', function () {
-      handleFile(fileInput.files && fileInput.files[0]);
-      fileInput.value = '';
-    });
-    removeShot.addEventListener('click', function () {
-      shot = '';
-      previewImg.removeAttribute('src');
+    if (allowPhoto) {
+      fileInput = el('input', { type: 'file', accept: 'image/*', class: 'qb-drop__file' });
+      fileInput.hidden = true;
+      drop = el('div', {
+        class: 'qb-drop', tabindex: '0', role: 'button', 'aria-label': '上傳截圖或相片'
+      }, [
+        el('span', { class: 'qb-drop__icon', 'aria-hidden': 'true', text: '🖼' }),
+        el('span', { class: 'qb-drop__text', text: '拖一張截圖／相片入嚟，或撳呢度揀圖（同上面句子至少一樣）' })
+      ]);
+      previewWrap = el('div', { class: 'qb-drop__preview' });
       previewWrap.hidden = true;
-      drop.hidden = false;
-    });
+      previewImg = el('img', { class: 'qb-drop__img', alt: '已上傳截圖預覽' });
+      const removeShot = el('button', { type: 'button', class: 'qb-drop__remove', text: '移除截圖' });
+      previewWrap.appendChild(previewImg);
+      previewWrap.appendChild(removeShot);
+
+      function handleFile(file) {
+        if (!file) return;
+        if (!/^image\//.test(file.type)) { showError('只接受圖片檔（PNG／JPG／截圖）'); return; }
+        if (file.size > 15 * 1024 * 1024) { showError('圖片太大（上限 15MB）'); return; }
+        compressImage(file).then(function (dataUrl) {
+          shot = dataUrl;
+          previewImg.src = dataUrl;
+          previewWrap.hidden = false;
+          drop.hidden = true;
+          clearError();
+        }).catch(function () { showError('讀取圖片失敗，請再試一次'); });
+      }
+      drop.addEventListener('click', function () { fileInput.click(); });
+      drop.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        ev.preventDefault();
+        fileInput.click();
+      });
+      drop.addEventListener('dragover', function (ev) { ev.preventDefault(); drop.classList.add('is-over'); });
+      drop.addEventListener('dragleave', function () { drop.classList.remove('is-over'); });
+      drop.addEventListener('drop', function (ev) {
+        ev.preventDefault();
+        drop.classList.remove('is-over');
+        const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+        handleFile(f);
+      });
+      fileInput.addEventListener('change', function () {
+        handleFile(fileInput.files && fileInput.files[0]);
+        fileInput.value = '';
+      });
+      removeShot.addEventListener('click', function () {
+        shot = '';
+        previewImg.removeAttribute('src');
+        previewWrap.hidden = true;
+        drop.hidden = false;
+      });
+    }
 
     dialog.appendChild(el('div', { class: 'qb-field' }, [
       el('div', { class: 'qb-field__labelrow' }, [
-        el('label', { class: 'qb-field__label', 'for': 'qb-note', text: '一句話復盤 ／ 截圖上傳' }),
+        el('label', {
+          class: 'qb-field__label', 'for': 'qb-note',
+          text: allowPhoto ? '一句話復盤 ／ 截圖上傳' : '一句話備註（可選）'
+        }),
         noteCount
       ]),
       noteInput,
@@ -1753,7 +1826,7 @@
         return;
       }
       const note = (noteInput.value || '').trim();
-      if (!note && !shot) {
+      if (requireNote && !note && !(allowPhoto && shot)) {
         showError('請寫一句話復盤，或者上傳一張截圖（至少一樣）。');
         setP(0, true);
         return;
@@ -2230,7 +2303,8 @@
       if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
       card.appendChild(buildModeBar(mode));
 
-      card.appendChild(el('div', { class: 'daily__bar' }, [
+      const pctDone = Math.min(100, totalTarget ? totalDone / totalTarget * 100 : 0);
+      card.appendChild(el('div', { class: 'daily__bar', style: progressStyle(pctDone) }, [
         el('div', { class: 'daily__bar-head' }, [
           el('span', { class: 'daily__bar-label', text: 'BOUNTY PROGRESS · 每項 ' + maxTimes + ' 次' }),
           el('span', { class: 'daily__pct', text: totalDone + ' / ' + totalTarget })
@@ -2239,10 +2313,7 @@
           class: 'daily__track', role: 'progressbar', 'aria-label': '每日懸賞進度',
           'aria-valuemin': '0', 'aria-valuemax': String(totalTarget), 'aria-valuenow': String(totalDone)
         }, [
-          el('div', {
-            class: 'daily__fill',
-            style: 'width:' + Math.min(100, totalTarget ? totalDone / totalTarget * 100 : 0) + '%'
-          })
+          el('div', { class: 'daily__fill', style: 'width:' + pctDone + '%' })
         ])
       ]));
 
@@ -2522,7 +2593,8 @@
       ]));
       if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
 
-      card.appendChild(el('div', { class: 'daily__bar' }, [
+      const pctSide = items.length ? doneCount / items.length * 100 : 0;
+      card.appendChild(el('div', { class: 'daily__bar', style: progressStyle(pctSide) }, [
         el('div', { class: 'daily__bar-head' }, [
           el('span', { class: 'daily__bar-label', text: opts.barLabel || 'QUEST PROGRESS' }),
           el('span', { class: 'daily__pct', text: doneCount + ' / ' + items.length })
@@ -2531,10 +2603,7 @@
           class: 'daily__track', role: 'progressbar', 'aria-label': (g.title || '任務') + '進度',
           'aria-valuemin': '0', 'aria-valuemax': String(items.length), 'aria-valuenow': String(doneCount)
         }, [
-          el('div', {
-            class: 'daily__fill',
-            style: 'width:' + (items.length ? doneCount / items.length * 100 : 0) + '%'
-          })
+          el('div', { class: 'daily__fill', style: 'width:' + pctSide + '%' })
         ])
       ]));
 
@@ -2582,6 +2651,7 @@
               metric: resolveMetric(item, g),
               study: study,
               repeatable: repeatable,
+              allowPhoto: g.noPhoto !== true,
               repeatHint: repeatable
                 ? '⚠ 每次交付都會計 XP' + (study.minutes > 0 ? '同溫習時數' : '') +
                   (item.reward ? '，並再賺 ' + item.reward + ' 金幣' : '') + '；呢項委託可以無限次再交付。'
@@ -2654,7 +2724,8 @@
       ]));
       if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
 
-      card.appendChild(el('div', { class: 'daily__bar' }, [
+      const pctCycle = items.length ? doneCount / items.length * 100 : 0;
+      card.appendChild(el('div', { class: 'daily__bar', style: progressStyle(pctCycle) }, [
         el('div', { class: 'daily__bar-head' }, [
           el('span', { class: 'daily__bar-label', text: 'TASK PROGRESS' }),
           el('span', { class: 'daily__pct', text: doneCount + ' / ' + items.length })
@@ -2664,10 +2735,7 @@
           'aria-label': (g.title || '任務') + '進度', 'aria-valuemin': '0',
           'aria-valuemax': String(items.length), 'aria-valuenow': String(doneCount)
         }, [
-          el('div', {
-            class: 'daily__fill',
-            style: 'width:' + (items.length ? doneCount / items.length * 100 : 0) + '%'
-          })
+          el('div', { class: 'daily__fill', style: 'width:' + pctCycle + '%' })
         ])
       ]));
 
@@ -3047,7 +3115,7 @@
       });
       body.appendChild(chips);
 
-      body.appendChild(el('div', { class: 'daily__bar' }, [
+      body.appendChild(el('div', { class: 'daily__bar', style: progressStyle(pctAll) }, [
         el('div', { class: 'daily__bar-head' }, [
           el('span', { class: 'daily__bar-label', text: '累計交付進度（首次交付）' }),
           el('span', { class: 'daily__pct', text: doneCount + ' / ' + total + ' · ' + Math.round(pctAll) + '%' })
@@ -3271,7 +3339,7 @@
     if (item.note) dialog.appendChild(el('p', { class: 'qb-detail__note', text: item.note }));
 
     const pct = info.target ? Math.round(info.count / info.target * 100) : 0;
-    dialog.appendChild(el('div', { class: 'qb-detail__progress' }, [
+    dialog.appendChild(el('div', { class: 'qb-detail__progress', style: progressStyle(pct) }, [
       el('div', { class: 'qb-detail__nums' }, [
         el('span', { class: 'qb-detail__big', text: info.count + ' / ' + info.target + (info.unit ? ' ' + info.unit : '') }),
         el('span', { class: 'qb-detail__pct', text: pct + '%' + (info.done ? ' · 已完成' : '') })
@@ -3345,7 +3413,7 @@
     if (item.note) dialog.appendChild(el('p', { class: 'qb-detail__note', text: item.note }));
 
     const pct = sub.total ? Math.round(sub.count / sub.total * 100) : 0;
-    dialog.appendChild(el('div', { class: 'qb-detail__progress' }, [
+    dialog.appendChild(el('div', { class: 'qb-detail__progress', style: progressStyle(pct) }, [
       el('div', { class: 'qb-detail__nums' }, [
         el('span', { class: 'qb-detail__big', text: sub.count + ' / ' + sub.total + ' 份' }),
         el('span', { class: 'qb-detail__pct', text: pct + '%' + (sub.count >= sub.total ? ' · 全制霸' : '') })
@@ -3430,7 +3498,7 @@
         '，仲差 ' + fmtDuration(Math.max(0, ms.totalMin - ms.doneMin)) + '。每份試卷首次交付就自動計 1 份，重複交付唔重複計。'
     }));
     board.appendChild(el('div', {
-      class: 'daily__bar qb-mile__bar'
+      class: 'daily__bar qb-mile__bar', style: progressStyle(pct)
     }, [
       el('div', {
         class: 'daily__track', role: 'progressbar', 'aria-label': 'DSE 五科總進度',
@@ -3512,7 +3580,7 @@
       if (g.description) card.appendChild(el('p', { class: 'qb-desc', text: g.description }));
 
       const pct = totalTarget ? totalCount / totalTarget * 100 : 0;
-      card.appendChild(el('div', { class: 'daily__bar' }, [
+      card.appendChild(el('div', { class: 'daily__bar', style: progressStyle(pct) }, [
         el('div', { class: 'daily__bar-head' }, [
           el('span', { class: 'daily__bar-label', text: '終極任務總進度' }),
           el('span', { class: 'daily__pct', text: totalCount + ' / ' + totalTarget })
@@ -3544,7 +3612,7 @@
           el('span', { class: 'qb-mainrow__go', 'aria-hidden': 'true', text: (info.done ? '✓ ' : '') + '詳情 ▸' })
         ]));
         row.appendChild(el('span', { class: 'qb-mainrow__bar' }, [
-          el('span', { class: 'qb-mainrow__fill', style: 'width:' + p + '%' })
+          el('span', { class: 'qb-mainrow__fill', style: 'width:' + p + '%;--hue:' + progressHue(p) })
         ]));
         row.appendChild(el('span', { class: 'qb-mainrow__meta' }, [
           el('span', { class: 'qb-mainrow__count', text: info.count + ' / ' + info.target + (info.unit ? ' ' + info.unit : '') }),
@@ -3704,6 +3772,7 @@
         metric: o.metric,
         study: o.study,
         repeatable: !!o.repeatable,
+        allowPhoto: o.allowPhoto !== false,
         repeatHint: o.repeatHint || '',
         onComplete: function (proof) {
           const res = tryComplete(o.proofKey, proof, o.markDone);
