@@ -63,6 +63,7 @@ D:\My website\
 │   ├─ fetch-steam.mjs     ← 從 Steam API 重新抓資料的工具
 │   ├─ make-favicon.ps1    ← 從一張方形圖重新產生 favicon
 │   └─ steam-data.json     ← 抓下來的原始資料（給你參考，網站本身不讀它）
+├─ question-framework\     ← 出題框架 v1.0（README 規格＋JSON Schema＋validate.mjs 驗證器＋example-pack.json；交俾其他 AI 出題用）
 ├─ user provide image\     ← 你原本給我的素材（已複製到上面各位置，可以刪掉）
 ├─ user provide music\     ← 同上，音訊原始檔（可以刪掉）
 ├─ context\                ← 小說的原始 .txt（沒有上傳，網站讀的是 novels.js）
@@ -343,6 +344,62 @@ v17 將支線改為**每日香港時間凌晨 5:00 換日**（同每日懸賞一
   該列完成、總進度 16 / 217；詳情 `16 / 16 篇 · 100% · 已完成`、16 項全部打勾，
   最後一項顯示「4 頁 · +16 XP · 溫完青玉案上片意象」；懸賞池仍保留文言文查字詞（17 項）；
 - 0 runtime 錯誤；截圖核對修正前後詳情清單（青玉案在最後）。
+
+## 英文專區 v19：進度條即時跟答對次數＋出題框架
+
+### 1. 進度條唔郁嘅根因
+
+舊版 `renderFilter()` 嘅進度條只計 **`mastered` 字數**：
+
+```js
+const mastered = WORDS.filter(w => pOf(w.id).mastered).length;
+const pct = total ? Math.round(mastered / total * 100) : 0;
+```
+
+但 `mastered` 要**同一個字連續答啱 `masterStreak`（預設 2）次**先會變 `true`；
+而 `pickNext()` 會優先抽未見過／最少嘗試嘅字，所以頭一輪 11 個字逐個答啱，
+`mastered` 一直係 0 → 進度條永遠 0 / 11 (0%)，睇落好似「答啱都唔識更新」。
+（`doSubmit()` 其實有叫 `renderFilter()`，只係分子冇變。）
+
+### 2. 修正（`english.js`）
+
+- 新增 `calcProgress()` 作為唯一進度來源：
+  - `correct` = 所有字 `progress[id].correct` 總和（每答啱一題 +1）
+  - `need` = Σ 未掌握字 `max(0, masterStreak − min(masterStreak, streak))`
+  - `pct` = 全部掌握 ? 100 : `round(correct / (correct + need) × 100)`（上限 99）
+- 答啱：`correct +1`、`need −1`（或該字畢業時 `need` 由 1 → 0）→ `pct` 即時上升；
+  答錯：`correct` 不變，若 streak 歸零就 `need +1` → `pct` 可能略跌（合理）。
+- 標籤改為 `答對 N 次 · 已掌握 M / T 字 (P%)`；`aria-valuemax=100`、`aria-valuenow=pct`、
+  `aria-valuetext="答對 N 次，已掌握 M / T 字"`。CSS 改 `flex-wrap` 令手機唔會擠爆。
+- 提交流程維持：`saveCache()` → `renderFilter()` 即時更新（先於非同步上傳）→ `renderReview()`；
+  重載後由 localStorage／雲端還原，進度一致。
+
+### 3. 出題框架（`question-framework/`）
+
+- `README.md`：完整規格——pack envelope、題目欄位表、三級難度（foundation / standard / challenge）
+  嘅 difficulty／estimatedSeconds／collocations／confusables／wrongTips 數量同揀字標準、
+  答案格式（canonical 英式、accept 只放拼法變體、-ise/-ize 互通、防洩露）、解釋格式
+  （correct／wrongTips／collocations／upgrade／confusables／memoryHook）、
+  進度觸發條件（`spelling-mastery-v1` 觸發表＋進度條公式）、標準化輸出規則、對接 `english.words`、
+  可複製嘅 AI 提示詞、錯誤排查表、擴充其他題型方向。
+- `question-pack.schema.json`：JSON Schema Draft 2020-12（`additionalProperties: false`）。
+- `validate.mjs`：零依賴驗證器——JSON／code fence／BOM、欄位白名單、enum、pattern、長度、
+  tier 規則、例句 `___`、答案洩露、collocation 含答案、confusable／upgrade 唔等於答案、去重、
+  `--allowed-topics` 主題白名單；`--emit-english` 輸出 `english.words` JSON（stdout 純 JSON）。
+- `example-pack.json`：三級難度示例各一（`conserve` / `implement` / `emphasise`）。
+- `.assetsignore` 已排除 `question-framework/`，唔會公開文件同 validator。
+
+**v19 實測**（Electron＋CDP，真頁面＋真 localStorage，14/14 PASS）：
+- 初始 `答對 0 次 · 已掌握 0 / 11 字 (0%)`、條寬 0%、aria 0；
+- 第 1 次答啱 deteriorate → 即時 `答對 1 次 · 已掌握 0 / 11 字 (5%)`、條寬 5%、快取 `correct=1, streak=1, mastered=false`；
+- 第 2 次答啱 mitigate → `答對 2 次 · 已掌握 0 / 11 字 (9%)`；答錯 sustainable → 仍 `答對 2 次 · 9%`、
+  `wrong=1, streak=0, correct=0`；第 3 次答啱 innovation → `答對 3 次 · 已掌握 0 / 11 字 (14%)`；
+- 重新載入 → 保持 `答對 3 次 · 0 / 11 字 · 14%`；
+- 種子（10 字已掌握、最後一字 streak 1）→ `答對 21 次 · 已掌握 10 / 11 字 (95%)`；
+  答啱最後一字畢業 → 即時 `答對 22 次 · 已掌握 11 / 11 字 (100%)`、條寬 100%、下一題顯示「🎉 已掌握」；
+- 手機 390px 進度列無橫向溢出、文字完整；0 runtime 錯誤；截圖核對桌面同手機。
+- `validate.mjs example-pack.json --allowed-topics ...` → `PACK_OK`（3 題）；
+  負面測試（tier 錯、例句洩露、collocation 唔含答案、confusable 自己、code fence）全部正確報錯 exit 1。
 
 ## 遊戲封面怎麼來的
 
@@ -1922,7 +1979,12 @@ study-room-sync bucket → study-room/logs.json
 ### 4. 主題篩選 + Steam 進度
 
 - 按 DSE Paper 2 五大議題篩選：環境／科技／社會／教育／經濟。
-- 頂部綠色進度條顯示「已掌握／總數」，色調沿用 Steam 綠。
+- 頂部綠色進度條（v19 起）顯示「**答對 N 次 · 已掌握 M / T 字 (P%)**」，色調沿用 Steam 綠。
+  **進度跟累計答對次數計**：每答啱一題 `correct +1`，進度條即時上升（唔使等連續答啱 2 次或切主題）；
+  答錯唔加、如果令 streak 歸零就會令「仲需要嘅答對次數」回升，百分比可能略跌。
+  公式：`pct = 全部字已掌握 ? 100 : round(correct / (correct + need) × 100)`，其中
+  `need = Σ 未掌握字 max(0, masterStreak − streak)`；所以只有全部畢業先會 100%。
+  修正前進度條只計 `mastered` 字數，而抽題會優先未見過嘅字，所以頭 11 題答啱都唔會郁。
 
 #### 加單字
 
@@ -1940,6 +2002,16 @@ study-room-sync bucket → study-room/logs.json
 
 ⚠️ `example` 一定要有 `___`；`topic` 要對應 `english.topics[].name`。
 `id` 定了不要改（改咗進度會失效）。
+
+**大量出題／交俾其他 AI 出題**：用 `question-framework/`（出題框架 v1.0）——有齊題目欄位、
+三級難度（foundation / standard / challenge）、答案與解釋格式、進度觸發條件（`spelling-mastery-v1`）、
+標準化 JSON 輸出規格、可複製提示詞、`validate.mjs` 驗證器同 `--emit-english` 轉接器。詳見
+`question-framework/README.md`。快速用法：
+
+```powershell
+node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科技,社會,教育,經濟"
+node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科技,社會,教育,經濟" --emit-english > english-words.json
+```
 
 **英美拼法**：`-ise` / `-ize` 系列系統會自動互通（例如 `marginalised` 打
 `marginalized` 都算啱，並會提示你英式寫法）。其他變體（`-our/-or`、`-re/-er` 等）

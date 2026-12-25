@@ -90,6 +90,44 @@
     return progress[id];
   }
 
+  /* ── 進度計算（唯一來源）─────────────────────────────────────────────
+   * 進度條跟「累計答對次數」行，唔係只跟「已掌握字數」：
+   *   - correct：所有字嘅 correct 總和（每答啱一題 +1）
+   *   - need：未掌握嘅字仲要連續答啱幾多次（masterStreak - 目前 streak）
+   *   - pct = correct / (correct + need)
+   * 咁樣：
+   *   ① 每答啱一次，correct +1、need -1 → 進度即刻升（唔使等連續答啱 2 次）
+   *   ② 答錯令 streak 歸零 → need 回升，進度會略跌（反映要重新累積）
+   *   ③ 全部字掌握（need = 0）先會 100%，即使答錯過都唔會提早爆錶
+   * ──────────────────────────────────────────────────────────────────── */
+  function calcProgress() {
+    const total = WORDS.length;
+    const goal = Math.max(1, Number(CFG.masterStreak) || 2);
+    let mastered = 0;
+    let correct = 0;
+    let wrong = 0;
+    let need = 0;
+    for (let i = 0; i < total; i++) {
+      const w = WORDS[i];
+      const p = progress[w.id] || {};
+      correct += Math.max(0, Number(p.correct) || 0);
+      wrong += Math.max(0, Number(p.wrong) || 0);
+      if (p.mastered) {
+        mastered++;
+      } else {
+        const streak = Math.max(0, Math.min(goal, Number(p.streak) || 0));
+        need += goal - streak;
+      }
+    }
+    const denom = correct + need;
+    let pct = 0;
+    if (total > 0) {
+      if (mastered >= total) pct = 100;
+      else if (denom > 0) pct = Math.min(99, Math.round(correct / denom * 100));
+    }
+    return { total: total, mastered: mastered, correct: correct, wrong: wrong, need: need, pct: pct };
+  }
+
   /* ── 答案比對（支援英美拼法變體）─────────────────────────────────────
    * 1. 精確比對（大小寫不敏感）
    * 2. word.accept[] 逐個比對（人手指定變體）
@@ -289,23 +327,25 @@
     TOPICS.forEach(function (t) { chips.appendChild(chip(t.name, t.icon)); });
     wrap.appendChild(chips);
 
-    /* 進度條 */
-    const mastered = WORDS.filter(function (w) { return pOf(w.id).mastered; }).length;
-    const total = WORDS.length;
-    const pct = total ? Math.round(mastered / total * 100) : 0;
+    /* 進度條：跟累計答對次數即時更新（calcProgress） */
+    const pg = calcProgress();
     const prog = el('div', { class: 'eng-progress' }, [
       el('div', { class: 'eng-progress__head' }, [
         el('span', { class: 'daily__kicker', text: UI.progress || '進度' }),
-        el('span', { class: 'eng-progress__pct', text: mastered + ' / ' + total + ' (' + pct + '%)' })
+        el('span', {
+          class: 'eng-progress__pct',
+          text: '答對 ' + pg.correct + ' 次 · 已掌握 ' + pg.mastered + ' / ' + pg.total + ' 字 (' + pg.pct + '%)'
+        })
       ]),
       el('div', {
-        class: 'eng-progress__track', role: 'progressbar',
-        'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(mastered)
+        class: 'eng-progress__track', role: 'progressbar', 'aria-label': '英文答題進度',
+        'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pg.pct),
+        'aria-valuetext': '答對 ' + pg.correct + ' 次，已掌握 ' + pg.mastered + ' / ' + pg.total + ' 字'
       }, [
         el('div', { class: 'eng-progress__fill' })
       ])
     ]);
-    prog.querySelector('.eng-progress__fill').style.width = pct + '%';
+    prog.querySelector('.eng-progress__fill').style.width = pg.pct + '%';
     wrap.appendChild(prog);
 
     box.appendChild(wrap);

@@ -49,6 +49,9 @@ update-website.ps1
 README.md
 tools/
 
+# 出題框架（文件＋schema＋validator；唔使公開）
+question-framework/
+
 # API Worker 原始碼（獨立部署，不屬靜態網站）
 api/
 

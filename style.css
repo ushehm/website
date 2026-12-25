@@ -3601,8 +3601,10 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 }
 .eng-progress__head {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
+  gap: 2px 10px;
   margin-bottom: 7px;
 }
 .eng-progress__head .daily__kicker { margin: 0; }
@@ -3610,6 +3612,8 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   font-size: .78rem;
   color: var(--green-2);
   font-variant-numeric: tabular-nums;
+  margin-left: auto;
+  text-align: right;
 }
 .eng-progress__track {
   height: 12px;

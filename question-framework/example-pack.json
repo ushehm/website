@@ -1,0 +1,159 @@
+{
+  "frameworkVersion": "1.0",
+  "packId": "english-demo-2026-12-25-01",
+  "subject": "english",
+  "profile": "english-spelling",
+  "title": "示例題包 · 三級難度",
+  "description": "出題框架示範：foundation / standard / challenge 各一題，涵蓋環境、科技、教育主題。",
+  "promptLocale": "zh-Hant-HK",
+  "answerLocale": "en-GB",
+  "createdAt": "2026-12-25",
+  "generator": "Question Framework example",
+  "progressPolicy": "spelling-mastery-v1",
+  "topics": ["環境", "科技", "教育"],
+  "questions": [
+    {
+      "id": "conserve",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 1,
+      "topic": "環境",
+      "estimatedSeconds": 15,
+      "prompt": {
+        "meaning": "節約使用；保護（自然資源）",
+        "partOfSpeech": "v.",
+        "sentence": "We should ___ water during the dry season.",
+        "translation": "旱季期間我們應該節約用水。"
+      },
+      "answer": {
+        "canonical": "conserve"
+      },
+      "explanation": {
+        "correct": "conserve 係動詞，指節約使用資源、避免浪費；should 後面用原形 conserve，所以填 conserve。",
+        "wrongTips": [
+          {
+            "pattern": "conserve → concern",
+            "tip": "concern 係「關心／擔憂」；conserve 多咗 -se，記住 con + serve（保存）。"
+          }
+        ],
+        "collocations": [
+          { "phrase": "conserve water", "zh": "節約用水" },
+          { "phrase": "conserve energy", "zh": "節約能源" }
+        ],
+        "upgrade": {
+          "replaces": "save",
+          "reason": "conserve 更正式，強調有意識地保護資源，適合 Paper 2 環境議題。"
+        },
+        "confusables": [
+          {
+            "word": "preserve",
+            "zh": "保存；保護（維持原狀）",
+            "difference": "preserve 強調保持原狀、防止損壞；conserve 強調節約使用、避免浪費。"
+          }
+        ],
+        "memoryHook": "con-（共同）＋ serve（保存）：大家一起保存資源 → 節約。"
+      }
+    },
+    {
+      "id": "implement",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "科技",
+      "estimatedSeconds": 25,
+      "prompt": {
+        "meaning": "實施；推行（政策、計劃）",
+        "partOfSpeech": "v.",
+        "sentence": "The school plans to ___ a new e-learning policy next term.",
+        "translation": "學校計劃下學期推行新的電子學習政策。"
+      },
+      "answer": {
+        "canonical": "implement"
+      },
+      "explanation": {
+        "correct": "implement 係及物動詞，指正式實施政策或計劃；plan to 後面用原形 implement，唔可以加 -ed。",
+        "wrongTips": [
+          {
+            "pattern": "implement → impliment",
+            "tip": "記住 im- + ple（填滿）＋ -ment：中間係 ple，唔係 pli。"
+          }
+        ],
+        "collocations": [
+          { "phrase": "implement a policy", "zh": "實施政策" },
+          { "phrase": "implement changes", "zh": "推行改革" },
+          { "phrase": "fully implement", "zh": "全面落實" }
+        ],
+        "upgrade": {
+          "replaces": "carry out",
+          "reason": "implement 比 carry out 更正式、更精準，常用於政策與計劃。"
+        },
+        "confusables": [
+          {
+            "word": "complement",
+            "zh": "補充；襯托",
+            "difference": "complement 指補足令整體更好；implement 指實行計劃，兩者意思無關。"
+          },
+          {
+            "word": "compliment",
+            "zh": "稱讚；讚美",
+            "difference": "compliment 係稱讚（名詞／動詞）；implement 係推行，串法同意思都不同。"
+          }
+        ],
+        "memoryHook": "im-（入）＋ ple（填滿）＋ -ment：把計劃「填」入現實 → 實施。"
+      }
+    },
+    {
+      "id": "emphasise",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 4,
+      "topic": "教育",
+      "estimatedSeconds": 35,
+      "prompt": {
+        "meaning": "強調；着重指出",
+        "partOfSpeech": "v.",
+        "sentence": "Many educators ___ the importance of critical thinking in the classroom.",
+        "translation": "許多教育工作者強調課堂上批判性思考的重要性。"
+      },
+      "answer": {
+        "canonical": "emphasise",
+        "accept": ["emphasize"]
+      },
+      "explanation": {
+        "correct": "emphasise 係英式拼法（美式 emphasize），指特別強調某事；主語 Many educators 係複數，用原形 emphasise。",
+        "wrongTips": [
+          {
+            "pattern": "emphasise → emphazise / emphasizes",
+            "tip": "中間係 -pha-（ph 發 /f/），唔好寫成 -fa-；主語係複數，動詞要用原形。"
+          },
+          {
+            "pattern": "emphasise → emphasis",
+            "tip": "emphasis 係名詞（強調）；動詞要加 -ise，後面可以直接跟受詞。"
+          }
+        ],
+        "collocations": [
+          { "phrase": "emphasise the importance of", "zh": "強調……的重要性" },
+          { "phrase": "strongly emphasise", "zh": "大力強調" },
+          { "phrase": "repeatedly emphasise", "zh": "反覆強調" }
+        ],
+        "upgrade": {
+          "replaces": "say that something is important",
+          "reason": "emphasise 一個字就表達到「強調」，更簡潔有力，適合 Paper 2 議論段落。"
+        },
+        "confusables": [
+          {
+            "word": "emphasis",
+            "zh": "強調；重點（名詞）",
+            "difference": "emphasis 係名詞，常用 place emphasis on；emphasise 係動詞，直接接受詞。"
+          },
+          {
+            "word": "emphatic",
+            "zh": "強調的；斬釘截鐵的（形容詞）",
+            "difference": "emphatic 係形容詞，修飾名詞或作表語；emphasise 係動詞，表示動作。"
+          }
+        ],
+        "memoryHook": "emphasis（名詞）→ emphasise（動詞）：-is 變 -ise，好似 realise / organise 咁。"
+      }
+    }
+  ]
+}
