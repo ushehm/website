@@ -1,0 +1,651 @@
+{
+  "frameworkVersion": "1.0",
+  "packId": "english-mixed-2026-12-25-01",
+  "subject": "english",
+  "profile": "english-spelling",
+  "title": "DSE 英文 · 混合難度題包（環境／科技／社會／教育）",
+  "description": "20 題混合難度，涵蓋環境、科技、社會、教育四大議題，每主題 5 題；已避開現有 11 個字。",
+  "promptLocale": "zh-Hant-HK",
+  "answerLocale": "en-GB",
+  "createdAt": "2026-12-25",
+  "generator": "TraeCode (DeepSeek-V4.1-Flash)",
+  "progressPolicy": "spelling-mastery-v1",
+  "topics": ["環境", "科技", "社會", "教育"],
+  "questions": [
+    {
+      "id": "device",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 1,
+      "topic": "科技",
+      "estimatedSeconds": 15,
+      "prompt": {
+        "meaning": "裝置；設備",
+        "partOfSpeech": "n.",
+        "sentence": "My phone is the electronic ___ I use most.",
+        "translation": "手機係我最常用嘅電子裝置。"
+      },
+      "answer": { "canonical": "device" },
+      "explanation": {
+        "correct": "device 係名詞，指一件電子或機械裝置；electronic 後面接名詞 device。",
+        "wrongTips": [
+          { "pattern": "device → devise", "tip": "devise 係動詞（設計）；device 係名詞（裝置），記住名詞以 -ce 收尾。" }
+        ],
+        "collocations": [
+          { "phrase": "electronic device", "zh": "電子裝置" },
+          { "phrase": "mobile device", "zh": "流動裝置" }
+        ],
+        "upgrade": { "replaces": "machine", "reason": "device 更精準，泛指各類電子儀器與裝置，比 machine 正式。" },
+        "confusables": [
+          { "word": "devise", "zh": "設計；發明（動詞）", "difference": "devise 係動詞；device 係名詞，兩者串法只差一個字母但詞性不同。" }
+        ],
+        "memoryHook": "device 以 -ce 收尾，同名詞 practice 一樣；動詞就係 devise。"
+      }
+    },
+    {
+      "id": "motivate",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 2,
+      "topic": "教育",
+      "estimatedSeconds": 20,
+      "prompt": {
+        "meaning": "激勵；促使（人去做）",
+        "partOfSpeech": "v.",
+        "sentence": "Good teachers know how to ___ their students to study hard.",
+        "translation": "好老師懂得如何激勵學生努力學習。"
+      },
+      "answer": { "canonical": "motivate" },
+      "explanation": {
+        "correct": "motivate 係動詞，指激勵、促使某人行動；to 後面用原形 motivate。",
+        "wrongTips": [
+          { "pattern": "motivate → motivete", "tip": "結尾係 -ate（motiv + ate），同 create、educate 一樣，唔好用 -ete。" }
+        ],
+        "collocations": [
+          { "phrase": "motivate students", "zh": "激勵學生" },
+          { "phrase": "motivate learners", "zh": "激勵學習者" }
+        ],
+        "upgrade": { "replaces": "make someone want to", "reason": "motivate 一個動詞就表達到激勵，更簡潔有力，適合教育議題寫作。" },
+        "confusables": [
+          { "word": "motive", "zh": "動機（名詞）", "difference": "motive 係名詞，指動機；motivate 係動詞，指激發動力，詞性不同。" }
+        ],
+        "memoryHook": "motive（動機）＋ -ate（使…）：畀人一個動機 → 激勵。"
+      }
+    },
+    {
+      "id": "poverty",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 2,
+      "topic": "社會",
+      "estimatedSeconds": 20,
+      "prompt": {
+        "meaning": "貧窮；貧困",
+        "partOfSpeech": "n.",
+        "sentence": "Many families still live in ___ in this city.",
+        "translation": "這城市仍有許多家庭生活在貧困之中。"
+      },
+      "answer": { "canonical": "poverty" },
+      "explanation": {
+        "correct": "poverty 係名詞，指貧窮的狀態；live in 後面接名詞 poverty。",
+        "wrongTips": [
+          { "pattern": "poverty → povery / poverity", "tip": "中間係 -vert-，記住 pover + ty，同形容詞 poor 有聯想。" }
+        ],
+        "collocations": [
+          { "phrase": "live in poverty", "zh": "生活貧困" },
+          { "phrase": "child poverty", "zh": "兒童貧困" },
+          { "phrase": "poverty line", "zh": "貧窮線" }
+        ],
+        "upgrade": { "replaces": "being poor", "reason": "poverty 係名詞，比形容詞 poor 更適合正式論述社會議題。" },
+        "confusables": [
+          { "word": "poorly", "zh": "惡劣地；身體不適", "difference": "poorly 係副詞；poverty 係名詞，指貧窮狀態，用法完全不同。" }
+        ],
+        "memoryHook": "poor（貧窮）中間加 -v- 同 -ty → poverty 貧窮。"
+      }
+    },
+    {
+      "id": "preserve",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 2,
+      "topic": "環境",
+      "estimatedSeconds": 20,
+      "prompt": {
+        "meaning": "保護；保存（維持原狀）",
+        "partOfSpeech": "v.",
+        "sentence": "We must ___ the forest for future generations.",
+        "translation": "我們必須為下一代保護森林。"
+      },
+      "answer": { "canonical": "preserve" },
+      "explanation": {
+        "correct": "preserve 係動詞，指保護某物維持原狀；must 後面用原形 preserve。",
+        "wrongTips": [
+          { "pattern": "preserve → perverse", "tip": "perverse 指「反常的」；preserve 開頭係 pre-，記住 pre + serve（保存）。" }
+        ],
+        "collocations": [
+          { "phrase": "preserve the environment", "zh": "保護環境" },
+          { "phrase": "preserve wildlife", "zh": "保護野生生物" }
+        ],
+        "upgrade": { "replaces": "keep safe", "reason": "preserve 更正式，強調保護以維持原有狀態，適合環境議題寫作。" },
+        "confusables": [
+          { "word": "conserve", "zh": "節約使用；保護", "difference": "conserve 強調節約使用資源；preserve 強調保持原狀、防止破壞。" }
+        ],
+        "memoryHook": "pre-（預先）＋ serve（保存）：預先保存好 → 保護原狀。"
+      }
+    },
+    {
+      "id": "recycle",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 1,
+      "topic": "環境",
+      "estimatedSeconds": 15,
+      "prompt": {
+        "meaning": "回收再用（廢物）",
+        "partOfSpeech": "v.",
+        "sentence": "We should ___ paper and plastic instead of throwing them away.",
+        "translation": "我們應該回收紙張和塑膠，而唔係丟掉佢哋。"
+      },
+      "answer": { "canonical": "recycle" },
+      "explanation": {
+        "correct": "recycle 係動詞，指回收廢物再用；should 後面用原形 recycle。",
+        "wrongTips": [
+          { "pattern": "recycle → recyle", "tip": "中間係 -cy-（cycle 循環），唔好漏咗個 c：re + cycle。" }
+        ],
+        "collocations": [
+          { "phrase": "recycle paper", "zh": "回收紙張" },
+          { "phrase": "recycle plastic", "zh": "回收塑膠" }
+        ],
+        "upgrade": { "replaces": "throw away", "reason": "recycle 更正面精準，強調資源循環再用，切合環境議題。" },
+        "confusables": [
+          { "word": "reuse", "zh": "重複使用", "difference": "reuse 指再次使用同一物件；recycle 指加工處理廢物變成新物料。" }
+        ],
+        "memoryHook": "re-（再）＋ cycle（循環）：令廢物回到循環 → 回收。"
+      }
+    },
+    {
+      "id": "welfare",
+      "type": "spelling",
+      "tier": "foundation",
+      "difficulty": 2,
+      "topic": "社會",
+      "estimatedSeconds": 20,
+      "prompt": {
+        "meaning": "福利；福祉",
+        "partOfSpeech": "n.",
+        "sentence": "The government spends a lot on social ___ every year.",
+        "translation": "政府每年花很多錢在社會福利上。"
+      },
+      "answer": { "canonical": "welfare" },
+      "explanation": {
+        "correct": "welfare 係名詞，指社會福利或福祉；social 後面接名詞 welfare。",
+        "wrongTips": [
+          { "pattern": "welfare → wellfare", "tip": "係 wel + fare（fare 有「境況、費用」之意），唔好寫成 well。" }
+        ],
+        "collocations": [
+          { "phrase": "social welfare", "zh": "社會福利" },
+          { "phrase": "welfare system", "zh": "福利制度" }
+        ],
+        "upgrade": { "replaces": "help for people", "reason": "welfare 一個字就表達到社會福利與福祉，正式又精準。" },
+        "confusables": [
+          { "word": "farewell", "zh": "再見；告別", "difference": "farewell 指道別；welfare 指福利，串法相近但意思完全不同。" }
+        ],
+        "memoryHook": "well（好）＋ fare（境況）：令大家有好嘅境況 → 福利。"
+      }
+    },
+    {
+      "id": "automation",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "科技",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "自動化",
+        "partOfSpeech": "n.",
+        "sentence": "Increasing ___ in factories has replaced many manual jobs.",
+        "translation": "工廠自動化程度提高，取代了許多體力工作。"
+      },
+      "answer": { "canonical": "automation" },
+      "explanation": {
+        "correct": "automation 係名詞，指以機器自動運作；Increasing 後面接名詞 automation。",
+        "wrongTips": [
+          { "pattern": "automation → automasion", "tip": "-tion 係常見名詞字尾（如 inform → information），唔好用 -sion。" }
+        ],
+        "collocations": [
+          { "phrase": "factory automation", "zh": "工廠自動化" },
+          { "phrase": "full automation", "zh": "全面自動化" },
+          { "phrase": "office automation", "zh": "辦公室自動化" }
+        ],
+        "upgrade": { "replaces": "using machines", "reason": "automation 一個名詞就表達到機械自動運作，更學術精準。" },
+        "confusables": [
+          { "word": "automobile", "zh": "汽車", "difference": "automobile 指汽車；automation 指自動運作系統，兩者意思無關。" },
+          { "word": "automatic", "zh": "自動的（形容詞）", "difference": "automatic 係形容詞；automation 係名詞，指自動化過程。" }
+        ],
+        "memoryHook": "auto-（自己）＋ -mation：機器自己做嘢 → 自動化。"
+      }
+    },
+    {
+      "id": "contaminate",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "環境",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "污染；弄污",
+        "partOfSpeech": "v.",
+        "sentence": "Factories may ___ the river with harmful chemicals.",
+        "translation": "工廠可能會用有害化學物污染河流。"
+      },
+      "answer": { "canonical": "contaminate" },
+      "explanation": {
+        "correct": "contaminate 係及物動詞，指令水或空氣受污染；may 後面用原形 contaminate。",
+        "wrongTips": [
+          { "pattern": "contaminate → contamimate", "tip": "中間係 -tamin-，記住 con + tamin + ate，唔好重複 m。" }
+        ],
+        "collocations": [
+          { "phrase": "contaminate the water", "zh": "污染水源" },
+          { "phrase": "contaminate the soil", "zh": "污染土壤" },
+          { "phrase": "heavily contaminate", "zh": "嚴重污染" }
+        ],
+        "upgrade": { "replaces": "make dirty", "reason": "contaminate 更學術精準，常用於科學與環境議題。" },
+        "confusables": [
+          { "word": "pollute", "zh": "污染", "difference": "pollute 泛指污染環境；contaminate 強調有害物質混入食物或水源。" },
+          { "word": "contemplate", "zh": "沉思；考慮", "difference": "contemplate 指思考；contaminate 指污染，開頭相似但意思不同。" }
+        ],
+        "memoryHook": "con-（一起）＋ tamin（污染物）＋ -ate：把污染物混入 → 污染。"
+      }
+    },
+    {
+      "id": "digitalise",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "科技",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "數碼化；數字化",
+        "partOfSpeech": "v.",
+        "sentence": "Many firms plan to ___ their records to save space.",
+        "translation": "許多公司計劃把紀錄數碼化以節省空間。"
+      },
+      "answer": { "canonical": "digitalise", "accept": ["digitalize"] },
+      "explanation": {
+        "correct": "digitalise 係動詞，指把資料轉為數碼格式；plan to 後面用原形 digitalise。",
+        "wrongTips": [
+          { "pattern": "digitalise → digitalize", "tip": "英式寫 -ise（digitalise），美式寫 -ize（digitalize）；本題以英式為準但兩者都接受。" }
+        ],
+        "collocations": [
+          { "phrase": "digitalise records", "zh": "把紀錄數碼化" },
+          { "phrase": "digitalise the process", "zh": "把流程數碼化" },
+          { "phrase": "fully digitalise", "zh": "全面數碼化" }
+        ],
+        "upgrade": { "replaces": "turn into computer files", "reason": "digitalise 一個動詞就表達到轉為數碼格式，更簡潔專業。" },
+        "confusables": [
+          { "word": "digitise", "zh": "數碼化（技術性）", "difference": "digitise 多用於把類比訊號轉數碼；digitalise 泛指機構或流程數碼化。" },
+          { "word": "digital", "zh": "數碼的（形容詞）", "difference": "digital 係形容詞；digitalise 係動詞，表示使之數碼化。" }
+        ],
+        "memoryHook": "digital（數碼）＋ -ise（使…）：使變成數碼 → 數碼化。"
+      }
+    },
+    {
+      "id": "discrimination",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "社會",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "歧視；不公平對待",
+        "partOfSpeech": "n.",
+        "sentence": "Laws are needed to stop ___ against minority groups.",
+        "translation": "需要有法律去制止對少數群體的歧視。"
+      },
+      "answer": { "canonical": "discrimination" },
+      "explanation": {
+        "correct": "discrimination 係名詞，指不公平的差別對待；stop 後面接名詞 discrimination。",
+        "wrongTips": [
+          { "pattern": "discrimination → discrimenation", "tip": "中間係 -crim-（同 crime 罪有關），記住 dis + crimin + ation。" }
+        ],
+        "collocations": [
+          { "phrase": "racial discrimination", "zh": "種族歧視" },
+          { "phrase": "face discrimination", "zh": "面對歧視" },
+          { "phrase": "gender discrimination", "zh": "性別歧視" }
+        ],
+        "upgrade": { "replaces": "treating people unfairly", "reason": "discrimination 一個名詞就表達到不公平對待，適合社會議題論述。" },
+        "confusables": [
+          { "word": "discriminate", "zh": "歧視（動詞）", "difference": "discriminate 係動詞；discrimination 係名詞，兩者詞性不同。" },
+          { "word": "discriminating", "zh": "有鑑別力的（形容詞）", "difference": "discriminating 可指有品味、懂分辨；discrimination 指歧視，語境帶貶義。" }
+        ],
+        "memoryHook": "dis-（分開）＋ crimin（罪）＋ -ation：把人分等級 → 歧視。"
+      }
+    },
+    {
+      "id": "drought",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "環境",
+      "estimatedSeconds": 25,
+      "prompt": {
+        "meaning": "旱災；乾旱",
+        "partOfSpeech": "n.",
+        "sentence": "The prolonged ___ has destroyed most of the crops.",
+        "translation": "持續的旱災摧毀了大部分農作物。"
+      },
+      "answer": { "canonical": "drought" },
+      "explanation": {
+        "correct": "drought 係名詞，指長時間無雨造成的乾旱；The prolonged 後面接名詞 drought。",
+        "wrongTips": [
+          { "pattern": "drought → draught", "tip": "drought 讀 /draʊt/ 指乾旱；draught 讀 /drɑːft/ 指氣流，意思唔同。" }
+        ],
+        "collocations": [
+          { "phrase": "severe drought", "zh": "嚴重旱災" },
+          { "phrase": "prolonged drought", "zh": "持續乾旱" },
+          { "phrase": "suffer a drought", "zh": "遭受旱災" }
+        ],
+        "upgrade": { "replaces": "no rain", "reason": "drought 一個名詞就表達到長期乾旱，比 no rain 精準正式。" },
+        "confusables": [
+          { "word": "draught", "zh": "氣流；通風", "difference": "draught 指空氣流動；drought 指乾旱無雨，串法僅差一個字母。" },
+          { "word": "flood", "zh": "洪水", "difference": "flood 指水災；drought 指缺水乾旱，兩者係相反極端。" }
+        ],
+        "memoryHook": "dry 到連 rain 都冇：d + rough（乾燥粗糙）→ drought 乾旱。"
+      }
+    },
+    {
+      "id": "literacy",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "教育",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "讀寫能力；識字率",
+        "partOfSpeech": "n.",
+        "sentence": "Improving ___ is a key goal of the education reform.",
+        "translation": "提升識字率是這次教育改革的重要目標。"
+      },
+      "answer": { "canonical": "literacy" },
+      "explanation": {
+        "correct": "literacy 係名詞，指讀寫能力；Improving 後面接名詞 literacy。",
+        "wrongTips": [
+          { "pattern": "literacy → litteracy", "tip": "係 liter（letter 字母）＋ -acy，記住只有一個 t。" }
+        ],
+        "collocations": [
+          { "phrase": "digital literacy", "zh": "數碼素養" },
+          { "phrase": "improve literacy", "zh": "提升識字率" },
+          { "phrase": "literacy rate", "zh": "識字率" }
+        ],
+        "upgrade": { "replaces": "ability to read and write", "reason": "literacy 一個名詞就表達到讀寫能力，學術又精簡。" },
+        "confusables": [
+          { "word": "literature", "zh": "文學；文獻", "difference": "literature 指文學作品；literacy 指讀寫能力，兩者意思不同。" },
+          { "word": "literal", "zh": "字面上的（形容詞）", "difference": "literal 係形容詞，指字面意思；literacy 係名詞，指識字能力。" }
+        ],
+        "memoryHook": "liter（字母）＋ -acy（狀態）：識字嘅狀態 → 讀寫能力。"
+      }
+    },
+    {
+      "id": "prejudice",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "社會",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "偏見；成見",
+        "partOfSpeech": "n.",
+        "sentence": "Education can help reduce ___ against people from other cultures.",
+        "translation": "教育有助減少對其他文化人士的偏見。"
+      },
+      "answer": { "canonical": "prejudice" },
+      "explanation": {
+        "correct": "prejudice 係名詞，指未經了解就有的成見；reduce 後面接名詞 prejudice。",
+        "wrongTips": [
+          { "pattern": "prejudice → predjudice", "tip": "係 pre- + judice，冇 d，記住 pre（預先）＋ judice（判斷）。" }
+        ],
+        "collocations": [
+          { "phrase": "racial prejudice", "zh": "種族偏見" },
+          { "phrase": "overcome prejudice", "zh": "克服偏見" },
+          { "phrase": "deep-rooted prejudice", "zh": "根深柢固的偏見" }
+        ],
+        "upgrade": { "replaces": "wrong idea about people", "reason": "prejudice 一個名詞就表達到先入為主的成見，更精準。" },
+        "confusables": [
+          { "word": "prejudicial", "zh": "有害的（形容詞）", "difference": "prejudicial 指有害；prejudice 多指偏見，詞性同用法不同。" },
+          { "word": "judgment", "zh": "判斷；判決", "difference": "judgment 指判斷；prejudice 指未經審視的成見，帶貶義。" }
+        ],
+        "memoryHook": "pre-（預先）＋ judice（判斷）：未查先判 → 偏見。"
+      }
+    },
+    {
+      "id": "stimulate",
+      "type": "spelling",
+      "tier": "standard",
+      "difficulty": 3,
+      "topic": "教育",
+      "estimatedSeconds": 30,
+      "prompt": {
+        "meaning": "刺激；激發（興趣、思考）",
+        "partOfSpeech": "v.",
+        "sentence": "Group discussion can ___ students' interest in the topic.",
+        "translation": "小組討論可以激發學生對這課題的興趣。"
+      },
+      "answer": { "canonical": "stimulate" },
+      "explanation": {
+        "correct": "stimulate 係動詞，指刺激、激發興趣或思考；can 後面用原形 stimulate。",
+        "wrongTips": [
+          { "pattern": "stimulate → stimmulate", "tip": "中間只有一個 m（stim + ulate），唔好重複 m。" }
+        ],
+        "collocations": [
+          { "phrase": "stimulate interest", "zh": "激發興趣" },
+          { "phrase": "stimulate discussion", "zh": "激發討論" },
+          { "phrase": "stimulate thinking", "zh": "刺激思考" }
+        ],
+        "upgrade": { "replaces": "make more active", "reason": "stimulate 更精準，強調激發興趣或思考，常用於教育寫作。" },
+        "confusables": [
+          { "word": "simulate", "zh": "模擬（動詞）", "difference": "simulate 指模擬；stimulate 指刺激、激發，兩者只差一個 t。" },
+          { "word": "stimulant", "zh": "興奮劑（名詞）", "difference": "stimulant 係名詞，指興奮劑；stimulate 係動詞，指激發。" }
+        ],
+        "memoryHook": "stimul（刺激）＋ -ate（動詞尾）：給予刺激 → 激發。"
+      }
+    },
+    {
+      "id": "algorithm",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 4,
+      "topic": "科技",
+      "estimatedSeconds": 40,
+      "prompt": {
+        "meaning": "演算法；算法",
+        "partOfSpeech": "n.",
+        "sentence": "The search ___ quietly decides which results appear at the very top of the page.",
+        "translation": "搜尋演算法悄悄決定哪些結果會出現在頁面最頂。"
+      },
+      "answer": { "canonical": "algorithm" },
+      "explanation": {
+        "correct": "algorithm 係名詞，指電腦解決問題的一連串步驟；The search 後面接名詞 algorithm。",
+        "wrongTips": [
+          { "pattern": "algorithm → algorithim / algorithym", "tip": "結尾係 -ithm（-rithm），唔好寫成 -thim 或 -thym；可記 loga + rithm。" },
+          { "pattern": "algorithm → logarithm", "tip": "logarithm 係數學「對數」；algorithm 係電腦運算步驟，意思唔同。" }
+        ],
+        "collocations": [
+          { "phrase": "search algorithm", "zh": "搜尋演算法" },
+          { "phrase": "sorting algorithm", "zh": "排序演算法" },
+          { "phrase": "design an algorithm", "zh": "設計演算法" }
+        ],
+        "upgrade": { "replaces": "set of steps", "reason": "algorithm 一個字就表達到一套運算步驟，係科技寫作必備嘅精準字。" },
+        "confusables": [
+          { "word": "logarithm", "zh": "對數（數學）", "difference": "logarithm 係數學概念；algorithm 係運算步驟，兩者只差一個音節。" },
+          { "word": "rhythm", "zh": "節奏", "difference": "rhythm 指節奏；algorithm 指運算規則，兩個字串法都難，注意分別。" }
+        ],
+        "memoryHook": "algo＋rithm：電腦做嘢嘅一套「節奏」→ 演算法。"
+      }
+    },
+    {
+      "id": "biodiversity",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 5,
+      "topic": "環境",
+      "estimatedSeconds": 45,
+      "prompt": {
+        "meaning": "生物多樣性",
+        "partOfSpeech": "n.",
+        "sentence": "Protecting the rainforest is vital for maintaining global ___ and the balance of nature.",
+        "translation": "保護熱帶雨林對維持全球生物多樣性同自然平衡至關重要。"
+      },
+      "answer": { "canonical": "biodiversity" },
+      "explanation": {
+        "correct": "biodiversity 係名詞，指生物多樣性；maintaining 後面接名詞 biodiversity。",
+        "wrongTips": [
+          { "pattern": "biodiversity → biodivercity", "tip": "-versity 係 -vers-（轉）＋ -ity；唔好寫成 -city（城市嗰個 city）。" },
+          { "pattern": "biodiversity → bio-diversity", "tip": "呢個字通常連寫成一個字 biodiversity，唔加連字符。" }
+        ],
+        "collocations": [
+          { "phrase": "preserve biodiversity", "zh": "保護生物多樣性" },
+          { "phrase": "loss of biodiversity", "zh": "生物多樣性流失" },
+          { "phrase": "marine biodiversity", "zh": "海洋生物多樣性" }
+        ],
+        "upgrade": { "replaces": "many kinds of animals and plants", "reason": "biodiversity 一個字就概括所有物種，學術又精簡，環境題必備。" },
+        "confusables": [
+          { "word": "biofuel", "zh": "生物燃料", "difference": "biofuel 係能源；biodiversity 指物種多樣性，兩者雖然都以 bio- 開頭。" },
+          { "word": "diverse", "zh": "多樣的（形容詞）", "difference": "diverse 係形容詞；biodiversity 係名詞，指生態系統物種豐富程度。" }
+        ],
+        "memoryHook": "bio-（生命）＋ diversity（多樣性）：各種生命齊集 → 生物多樣性。"
+      }
+    },
+    {
+      "id": "disparity",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 5,
+      "topic": "社會",
+      "estimatedSeconds": 45,
+      "prompt": {
+        "meaning": "差距；懸殊（不公平）",
+        "partOfSpeech": "n.",
+        "sentence": "The ___ between the rich and the poor keeps widening each year.",
+        "translation": "貧富之間的差距每年持續擴大。"
+      },
+      "answer": { "canonical": "disparity" },
+      "explanation": {
+        "correct": "disparity 係名詞，指明顯而不公平的差距；The 後面接名詞 disparity。",
+        "wrongTips": [
+          { "pattern": "disparity → disparity 漏字母", "tip": "中間係 -par-（同 parity 平價有關）；dis + parity，唔好漏咗 -par-。" },
+          { "pattern": "disparity → discrepancy", "tip": "discrepancy 指前後不一致；disparity 指兩者之間懸殊嘅差距。" }
+        ],
+        "collocations": [
+          { "phrase": "income disparity", "zh": "收入差距" },
+          { "phrase": "wide disparity", "zh": "巨大差距" },
+          { "phrase": "regional disparity", "zh": "地區差距" }
+        ],
+        "upgrade": { "replaces": "big difference", "reason": "disparity 強調不公平或明顯嘅差距，比 big difference 學術精準。" },
+        "confusables": [
+          { "word": "parity", "zh": "均等；平等", "difference": "parity 指相等；disparity 指不相等、有落差，dis- 表否定。" },
+          { "word": "discrepancy", "zh": "不一致（名詞）", "difference": "discrepancy 指資料前後矛盾；disparity 指兩群體之間嘅差距。" }
+        ],
+        "memoryHook": "dis-（否定）＋ parity（平等）：唔平等 → 差距。"
+      }
+    },
+    {
+      "id": "extracurricular",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 4,
+      "topic": "教育",
+      "estimatedSeconds": 35,
+      "prompt": {
+        "meaning": "課外的（活動）",
+        "partOfSpeech": "adj.",
+        "sentence": "Joining a range of ___ activities helps students develop skills beyond the classroom.",
+        "translation": "參加各種課外活動有助學生培養課堂以外嘅技能。"
+      },
+      "answer": { "canonical": "extracurricular" },
+      "explanation": {
+        "correct": "extracurricular 係形容詞，指課外的；修飾名詞 activities，所以用 extracurricular。",
+        "wrongTips": [
+          { "pattern": "extracurricular → extracurriculum", "tip": "呢個字係形容詞，收 -ar（-curricular）；-curriculum 係名詞「課程」，詞性唔同。" },
+          { "pattern": "extracurricular → extra-curricular", "tip": "標準寫法係連寫 extracurricular，唔加連字符。" }
+        ],
+        "collocations": [
+          { "phrase": "extracurricular activities", "zh": "課外活動" },
+          { "phrase": "extracurricular programme", "zh": "課外計劃" },
+          { "phrase": "extracurricular participation", "zh": "課外參與" }
+        ],
+        "upgrade": { "replaces": "after-school", "reason": "extracurricular 更正式完整，泛指課堂以外嘅活動，適合寫作。" },
+        "confusables": [
+          { "word": "curricular", "zh": "課程的（形容詞）", "difference": "curricular 指與課程有關；extracurricular 指課程以外，多咗 extra-。" },
+          { "word": "curriculum", "zh": "課程（名詞）", "difference": "curriculum 係名詞，指課程；extracurricular 係形容詞，指課外的。" }
+        ],
+        "memoryHook": "extra-（額外）＋ curricular（課程的）：課程以外 → 課外。"
+      }
+    },
+    {
+      "id": "prerequisite",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 5,
+      "topic": "教育",
+      "estimatedSeconds": 50,
+      "prompt": {
+        "meaning": "先決條件；必備前提",
+        "partOfSpeech": "n.",
+        "sentence": "A solid foundation in maths is often a ___ for studying advanced physics.",
+        "translation": "穩固嘅數學基礎往往係修讀高階物理嘅先決條件。"
+      },
+      "answer": { "canonical": "prerequisite" },
+      "explanation": {
+        "correct": "prerequisite 係名詞，指必備嘅先決條件；a 後面接單數名詞 prerequisite。",
+        "wrongTips": [
+          { "pattern": "prerequisite → prerequisit / pre-requisite", "tip": "通常連寫成 prerequisite，結尾係 -site（唔係 -sit）；可記 pre- ＋ requisite。" },
+          { "pattern": "prerequisite → perquisite", "tip": "perquisite 指額外好處；prerequisite 指先決條件，開頭係 pre-。" }
+        ],
+        "collocations": [
+          { "phrase": "a prerequisite for", "zh": "……的先決條件" },
+          { "phrase": "meet the prerequisite", "zh": "符合先決條件" },
+          { "phrase": "essential prerequisite", "zh": "必要前提" }
+        ],
+        "upgrade": { "replaces": "something you must have first", "reason": "prerequisite 一個名詞就表達到必備前提，學術寫作極精準。" },
+        "confusables": [
+          { "word": "requisite", "zh": "必需的（形容詞）", "difference": "requisite 可作形容詞指必需；prerequisite 係名詞，指先決條件。" },
+          { "word": "perquisite", "zh": "額外津貼", "difference": "perquisite 指額外福利；prerequisite 指必備前提，串法只差一個字母。" }
+        ],
+        "memoryHook": "pre-（預先）＋ requisite（必需）：預先必須有 → 先決條件。"
+      }
+    },
+    {
+      "id": "revolutionise",
+      "type": "spelling",
+      "tier": "challenge",
+      "difficulty": 4,
+      "topic": "科技",
+      "estimatedSeconds": 40,
+      "prompt": {
+        "meaning": "徹底改變；帶來革命性變化",
+        "partOfSpeech": "v.",
+        "sentence": "The Internet has ___ the way we learn, work and communicate with one another.",
+        "translation": "互聯網徹底改變了我們學習、工作和互相溝通嘅方式。"
+      },
+      "answer": { "canonical": "revolutionise", "accept": ["revolutionize"] },
+      "explanation": {
+        "correct": "revolutionise 係動詞，指帶來革命性嘅徹底改變；has 後面用過去分詞 revolutionise。",
+        "wrongTips": [
+          { "pattern": "revolutionise → revolutionise 漏字母", "tip": "中間係 revo + lution，唔好漏咗第二個 o；英式收 -ise。" },
+          { "pattern": "revolutionise → revolusionise", "tip": "係 -lution（唔係 -lusion），記住同 revolution 一樣。" }
+        ],
+        "collocations": [
+          { "phrase": "revolutionise the industry", "zh": "徹底改變行業" },
+          { "phrase": "revolutionise the way we live", "zh": "徹底改變生活方式" },
+          { "phrase": "revolutionise education", "zh": "為教育帶來革命" }
+        ],
+        "upgrade": { "replaces": "change a lot", "reason": "revolutionise 強調根本而徹底嘅改變，比 change a lot 精準有力。" },
+        "confusables": [
+          { "word": "revolutionary", "zh": "革命性的（形容詞）", "difference": "revolutionary 係形容詞；revolutionise 係動詞，表示使之徹底改變。" },
+          { "word": "evolution", "zh": "演變（名詞）", "difference": "evolution 指漸進演變；revolutionise 指帶來劇烈改變，re- 有「重新」之意。" }
+        ],
+        "memoryHook": "re-（重新）＋ revolution（革命）＋ -ise：帶來革命 → 徹底改變。"
+      }
+    }
+  ]
+}

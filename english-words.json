@@ -1,0 +1,499 @@
+[
+  {
+    "id": "device",
+    "word": "device",
+    "zh": "裝置；設備",
+    "pos": "n.",
+    "topic": "科技",
+    "tier": "foundation",
+    "difficulty": 1,
+    "example": "My phone is the electronic ___ I use most.",
+    "collocations": [
+      "electronic device",
+      "mobile device"
+    ],
+    "upgrade": "取代 \"machine\"：device 更精準，泛指各類電子儀器與裝置，比 machine 正式。",
+    "confusable": [
+      {
+        "w": "devise",
+        "zh": "設計；發明（動詞）"
+      }
+    ]
+  },
+  {
+    "id": "motivate",
+    "word": "motivate",
+    "zh": "激勵；促使（人去做）",
+    "pos": "v.",
+    "topic": "教育",
+    "tier": "foundation",
+    "difficulty": 2,
+    "example": "Good teachers know how to ___ their students to study hard.",
+    "collocations": [
+      "motivate students",
+      "motivate learners"
+    ],
+    "upgrade": "取代 \"make someone want to\"：motivate 一個動詞就表達到激勵，更簡潔有力，適合教育議題寫作。",
+    "confusable": [
+      {
+        "w": "motive",
+        "zh": "動機（名詞）"
+      }
+    ]
+  },
+  {
+    "id": "poverty",
+    "word": "poverty",
+    "zh": "貧窮；貧困",
+    "pos": "n.",
+    "topic": "社會",
+    "tier": "foundation",
+    "difficulty": 2,
+    "example": "Many families still live in ___ in this city.",
+    "collocations": [
+      "live in poverty",
+      "child poverty",
+      "poverty line"
+    ],
+    "upgrade": "取代 \"being poor\"：poverty 係名詞，比形容詞 poor 更適合正式論述社會議題。",
+    "confusable": [
+      {
+        "w": "poorly",
+        "zh": "惡劣地；身體不適"
+      }
+    ]
+  },
+  {
+    "id": "preserve",
+    "word": "preserve",
+    "zh": "保護；保存（維持原狀）",
+    "pos": "v.",
+    "topic": "環境",
+    "tier": "foundation",
+    "difficulty": 2,
+    "example": "We must ___ the forest for future generations.",
+    "collocations": [
+      "preserve the environment",
+      "preserve wildlife"
+    ],
+    "upgrade": "取代 \"keep safe\"：preserve 更正式，強調保護以維持原有狀態，適合環境議題寫作。",
+    "confusable": [
+      {
+        "w": "conserve",
+        "zh": "節約使用；保護"
+      }
+    ]
+  },
+  {
+    "id": "recycle",
+    "word": "recycle",
+    "zh": "回收再用（廢物）",
+    "pos": "v.",
+    "topic": "環境",
+    "tier": "foundation",
+    "difficulty": 1,
+    "example": "We should ___ paper and plastic instead of throwing them away.",
+    "collocations": [
+      "recycle paper",
+      "recycle plastic"
+    ],
+    "upgrade": "取代 \"throw away\"：recycle 更正面精準，強調資源循環再用，切合環境議題。",
+    "confusable": [
+      {
+        "w": "reuse",
+        "zh": "重複使用"
+      }
+    ]
+  },
+  {
+    "id": "welfare",
+    "word": "welfare",
+    "zh": "福利；福祉",
+    "pos": "n.",
+    "topic": "社會",
+    "tier": "foundation",
+    "difficulty": 2,
+    "example": "The government spends a lot on social ___ every year.",
+    "collocations": [
+      "social welfare",
+      "welfare system"
+    ],
+    "upgrade": "取代 \"help for people\"：welfare 一個字就表達到社會福利與福祉，正式又精準。",
+    "confusable": [
+      {
+        "w": "farewell",
+        "zh": "再見；告別"
+      }
+    ]
+  },
+  {
+    "id": "automation",
+    "word": "automation",
+    "zh": "自動化",
+    "pos": "n.",
+    "topic": "科技",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Increasing ___ in factories has replaced many manual jobs.",
+    "collocations": [
+      "factory automation",
+      "full automation",
+      "office automation"
+    ],
+    "upgrade": "取代 \"using machines\"：automation 一個名詞就表達到機械自動運作，更學術精準。",
+    "confusable": [
+      {
+        "w": "automobile",
+        "zh": "汽車"
+      },
+      {
+        "w": "automatic",
+        "zh": "自動的（形容詞）"
+      }
+    ]
+  },
+  {
+    "id": "contaminate",
+    "word": "contaminate",
+    "zh": "污染；弄污",
+    "pos": "v.",
+    "topic": "環境",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Factories may ___ the river with harmful chemicals.",
+    "collocations": [
+      "contaminate the water",
+      "contaminate the soil",
+      "heavily contaminate"
+    ],
+    "upgrade": "取代 \"make dirty\"：contaminate 更學術精準，常用於科學與環境議題。",
+    "confusable": [
+      {
+        "w": "pollute",
+        "zh": "污染"
+      },
+      {
+        "w": "contemplate",
+        "zh": "沉思；考慮"
+      }
+    ]
+  },
+  {
+    "id": "digitalise",
+    "word": "digitalise",
+    "zh": "數碼化；數字化",
+    "pos": "v.",
+    "topic": "科技",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Many firms plan to ___ their records to save space.",
+    "collocations": [
+      "digitalise records",
+      "digitalise the process",
+      "fully digitalise"
+    ],
+    "upgrade": "取代 \"turn into computer files\"：digitalise 一個動詞就表達到轉為數碼格式，更簡潔專業。",
+    "confusable": [
+      {
+        "w": "digitise",
+        "zh": "數碼化（技術性）"
+      },
+      {
+        "w": "digital",
+        "zh": "數碼的（形容詞）"
+      }
+    ],
+    "accept": [
+      "digitalize"
+    ]
+  },
+  {
+    "id": "discrimination",
+    "word": "discrimination",
+    "zh": "歧視；不公平對待",
+    "pos": "n.",
+    "topic": "社會",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Laws are needed to stop ___ against minority groups.",
+    "collocations": [
+      "racial discrimination",
+      "face discrimination",
+      "gender discrimination"
+    ],
+    "upgrade": "取代 \"treating people unfairly\"：discrimination 一個名詞就表達到不公平對待，適合社會議題論述。",
+    "confusable": [
+      {
+        "w": "discriminate",
+        "zh": "歧視（動詞）"
+      },
+      {
+        "w": "discriminating",
+        "zh": "有鑑別力的（形容詞）"
+      }
+    ]
+  },
+  {
+    "id": "drought",
+    "word": "drought",
+    "zh": "旱災；乾旱",
+    "pos": "n.",
+    "topic": "環境",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "The prolonged ___ has destroyed most of the crops.",
+    "collocations": [
+      "severe drought",
+      "prolonged drought",
+      "suffer a drought"
+    ],
+    "upgrade": "取代 \"no rain\"：drought 一個名詞就表達到長期乾旱，比 no rain 精準正式。",
+    "confusable": [
+      {
+        "w": "draught",
+        "zh": "氣流；通風"
+      },
+      {
+        "w": "flood",
+        "zh": "洪水"
+      }
+    ]
+  },
+  {
+    "id": "literacy",
+    "word": "literacy",
+    "zh": "讀寫能力；識字率",
+    "pos": "n.",
+    "topic": "教育",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Improving ___ is a key goal of the education reform.",
+    "collocations": [
+      "digital literacy",
+      "improve literacy",
+      "literacy rate"
+    ],
+    "upgrade": "取代 \"ability to read and write\"：literacy 一個名詞就表達到讀寫能力，學術又精簡。",
+    "confusable": [
+      {
+        "w": "literature",
+        "zh": "文學；文獻"
+      },
+      {
+        "w": "literal",
+        "zh": "字面上的（形容詞）"
+      }
+    ]
+  },
+  {
+    "id": "prejudice",
+    "word": "prejudice",
+    "zh": "偏見；成見",
+    "pos": "n.",
+    "topic": "社會",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Education can help reduce ___ against people from other cultures.",
+    "collocations": [
+      "racial prejudice",
+      "overcome prejudice",
+      "deep-rooted prejudice"
+    ],
+    "upgrade": "取代 \"wrong idea about people\"：prejudice 一個名詞就表達到先入為主的成見，更精準。",
+    "confusable": [
+      {
+        "w": "prejudicial",
+        "zh": "有害的（形容詞）"
+      },
+      {
+        "w": "judgment",
+        "zh": "判斷；判決"
+      }
+    ]
+  },
+  {
+    "id": "stimulate",
+    "word": "stimulate",
+    "zh": "刺激；激發（興趣、思考）",
+    "pos": "v.",
+    "topic": "教育",
+    "tier": "standard",
+    "difficulty": 3,
+    "example": "Group discussion can ___ students' interest in the topic.",
+    "collocations": [
+      "stimulate interest",
+      "stimulate discussion",
+      "stimulate thinking"
+    ],
+    "upgrade": "取代 \"make more active\"：stimulate 更精準，強調激發興趣或思考，常用於教育寫作。",
+    "confusable": [
+      {
+        "w": "simulate",
+        "zh": "模擬（動詞）"
+      },
+      {
+        "w": "stimulant",
+        "zh": "興奮劑（名詞）"
+      }
+    ]
+  },
+  {
+    "id": "algorithm",
+    "word": "algorithm",
+    "zh": "演算法；算法",
+    "pos": "n.",
+    "topic": "科技",
+    "tier": "challenge",
+    "difficulty": 4,
+    "example": "The search ___ quietly decides which results appear at the very top of the page.",
+    "collocations": [
+      "search algorithm",
+      "sorting algorithm",
+      "design an algorithm"
+    ],
+    "upgrade": "取代 \"set of steps\"：algorithm 一個字就表達到一套運算步驟，係科技寫作必備嘅精準字。",
+    "confusable": [
+      {
+        "w": "logarithm",
+        "zh": "對數（數學）"
+      },
+      {
+        "w": "rhythm",
+        "zh": "節奏"
+      }
+    ]
+  },
+  {
+    "id": "biodiversity",
+    "word": "biodiversity",
+    "zh": "生物多樣性",
+    "pos": "n.",
+    "topic": "環境",
+    "tier": "challenge",
+    "difficulty": 5,
+    "example": "Protecting the rainforest is vital for maintaining global ___ and the balance of nature.",
+    "collocations": [
+      "preserve biodiversity",
+      "loss of biodiversity",
+      "marine biodiversity"
+    ],
+    "upgrade": "取代 \"many kinds of animals and plants\"：biodiversity 一個字就概括所有物種，學術又精簡，環境題必備。",
+    "confusable": [
+      {
+        "w": "biofuel",
+        "zh": "生物燃料"
+      },
+      {
+        "w": "diverse",
+        "zh": "多樣的（形容詞）"
+      }
+    ]
+  },
+  {
+    "id": "disparity",
+    "word": "disparity",
+    "zh": "差距；懸殊（不公平）",
+    "pos": "n.",
+    "topic": "社會",
+    "tier": "challenge",
+    "difficulty": 5,
+    "example": "The ___ between the rich and the poor keeps widening each year.",
+    "collocations": [
+      "income disparity",
+      "wide disparity",
+      "regional disparity"
+    ],
+    "upgrade": "取代 \"big difference\"：disparity 強調不公平或明顯嘅差距，比 big difference 學術精準。",
+    "confusable": [
+      {
+        "w": "parity",
+        "zh": "均等；平等"
+      },
+      {
+        "w": "discrepancy",
+        "zh": "不一致（名詞）"
+      }
+    ]
+  },
+  {
+    "id": "extracurricular",
+    "word": "extracurricular",
+    "zh": "課外的（活動）",
+    "pos": "adj.",
+    "topic": "教育",
+    "tier": "challenge",
+    "difficulty": 4,
+    "example": "Joining a range of ___ activities helps students develop skills beyond the classroom.",
+    "collocations": [
+      "extracurricular activities",
+      "extracurricular programme",
+      "extracurricular participation"
+    ],
+    "upgrade": "取代 \"after-school\"：extracurricular 更正式完整，泛指課堂以外嘅活動，適合寫作。",
+    "confusable": [
+      {
+        "w": "curricular",
+        "zh": "課程的（形容詞）"
+      },
+      {
+        "w": "curriculum",
+        "zh": "課程（名詞）"
+      }
+    ]
+  },
+  {
+    "id": "prerequisite",
+    "word": "prerequisite",
+    "zh": "先決條件；必備前提",
+    "pos": "n.",
+    "topic": "教育",
+    "tier": "challenge",
+    "difficulty": 5,
+    "example": "A solid foundation in maths is often a ___ for studying advanced physics.",
+    "collocations": [
+      "a prerequisite for",
+      "meet the prerequisite",
+      "essential prerequisite"
+    ],
+    "upgrade": "取代 \"something you must have first\"：prerequisite 一個名詞就表達到必備前提，學術寫作極精準。",
+    "confusable": [
+      {
+        "w": "requisite",
+        "zh": "必需的（形容詞）"
+      },
+      {
+        "w": "perquisite",
+        "zh": "額外津貼"
+      }
+    ]
+  },
+  {
+    "id": "revolutionise",
+    "word": "revolutionise",
+    "zh": "徹底改變；帶來革命性變化",
+    "pos": "v.",
+    "topic": "科技",
+    "tier": "challenge",
+    "difficulty": 4,
+    "example": "The Internet has ___ the way we learn, work and communicate with one another.",
+    "collocations": [
+      "revolutionise the industry",
+      "revolutionise the way we live",
+      "revolutionise education"
+    ],
+    "upgrade": "取代 \"change a lot\"：revolutionise 強調根本而徹底嘅改變，比 change a lot 精準有力。",
+    "confusable": [
+      {
+        "w": "revolutionary",
+        "zh": "革命性的（形容詞）"
+      },
+      {
+        "w": "evolution",
+        "zh": "演變（名詞）"
+      }
+    ],
+    "accept": [
+      "revolutionize"
+    ]
+  }
+]
