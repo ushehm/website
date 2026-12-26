@@ -49,6 +49,7 @@ D:\My website\
 │   ├─ novel\              ← 4 本小說的封面
 │   ├─ payment\            ← 6 種付款方式的收款碼
 │   ├─ comic\              ← 26 張四格漫畫
+│   ├─ games\              ← 本地遊戲封面（3357650／3280350／3751230；Steam 新素材路徑冇舊 CDN 封面時用）
 │   └─ README.txt          ← 圖片放的規則
 ├─ media\
 │   ├─ deepseek-dance.mp4  ← 特別鳴謝播放的影片
@@ -401,9 +402,44 @@ const pct = total ? Math.round(mastered / total * 100) : 0;
 - `validate.mjs example-pack.json --allowed-topics ...` → `PACK_OK`（3 題）；
   負面測試（tier 錯、例句洩露、collocation 唔含答案、confusable 自己、code fence）全部正確報錯 exit 1。
 
+## 主頁遊戲封面修復（v20）
+
+問題：主頁部分遊戲卡只顯示文字名稱，冇封面圖。
+
+**根因**：`script.js` `coverUrl()` 預設砌 Steam 舊 CDN 路徑
+`cdn.cloudflare.steamstatic.com/steam/apps/<appid>/library_600x900.jpg`，失敗退回
+`header.jpg`。但 Steam 對新遊戲改用 hashed `store_item_assets` 路徑，以下三個 appid
+兩個舊路徑都 404（實測）：
+
+| appid | 遊戲 | 位置 | 舊 `library_600x900.jpg` | 舊 `header.jpg` |
+| :-- | :-- | :-- | :-- | :-- |
+| 3357650 | PRAGMATA | 最近在玩 | 404 | 404 |
+| 3280350 | 死亡搁浅2 | 願望清單 | 404 | 404 |
+| 3751230 | 超级枪弹辩驳２×２ | 願望清單 | 404 | 404 |
+
+`coverNode()` 兩次都失敗後加 `.cover--missing` 並只顯示遊戲名 → 睇落就係「圖示未能顯示」。
+
+**修正**：
+
+- `data.js`：三款遊戲各加 `cover: 'images/games/<appid>.webp'`（`coverUrl()` 會直接用它）。
+- 新增 `images/games/`：
+  - `3357650.webp`（PRAGMATA）：官方 `header.jpg` 460×215 → WebP 22 KB（最近在玩係橫卡）。
+  - `3280350.webp`（死亡搁浅2，600×900，23 KB）＋ `3751230.webp`（超级枪弹辩驳２×２，600×900，64 KB）：
+    官方 `capsule_616x353`／`_schinese` 圖；ffmpeg 整 600×900：原圖放大模糊做底、
+    原圖置中、`geq` 羽化上下 70px 邊緣合成，減少上下硬邊。
+- `images/README.txt`、`data.js` 註解、本 README 更新；`tools/perf-budget.mjs` 加 3 張本地封面預算。
+
+**v20 實測**（Electron＋CDP，真瀏覽器＋真網絡，11/11 PASS）：
+- 首頁 9 最愛＋4 最近＋10 全成就＋5 願望＝**28 張卡全部有封面**、`.cover--missing` 0 個；
+- 三款本地封面 src／尺寸正確：PRAGMATA `images/games/3357650.webp` 460×215、死亡搁浅2
+  `3280350.webp` 600×900、超级枪弹辩驳２×２ `3751230.webp` 600×900；
+- 其餘 19 張 Steam CDN 封面 naturalWidth > 0 照常載入；
+- 手機 390px 願望清單 5 張全部載入、無橫向溢出；0 runtime 錯誤；截圖核對最近／願望清單版面。
+- `tools/perf-budget.mjs` → `PERF_BUDGET_OK`。
+
 ## 遊戲封面怎麼來的
 
-不用自己上傳。`script.js` 會用遊戲的 `appid` 自動組出 Steam 官方封面：
+大部分不用自己上傳。`script.js` 會用遊戲的 `appid` 自動組出 Steam 官方封面：
 
 ```
 https://cdn.cloudflare.steamstatic.com/steam/apps/<appid>/library_600x900.jpg
@@ -412,8 +448,22 @@ https://cdn.cloudflare.steamstatic.com/steam/apps/<appid>/library_600x900.jpg
 載入失敗會自動退回橫式 `header.jpg`，再失敗才顯示遊戲名稱（不會出現破圖）。
 想讓某款遊戲用自己的圖，在該行加 `cover: 'images/我的圖.jpg'` 就會蓋過去。
 
-> 註：願望清單裡的《死亡搁浅2》《超级枪弹辩驳２×２》因為尚未發售，
-> Steam 還沒有封面圖，所以會顯示名稱為主的備援樣式，這是正常的。
+**v20 起：Steam 新遊戲改咗素材路徑** — 2026 年起部分遊戲改用 hashed
+`store_item_assets/steam/apps/<appid>/<hash>/…`，舊嘅 `library_600x900.jpg` 同
+`header.jpg` 會直接 404（以前《死亡搁浅2》《超级枪弹辩驳２×２》同 PRAGMATA 就係咁
+顯示成文字佔位，舊註解話「未發售冇封面係正常」已經唔啱）。處理方法：
+
+1. 由 Steam `appdetails`／商店頁拎官方 header 或 `capsule_616x353` 圖；
+2. 轉成 WebP 放入 `images/games/<appid>.webp`：
+   - 橫向卡（最近在玩）用官方 `header.jpg` 460×215 就啱比例（`3357650.webp`，22 KB）；
+   - 直向卡（最愛／全成就／願望清單）整 600×900：官方膠囊圖模糊放大做底，
+     原圖置中再羽化上下邊緣合成（`3280350.webp` 23 KB、`3751230.webp` 64 KB）；
+3. 在 `data.js` 該遊戲加 `cover: 'images/games/<appid>.webp'`。
+
+現時已用本地封面的三款：`PRAGMATA`（最近在玩）、`死亡搁浅2`、`超级枪弹辩驳２×２`
+（願望清單）；其餘 19 張卡繼續用 Steam CDN，全部正常載入。
+日後加新遊戲如果又 404，照上面三步做即可；`images/games/` 嘅 3 張圖已加入
+`tools/perf-budget.mjs` 圖片預算（40／40／80 KB）。
 
 
 ## 更新 Steam 資料

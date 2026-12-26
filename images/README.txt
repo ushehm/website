@@ -36,12 +36,28 @@ banner.jpg            頂部橫幅背景。放進來就會自動使用；沒有�
 
 注意
 ----
-遊戲封面「不需要」放這裡。script.js 會用遊戲的 appid 自動組出
+大部分遊戲封面「不需要」放這裡。script.js 會用遊戲的 appid 自動組出
 Steam 官方封面網址：
 
   https://cdn.cloudflare.steamstatic.com/steam/apps/<appid>/library_600x900.jpg
 
-如果你想讓某款遊戲用自己的圖，在 data.js 的那款遊戲加一行：
+載入失敗會退回 header.jpg，再失敗才顯示遊戲名稱。
+
+⚠️ 2026 年起部分新遊戲改用 Steam hashed store_item_assets，
+   舊嘅 library_600x900.jpg 同 header.jpg 都會 404。呢類遊戲要放本地封面：
+   1. 由 Steam 商店／appdetails 拎官方 header 或 capsule 圖
+   2. 轉成 WebP 放入 images/games/<appid>.webp
+      （縱向卡片用 600×900；橫向「最近在玩」用官方 header 460×215 就夠）
+   3. 在 data.js 該遊戲加一行：cover: 'images/games/<appid>.webp'
+
+   現有本地封面：
+     images/games/3357650.webp  PRAGMATA（最近在玩・橫圖）
+     images/games/3280350.webp  死亡搁浅2（願望清單・600×900 直圖）
+     images/games/3751230.webp  超级枪弹辩驳２×２（願望清單・600×900 直圖）
+
+   兩個直圖係用官方膠囊圖：模糊放大做底，官方圖置中並羽化邊緣合成。
+
+如果你想讓某款遊戲用自己的圖，同樣在 data.js 那款遊戲加：
 
   cover: 'images/我的圖.jpg'
 

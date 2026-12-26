@@ -140,6 +140,10 @@ const SITE_DATA = {
      * ✏️ tags：標籤陣列，想加幾個都行。
      * ✏️ why：一句「為什麼喜歡」，留空字串就不會顯示那一行。
      * ────────────────────────────────────────────────────────────────── */
+    /* ⚠️ 封面：預設用 Steam CDN 嘅 library_600x900.jpg，失敗退回 header.jpg。
+     *   2026 年起部分新遊戲改用 hashed store_item_assets，舊路徑兩個都會 404；
+     *   呢類遊戲請喺 images/games/ 放官方圖，再喺該遊戲加 cover: 'images/games/<appid>.webp'。
+     *   現時已加本地 cover：PRAGMATA（3357650）、死亡搁浅2（3280350）、超级枪弹辩驳２×２（3751230）。 */
     favorites: [
       { appid: 2458530, name: '魔女的夜宴',                          hours: 61.6,  rating: 5, tags: ['柚子社', 'Galgame', '劇情'], why: '' },
       { appid: 730,     name: 'Counter-Strike 2',                    hours: 238.1, rating: 3, tags: ['FPS', '競技', '常駐'],   why: '' },
@@ -160,7 +164,8 @@ const SITE_DATA = {
       { appid: 730,     name: 'Counter-Strike 2',  minutes2Weeks: 371, hoursTotal: 238.1 },
       { appid: 1426210, name: 'It Takes Two',      minutes2Weeks: 100, hoursTotal: 32 },
       { appid: 431960,  name: 'Wallpaper Engine',  minutes2Weeks: 9,   hoursTotal: 6.9 },
-      { appid: 3357650, name: 'PRAGMATA',          minutes2Weeks: 1,   hoursTotal: 9.9 }
+      { appid: 3357650, name: 'PRAGMATA',          minutes2Weeks: 1,   hoursTotal: 9.9,
+        cover: 'images/games/3357650.webp' }   // Steam 新素材路徑冇 library_600x900，用本地官方 header 橫圖
     ],
 
     /* ── 全成就遊戲 ────────────────────────────────────────────────────
@@ -186,8 +191,8 @@ const SITE_DATA = {
      * ────────────────────────────────────────────────────────────────── */
     wishlist: [
       { appid: 1850570, name: "DEATH STRANDING DIRECTOR'S CUT" },
-      { appid: 3280350, name: '死亡搁浅2' },
-      { appid: 3751230, name: '超级枪弹辩驳２×２' },
+      { appid: 3280350, name: '死亡搁浅2', cover: 'images/games/3280350.webp' },
+      { appid: 3751230, name: '超级枪弹辩驳２×２', cover: 'images/games/3751230.webp' },
       { appid: 2981340, name: '缘之空' },
       { appid: 3130110, name: '悠之空' }
     ]

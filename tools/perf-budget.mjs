@@ -45,7 +45,11 @@ const IMAGE_BUDGETS_KB = {
   'images/banner.webp': 60,
   'images/banner.jpg': 120,
   'images/thanks-preview.webp': 65,
-  'images/timetable.webp': 140
+  'images/timetable.webp': 140,
+  /* v20 本地遊戲封面（3 款 Steam 新素材格式冇舊 CDN 封面可以用） */
+  'images/games/3357650.webp': 40,
+  'images/games/3280350.webp': 40,
+  'images/games/3751230.webp': 80
 };
 
 function gzipKB(file) {
