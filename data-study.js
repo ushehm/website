@@ -230,7 +230,7 @@ function buildDseWeeklyItems() {
       pool: [
         /* ── 例行公事（DSE 試題已搬去每週任務做細項）── */
         { id: 'routine-vocab-15', cat: 'routine', text: '背單字 15 分鐘', metric: { q: '今日背咗幾多個生字？', unit: '個', base: 10, per: 2 }, estMin: 15, studyMin: 15 },
-        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯三段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 }, estMin: 15, studyMin: 15 },
+        { id: 'routine-trans-3',  cat: 'routine', text: '翻譯一段英文句子', metric: { q: '今日翻譯咗幾多段？', unit: '段', base: 10, per: 5 }, estMin: 15, studyMin: 15 },
         { id: 'routine-shadow-10', cat: 'routine', text: '跟讀英語 10 分鐘', metric: { q: '今日跟讀咗幾多分鐘？', unit: '分鐘', base: 10, per: 1 }, estMin: 10, studyMin: 10 },
         { id: 'routine-podcast',  cat: 'routine', text: '聽一段英文 Podcast', metric: { q: '今日聽咗幾多分鐘 Podcast？', unit: '分鐘', base: 12, per: 1 }, estMin: 20, studyMin: 20 },
 
