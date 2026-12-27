@@ -2307,9 +2307,24 @@
       const editableCount = accepted.filter(function (id) { return countFor(id) > 0; }).length;
       const lockedCount = accepted.length - editableCount;
       const full = accepted.length >= required;
-      const totalTarget = accepted.reduce(function (sum, id) { return sum + limitFor(id); }, 0) +
+      /* 進度＝今日已賺嘅交付次數（包括已完成後更換走嘅任務）＋現有槽位仲差嘅次數。
+       * 咁樣做完 3 次再更換其他任務，之前嘅交付照樣計入進度，唔會突然清零；
+       * 現有槽位全部做滿（slotDone === slotTarget）先會 100%／全清。 */
+      const acceptedSet = {};
+      accepted.forEach(function (id) { acceptedSet[id] = true; });
+      let bankedDone = 0;
+      const storeSnap = readTaskStore();
+      pool.forEach(function (it) {
+        if (acceptedSet[it.id] || !it || !it.id) return;
+        let n = bountyCountToday(storeSnap, dayKey, it.id);
+        if (!n && rec.done !== undefined && Array.isArray(rec.done) && rec.done.indexOf(it.id) >= 0) n = 1;
+        bankedDone += Math.min(limitOf(it), Math.max(0, n));
+      });
+      const slotTarget = accepted.reduce(function (sum, id) { return sum + limitFor(id); }, 0) +
         Math.max(0, required - accepted.length) * maxTimes;
-      const totalDone = accepted.reduce(function (sum, id) { return sum + countFor(id); }, 0);
+      const slotDone = accepted.reduce(function (sum, id) { return sum + countFor(id); }, 0);
+      const totalTarget = bankedDone + slotTarget;
+      const totalDone = bankedDone + slotDone;
       const allDone = full && accepted.every(function (id) { return countFor(id) >= limitFor(id); });
 
       card.classList.toggle('is-complete', allDone);
@@ -2336,6 +2351,12 @@
           el('div', { class: 'daily__fill', style: 'width:' + pctDone + '%' })
         ])
       ]));
+      if (bankedDone > 0) {
+        card.appendChild(el('p', {
+          class: 'qb-note qb-bounty__banked',
+          text: '🔄 今日已更換走嘅任務完成 ' + bankedDone + ' 次，已照樣計入上面進度（唔會清零）。'
+        }));
+      }
 
       /* ── 懸賞槽位（3 格；未完成 🔒 鎖定，完成後 🔓 可修改；每項最多 maxTimes 次）── */
       const slots = el('div', { class: 'qb-slots' });

@@ -217,10 +217,11 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
 # → PERF_BUDGET_OK — 全部頁面同關鍵圖片都在預算內
 ```
 
-- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 98、study ≤ 86、study-room ≤ 130、custom-task ≤ 84、
+- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 98、study ≤ 86、study-room ≤ 132、custom-task ≤ 84、
   rest ≤ 100、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
   圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB。
-  （custom-task 由 82 調到 84：v21 加可選學習時間 UI＋打卡佇列，實測 82.1 KB → 84 緩衝。）
+  （custom-task 由 82 調到 84：v21 加可選學習時間 UI＋打卡佇列，實測 82.1 KB；
+  study-room 由 130 調到 132：v22 懸賞進度計入已更換任務，實測 130.3 KB。）
 - 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
 - **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`rest`／`workspace`／`customTask`／
   `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；
@@ -1230,8 +1231,11 @@ targetISO: '2027-04-08T00:00:00+08:00'
   槽位自動解鎖為「🔓 可修改 · 已交付 1 / 3 · 可繼續」，掣變「再交付」並出現「🔄 更換」；
   第 2 次重複完成仍保持 🔓 可修改（重複解鎖係 idempotent，唔會再鎖）；第 3 次做滿後顯示
   「🔓 可修改 · 已完成 3 / 3」＋「✅ 已完成 3 / 3」，冇再交付但仍有「🔄 更換」可以換其他任務。
-  頂部進度條同標題統計現有槽位總交付次數（3 格 × 3 次 = `N / 9`）；3 格各做滿 3 次先算「全清」
-  （`今日 3 個懸賞 ×3 全清！`）。每次交付都要重新填數字＋復盤／截圖，獨立 proofKey
+  頂部進度條顯示今日已交付次數／目標：目標＝現有槽位（3 格 × 3 次）＋今日已完成後更換走嘅任務
+  所賺嘅次數（banked）。未更換過時就係 `N / 9`；例如做完 A 3 次（`3 / 9`）再更換成 B，
+  進度保持 `3 / 12`（唔會清零，進度條下面有註明「已更換走嘅任務完成 3 次」）；現有 3 格
+  各做滿 3 次先會 `100%` 同「全清」（`今日 3 個懸賞 ×3 全清！`，共 N 次交付包含 banked）。
+  每次交付都要重新填數字＋復盤／截圖，獨立 proofKey
   （第 1 次 `bounty:日:id`，第 2／3 次加 `#2`／`#3`），XP 同 Study Room 時數逐次累加；
   `done` 只記 id 一次（連續紀錄、終極任務「每日懸賞」里程碑唔會重複計），更換槽位後都永久保留。
 - **懸賞槽位解鎖機制（v10）**：
@@ -1242,7 +1246,20 @@ targetISO: '2027-04-08T00:00:00+08:00'
   - 更換只准換入存在、未喺其他槽位、今日未做滿 `maxCompletions` 嘅任務；每次更換都由
     最新 store 重新驗證（同步／並發修改後舊視窗會拒絕並提示「任務未完成，槽位保持鎖定」）。
   - 更換保留舊任務今日嘅 done／repeats／proof／XP；`accepted`／`manual` 鏡像即時由
-    `slots` 重新生成。
+    `slots` 重新生成。舊任務已賺嘅交付次數亦會繼續計入每日懸賞進度（見下面 v22）。
+- **更換槽位唔會清零進度（v22 修正，2026-12-27）**：以前頂部每日懸賞進度只加總
+  「現有槽位」嘅交付次數，做完 3 次再更換其他任務，舊任務嘅 3 次唔再計 → 進度突然跌返 0。
+  而家 `totalDone = bankedDone + slotDone`、`totalTarget = bankedDone + slotTarget`：
+  `bankedDone` 係今日已唔喺槽位（已更換走）嘅懸賞喺 `repeats`／`done` 嘅交付次數（按各自
+  `maxCompletions` 截頂），`slotDone`／`slotTarget` 係現有槽位嘅已交付／上限（3 格 × 3 次）。
+  效果：做完 3 次（`3 / 9`）更換後變 `3 / 12`、再交付新任務 1 次 `4 / 12`；現有 3 格做滿
+  3 次先會 `13 / 13`（100%）同觸發全清；`bankedDone > 0` 時進度條下面顯示
+  「🔄 今日已更換走嘅任務完成 N 次，已照樣計入上面進度（唔會清零）。」；
+  `done`／`repeats`／`proofs`／XP 照舊永久保留。
+  實測（Electron＋CDP，mock Worker，`ui-test.mjs`，23／23 PASS）：真實交付視窗做滿 A 3 次
+  （1/9 → 2/9 → 3/9）→ 更換成 Podcast（`3 / 12`，註明 3 次）→ 交付 1 次（`4 / 12`）→
+  再更換（`4 / 13`，註明 4 次）→ 現有 3 格各做滿 3 次 → `13 / 13`（100%、全清、
+  「共 13 次交付」、XP 169）；手機 390px 無溢出；0 runtime／console 錯誤；截圖核對。
 - **進度條動態變色（v16）**：所有任務進度條（每日懸賞／支線／每週／終極任務／DSE 里程碑／詳情視窗／
   主線小進度條）跟完成度由 **0% 暖紅 → 50% 琥珀黃 → 100% 翠綠**：`progressHue(pct) = round(pct × 1.2)`
   寫入進度條容器 `--hue`，CSS 用 `hsla(var(--hue) …)` 砌 fill 漸層、外發光同百分比文字顏色；

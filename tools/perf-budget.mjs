@@ -27,7 +27,7 @@ const VERBOSE = process.argv.includes('--verbose');
 const PAGE_BUDGETS_KB = {
   'index.html': 98,
   'study.html': 86,
-  'study-room.html': 130,
+  'study-room.html': 132, /* v22 每日懸賞進度計入已更換任務（+約 0.4 KB gz） */
   'custom-task.html': 84, /* v21 加可選學習時間 UI 同打卡佇列（+約 1.5 KB gz） */
   'rest.html': 100,
   'workspace.html': 93,
