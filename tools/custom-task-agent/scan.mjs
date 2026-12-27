@@ -76,7 +76,7 @@ if (!MOCK && !VISION_KEY) {
   process.exit(2);
 }
 
-const SYSTEM_PROMPT = `你係一個「自訂任務」相片紀錄員。用戶會上傳相片，並可能附上一段可選嘅打字說明（note）；說明可以留空。
+const SYSTEM_PROMPT = `你係一個「自訂任務」相片紀錄員。用戶會上傳相片，並可能附上一段可選嘅打字說明（note）同可選嘅學習時間（studyMinutes，分鐘）；兩樣都可以冇。
 請睇相片，判斷用戶喺呢張相入面實際做咗咩工作／行為（例如：溫習、做練習、寫程式、做運動、煮飯、打機、整理、閱讀、繪畫、外出等）。
 規則：
 - 如果用戶有提供說明，要一併參考（說明係用戶自己講嘅，但相片先係主要證據；兩者有出入就照相片講）。
@@ -129,10 +129,11 @@ function normalize(result) {
   return { text, tags, activity: activity || null, confidence };
 }
 
-async function callVision(jpegBuf, note) {
+async function callVision(jpegBuf, note, studyMinutes) {
   const dataUrl = 'data:image/jpeg;base64,' + jpegBuf.toString('base64');
   const userText = '請睇呢張相，判斷我今次做咗咩，並按指定 JSON 格式輸出紀錄。' +
-    (note ? '\n用戶附上嘅可選說明：' + note : '');
+    (note ? '\n用戶附上嘅可選說明：' + note : '') +
+    (studyMinutes > 0 ? '\n用戶填嘅可選學習時間：' + studyMinutes + ' 分鐘（只作參考，唔使寫入 text）' : '');
   const body = {
     model: VISION_MODEL,
     temperature: 0.2,
@@ -207,7 +208,7 @@ async function main() {
         result = { text: '【Mock 掃描測試】相片顯示一個純色測試畫面，用嚟驗證上傳、辨識同紀錄流程。', tags: ['測試'], activity: '測試', confidence: 0.1 };
         rawContent = JSON.stringify(result);
       } else {
-        const v = await callVision(img.buf, it.note || '');
+        const v = await callVision(img.buf, it.note || '', Number(it.studyMinutes) || 0);
         result = v.parsed; rawContent = v.rawContent;
       }
       if (!result.text) throw new Error('模型輸出冇文字');

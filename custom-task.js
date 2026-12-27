@@ -9,6 +9,10 @@
  *    4. 文字紀錄時間線（GET /records、DELETE /records?id=）
  *  唯一文字輸入係可選「打字說明」textarea（#ct-note，≤200 字，留空照上傳）；
  *  有寫就加 header X-Proof-Note（URL-encoded）畀 Worker 存喺相片 metadata。
+ *  可選「學習時間」（#ct-minutes，1–600 分鐘，留空照上傳）：有填就加 header
+ *  X-Proof-Study-Minutes，成功上傳後同步加一條 Study Room 打卡紀錄
+ *  （ciallo:studyRoom:v1，subject「自訂任務」、source「custom」、refId「ct:<proofId>」；
+ *   經 /data GET→追加→PUT；失敗入 ciallo:customStudyPending 佇列，focus／載入時重試）。
  *  所有文字用 textContent 插入，唔用 innerHTML 塞紀錄內容。
  * ========================================================================== */
 (function () {
@@ -24,6 +28,11 @@
   const MAX_SIDE = 1600;                  /* 壓縮後最長邊 */
   const PENDING_SHOW = 8;                 /* 待辨識清單最多顯示幾行 */
   const MAX_NOTE = 200;                   /* 可選打字說明上限（Worker 亦會再截） */
+  const MAX_STUDY_MIN = 600;              /* 可選學習時間上限（分鐘；Worker 同樣 1–600） */
+  const QUICK_MINUTES = [15, 30, 45, 60, 90];
+  const STUDY_LOG_KEY = 'ciallo:studyRoom:v1';        /* 同 study-room.js 共用嘅打卡快取 */
+  const STUDY_QUEUE_KEY = 'ciallo:customStudyPending'; /* 未成功寫入打卡嘅學習時間佇列 */
+  const STUDY_SUBJECT = '自訂任務';
 
   const root = document.getElementById('custom-task-app');
   if (!root) return;
@@ -189,11 +198,12 @@
     return '處理相片失敗，請再試。';
   }
 
-  async function uploadProof(blob, note) {
+  async function uploadProof(blob, note, minutes) {
     const token = getToken();
     if (!token) return { ok: false, auth: true, error: '請先去 Study Room 登入同步，返嚟再上載。' };
     const headers = { 'Content-Type': 'image/jpeg', 'Authorization': 'Bearer ' + token };
     if (note) headers['X-Proof-Note'] = encodeURIComponent(note);
+    if (minutes > 0) headers['X-Proof-Study-Minutes'] = String(minutes);
     let res;
     try {
       res = await fetch(API + '/proofs/upload', {
@@ -255,6 +265,60 @@
     ]),
     noteInput
   ]));
+
+  /* 可選學習時間（分鐘）：可以留空；有填先計入 Study Room 打卡學習時數 */
+  const minInput = el('input', {
+    class: 'ct-min__input', id: 'ct-minutes', type: 'text', inputmode: 'numeric',
+    pattern: '[0-9]*', maxlength: '3', autocomplete: 'off', placeholder: '例如 30',
+    'aria-label': '可選學習時間（分鐘）'
+  });
+  const minChips = [];
+  const minChipBox = el('div', { class: 'ct-quick', role: 'group', 'aria-label': '快速填學習時間（分鐘）' });
+  QUICK_MINUTES.forEach(function (n) {
+    const chip = el('button', {
+      type: 'button', class: 'ct-quick__chip', dataset: { min: String(n) },
+      'aria-pressed': 'false', text: n + ' 分鐘'
+    });
+    chip.addEventListener('click', function () {
+      setStudyMinutes(minInput.value.trim() === String(n) ? '' : String(n));
+    });
+    minChips.push(chip);
+    minChipBox.appendChild(chip);
+  });
+  minInput.addEventListener('input', function () {
+    const clean = minInput.value.replace(/\D+/g, '').slice(0, 3);
+    if (clean !== minInput.value) minInput.value = clean;
+    syncMinChips();
+  });
+  uploadCard.appendChild(el('div', { class: 'ct-min' }, [
+    el('div', { class: 'ct-note__head' }, [
+      el('label', { class: 'ct-note__label', 'for': 'ct-minutes', text: '學習時間（可選）' }),
+      el('span', { class: 'ct-min__unit', text: '分鐘 · 1–600' })
+    ]),
+    el('div', { class: 'ct-min__row' }, [minInput, minChipBox]),
+    el('p', { class: 'ct-min__hint', text: '可選：填咗會計入 Study Room 打卡學習時間（科目「自訂任務」）；留空都得，唔會影響上傳。' })
+  ]));
+
+  function syncMinChips() {
+    const v = minInput.value.trim();
+    minChips.forEach(function (c) {
+      const on = v !== '' && c.dataset.min === v;
+      c.classList.toggle('is-on', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function setStudyMinutes(v) {
+    minInput.value = v == null ? '' : String(v);
+    syncMinChips();
+  }
+  function readStudyMinutes() {
+    const raw = minInput.value.trim();
+    if (!raw) return { minutes: 0, error: '' };
+    if (!/^\d+$/.test(raw)) return { minutes: 0, error: 'bad' };
+    const n = parseInt(raw, 10);
+    if (!(n >= 1 && n <= MAX_STUDY_MIN)) return { minutes: 0, error: 'range' };
+    return { minutes: n, error: '' };
+  }
 
   const camInput = el('input', { type: 'file', accept: 'image/*', capture: 'environment', class: 'ct-file', id: 'ct-cam-input', tabindex: '-1', 'aria-hidden': 'true' });
   const pickInput = el('input', { type: 'file', accept: 'image/*', class: 'ct-file', id: 'ct-pick-input', tabindex: '-1', 'aria-hidden': 'true' });
@@ -406,6 +470,12 @@
       setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。');
       return;
     }
+    const minRead = readStudyMinutes();
+    if (minRead.error) {
+      setStatus('err', '學習時間要係 1–600 分鐘嘅整數，或者留空（可選）。');
+      return;
+    }
+    const minutes = minRead.minutes;
     if (file.type && !/^image\//i.test(file.type)) {
       setStatus('err', friendlyError({ message: 'type' }));
       return;
@@ -425,18 +495,32 @@
       try {
         const out = await compressImage(file);
         if (seq !== uploadSeq) return;
-        previewMeta.textContent = '壓縮後：' + out.width + '×' + out.height + ' · ' + fmtSize(out.blob.size) + ' · JPEG' + (note ? ' · 附說明' : '');
+        previewMeta.textContent = '壓縮後：' + out.width + '×' + out.height + ' · ' + fmtSize(out.blob.size) + ' · JPEG' +
+          (note ? ' · 附說明' : '') + (minutes ? ' · 學習 ' + minutes + ' 分鐘' : '');
         setStatus('busy', '上傳緊相片…');
-        const r = await uploadProof(out.blob, note);
+        const r = await uploadProof(out.blob, note, minutes);
         if (seq !== uploadSeq) return;
         if (!r.ok) {
           if (r.auth) { authError = true; renderAuth(); loadPending(); loadRecords(); }
           setStatus('err', r.error || '上傳失敗，請再試。');
           return;
         }
-        setStatus('ok', '已上傳' + (note ? '（已附上打字說明）' : '') + '！AI 會自動辨識，之後喺下面「文字紀錄」睇到結果。');
+        const extras = [];
+        if (note) extras.push('已附上打字說明');
+        if (minutes) extras.push('學習 ' + minutes + ' 分鐘');
+        let okMsg = '已上傳' + (extras.length ? '（' + extras.join('、') + '）' : '') +
+          '！AI 會自動辨識，之後喺下面「文字紀錄」睇到結果。';
         noteInput.value = '';
         noteCount.textContent = '0 / ' + MAX_NOTE;
+        setStudyMinutes('');
+        if (minutes) {
+          queueStudyCredit(r.data && r.data.id, minutes, note);
+          const cr = await flushStudyCredits();
+          okMsg += (cr && cr.ok)
+            ? ' 已計入今日打卡學習時間 ' + minutes + ' 分鐘。'
+            : ' 學習時間已排隊，連線後會自動補記入打卡。';
+        }
+        setStatus('ok', okMsg);
         await Promise.all([loadPending(), loadRecords()]);
         setTimeout(function () {
           if (seq === uploadSeq && !uploading) clearPreview();
@@ -484,10 +568,12 @@
     const ul = el('ul', { class: 'ct-pendlist' });
     items.slice(0, PENDING_SHOW).forEach(function (it) {
       const when = hkDateTime(it.uploadedAt || it.uploaded);
+      const rowMin = Number(it.studyMinutes) || 0;
       const row = el('li', { class: 'ct-pendrow' }, [
         el('span', { class: 'ct-pendrow__dot', 'aria-hidden': 'true', text: '📷' }),
         el('span', { class: 'ct-pendrow__time', text: when || '剛剛上載' }),
         el('span', { class: 'ct-pendrow__size', text: fmtSize(it.size) }),
+        rowMin > 0 ? el('span', { class: 'ct-pendrow__min', text: '⏱ ' + rowMin + ' 分鐘' }) : null,
         el('span', { class: 'ct-pendrow__state', text: '等 AI 辨識' })
       ]);
       const rowNote = typeof it.note === 'string' ? it.note.trim() : '';
@@ -508,8 +594,10 @@
       type: 'button', class: 'ct-btn ct-btn--sm ct-btn--danger ct-rec__del',
       text: '🗑 刪除', 'aria-label': '刪除呢條文字紀錄'
     });
+    const recMin = Number(rec.studyMinutes) || 0;
     const head = el('div', { class: 'ct-rec__head' }, [
       el('span', { class: 'ct-rec__time', text: recDateTime(rec) || '時間不詳' }),
+      recMin > 0 ? el('span', { class: 'ct-chip ct-chip--min', text: '⏱ ' + recMin + ' 分鐘' }) : null,
       rec.activity ? el('span', { class: 'ct-chip ct-chip--act', text: rec.activity }) : null,
       rec.model ? el('span', { class: 'ct-chip', text: rec.model }) : null,
       (typeof rec.confidence === 'number') ? el('span', { class: 'ct-chip', text: '信心 ' + Math.round(rec.confidence * 100) + '%' }) : null,
@@ -589,6 +677,118 @@
     recordsBody.appendChild(ul);
   }
 
+  /* ── 自訂任務學習時間 → Study Room 打卡紀錄（ciallo:studyRoom:v1）──────
+   *  上傳成功（有填分鐘）→ 入佇列 ciallo:customStudyPending →
+   *  GET /data 拎最新 logs → 追加 { ts, subject:'自訂任務', ms, label,
+   *  source:'custom', refId:'ct:<proofId>' }（refId 去重，重試冪等）→
+   *  寫本機快取 → PUT /data。連唔到／401／失敗：保留佇列，
+   *  下次載入或者 focus 再試。
+   * ──────────────────────────────────────────────────────────────────── */
+  function readJsonArray(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function readStudyQueue() {
+    return readJsonArray(STUDY_QUEUE_KEY).filter(function (it) {
+      return it && typeof it === 'object' && typeof it.id === 'string' && it.id &&
+        Number(it.minutes) > 0;
+    });
+  }
+  function writeStudyQueue(q) {
+    try { localStorage.setItem(STUDY_QUEUE_KEY, JSON.stringify(q || [])); } catch (e) { /* 忽略 */ }
+  }
+  function writeStudyLogLocal(logs) {
+    try { localStorage.setItem(STUDY_LOG_KEY, JSON.stringify(logs)); } catch (e) { /* 忽略 */ }
+  }
+  function queueStudyCredit(id, minutes, label) {
+    if (!id || !(minutes > 0)) return;
+    const q = readStudyQueue();
+    if (q.some(function (it) { return it.id === id; })) return;
+    q.push({
+      id: String(id), ts: Date.now(), minutes: Math.min(MAX_STUDY_MIN, Math.round(minutes)),
+      label: String(label || '').trim().slice(0, 60)
+    });
+    writeStudyQueue(q);
+  }
+
+  async function flushStudyBatch(queue, token) {
+    let res;
+    try {
+      res = await fetch(API + '/data', { headers: { Authorization: 'Bearer ' + token } });
+    } catch (e) {
+      return { ok: false, network: true };
+    }
+    if (res.status === 401) return { ok: false, auth: true };
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* 忽略 */ }
+    if (!res.ok || !data || !Array.isArray(data.logs)) return { ok: false, error: 'HTTP ' + res.status };
+    const logs = data.logs.slice();
+    let added = false;
+    queue.forEach(function (it) {
+      const refId = 'ct:' + it.id;
+      if (logs.some(function (x) { return x && x.refId === refId; })) return;
+      logs.push({
+        ts: Number(it.ts) || Date.now(),
+        subject: STUDY_SUBJECT,
+        ms: Math.round(it.minutes * 60000),
+        label: typeof it.label === 'string' ? it.label.slice(0, 60) : '',
+        source: 'custom',
+        refId: refId
+      });
+      added = true;
+    });
+    if (added) {
+      let put;
+      try {
+        put = await fetch(API + '/data', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+          body: JSON.stringify({ logs: logs })
+        });
+      } catch (e) {
+        return { ok: false, network: true };
+      }
+      if (put.status === 401) return { ok: false, auth: true };
+      if (!put.ok) return { ok: false, error: 'HTTP ' + put.status };
+    }
+    writeStudyLogLocal(logs);
+    try { document.dispatchEvent(new CustomEvent('ciallo:studylog-updated', { detail: { logs: logs } })); } catch (e) { /* 忽略 */ }
+    return { ok: true, added: added };
+  }
+
+  let studyFlushInFlight = null;
+  function flushStudyCredits() {
+    if (studyFlushInFlight) return studyFlushInFlight;
+    const p = (async function () {
+      await Promise.resolve(); /* 等 studyFlushInFlight 賦值之後先開始 */
+      try {
+        for (let round = 0; round < 5; round++) {
+          const queue = readStudyQueue();
+          if (!queue.length) return { ok: true, pending: 0 };
+          const token = getToken();
+          if (!token) return { ok: false, auth: true, pending: queue.length };
+          const batchIds = {};
+          queue.forEach(function (it) { batchIds[it.id] = true; });
+          const r = await flushStudyBatch(queue, token);
+          if (!r.ok) return { ok: false, auth: !!r.auth, network: !!r.network, pending: readStudyQueue().length };
+          const rest = readStudyQueue().filter(function (it) { return !batchIds[it.id]; });
+          writeStudyQueue(rest);
+          if (!rest.length) return { ok: true, pending: 0 };
+        }
+        return { ok: true, pending: readStudyQueue().length };
+      } catch (e) {
+        return { ok: false, pending: readStudyQueue().length };
+      } finally {
+        if (studyFlushInFlight === p) studyFlushInFlight = null;
+      }
+    })();
+    studyFlushInFlight = p;
+    return p;
+  }
+
   /* ── 事件綁定 ─────────────────────────────────────────────────────────── */
   cameraBtn.addEventListener('click', function () {
     if (!canUpload()) { setStatus('err', authError ? '登入已過期，請去 Study Room 重新登入。' : '請先去 Study Room 登入同步，返嚟再上載。'); return; }
@@ -646,6 +846,7 @@
     }
     loadPending();
     loadRecords();
+    flushStudyCredits(); /* 之前未成功寫入打卡嘅學習時間：重試 */
   }
 
   function scheduleRefresh() {
@@ -664,4 +865,5 @@
   renderAuth();
   loadPending();
   loadRecords();
+  if (canUpload()) flushStudyCredits();
 })();

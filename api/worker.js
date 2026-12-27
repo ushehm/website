@@ -10,6 +10,7 @@
  *    GET  /media/<album>/<file>        → 公開音樂／歌詞（支援 Range）
  *  自訂任務（相片憑證 + AI 文字紀錄）：
  *    POST   /proofs/upload    raw JPEG body        → 存入 temp-proofs/（≤2MB）
+ *           可選 header：X-Proof-Note（打字說明）、X-Proof-Study-Minutes（學習時間，分鐘）
  *    GET    /proofs/pending                        → 未辨識相片清單
  *    GET    /proofs/image?key=temp-proofs/...      → 取相片 bytes
  *    POST   /proofs/recognize { proofKey, text, tags?, activity?, confidence?, model? }
@@ -47,6 +48,15 @@ const PROOF_PREFIX = 'temp-proofs/';
 const RECORD_PREFIX = 'records/';
 const MAX_PROOF_BYTES = 2 * 1024 * 1024;
 const MAX_PROOF_NOTE = 200; /* 可選打字說明（header X-Proof-Note，URL-encoded） */
+const MAX_PROOF_STUDY_MINUTES = 600; /* 可選學習時間（header X-Proof-Study-Minutes，1–600 分鐘） */
+
+/* 學習時間：只接受 1–600 整數（字串或 number 都得）；唔合格當冇填，唔會令上傳失敗 */
+function parseStudyMinutes(v) {
+  const s = String(v === null || v === undefined ? '' : v).trim();
+  if (!/^\d{1,4}$/.test(s)) return 0;
+  const n = parseInt(s, 10);
+  return (n >= 1 && n <= MAX_PROOF_STUDY_MINUTES) ? n : 0;
+}
 
 /* 香港時間拆件（只用日期／時間字串，唔受伺服器時區影響） */
 function hkParts(ts) {
@@ -134,19 +144,23 @@ async function handleProofUpload(request, env, cors) {
     catch (e) { note = cleanText(rawNote, MAX_PROOF_NOTE); }
   }
 
+  /* 可選學習時間：header X-Proof-Study-Minutes 傳 1–600 分鐘整數；唔合格當冇填 */
+  const studyMinutes = parseStudyMinutes(request.headers.get('X-Proof-Study-Minutes'));
+
   const now = Date.now();
   const hk = hkParts(now);
   const proofId = 'p' + now.toString(36) + randomHex(3);
   const key = PROOF_PREFIX + hk.date + '/' + hk.hm + '-' + proofId + '.jpg';
   const meta = { proofId: proofId, uploadedAt: new Date(now).toISOString(), date: hk.date };
   if (note) meta.note = note;
+  if (studyMinutes) meta.studyMinutes = String(studyMinutes);
   await env.STUDY_DATA.put(key, buf, {
     httpMetadata: { contentType: 'image/jpeg', cacheControl: 'no-store' },
     customMetadata: meta
   });
   return json({
     ok: true, id: proofId, key: key, date: hk.date, at: new Date(now).toISOString(), size: buf.byteLength,
-    note: note || null
+    note: note || null, studyMinutes: studyMinutes || null
   }, 201, cors);
 }
 
@@ -164,7 +178,8 @@ async function handleProofPending(env, cors, url) {
       uploaded: o.uploaded ? o.uploaded.toISOString() : null,
       uploadedAt: meta.uploadedAt || null,
       date: meta.date || null,
-      note: meta.note || ''
+      note: meta.note || '',
+      studyMinutes: parseStudyMinutes(meta.studyMinutes) || 0
     };
   });
   return json({ ok: true, count: items.length, total: objs.length, items: items }, 200, cors);
@@ -241,6 +256,7 @@ async function handleProofRecognize(request, env, cors) {
     confidence: confidence,
     model: model,
     userNote: cleanText(meta.note, MAX_PROOF_NOTE) || null,
+    studyMinutes: parseStudyMinutes(meta.studyMinutes) || null,
     proofKey: proofKey,
     proof: {
       size: head.size,
@@ -490,7 +506,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': allowOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Token, X-Proof-Note',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Token, X-Proof-Note, X-Proof-Study-Minutes',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };

@@ -31,7 +31,7 @@
 ## 2. 架構
 
 ```
-[上傳頁 custom-task.html]  極簡：揀／影相（可選打字說明 X-Proof-Note）→ 前端 canvas 壓縮 JPEG → POST /proofs/upload
+[上傳頁 custom-task.html]  極簡：揀／影相（可選打字說明 X-Proof-Note、可選學習時間 X-Proof-Study-Minutes）→ 前端 canvas 壓縮 JPEG → POST /proofs/upload
         │  Authorization: Bearer <StudySync token>
         ▼
 study-room-sync Worker ← api/worker.js（已部署）
@@ -61,10 +61,10 @@ Base URL：`https://study-room-sync.ciall0.workers.dev`
 
 | Method | Path | Auth | 說明 |
 | :-- | :-- | :-- | :-- |
-| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）。回傳 `201 { ok, id, key, date, at, size, note }` |
-| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note }] }`（`note` 係用戶可選打字說明，冇就 `''`） |
+| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）同 `X-Proof-Study-Minutes`（可選學習時間，1–600 分鐘整數，存入 `customMetadata.studyMinutes`；唔合格／超出範圍當冇填，唔會令上傳失敗）。回傳 `201 { ok, id, key, date, at, size, note, studyMinutes }`（冇填就 `null`） |
+| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note, studyMinutes }] }`（`note` 係用戶可選打字說明，冇就 `''`；`studyMinutes` 冇就 `0`） |
 | GET | `/proofs/image?key=<temp-proofs/...>` | 兩者皆可 | 取相片 bytes（`image/jpeg`，`Cache-Control: no-store`） |
-| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`，冇就 null）→ **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
+| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`、studyMinutes 寫成 `studyMinutes`，冇就 null）→ **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
 | GET | `/records?limit=100&date=YYYY-MM-DD` | 兩者皆可 | 文字紀錄，新至舊。`{ ok, count, records:[{...,"key":"records/..."}] }`（最多 500 條） |
 | DELETE | `/records?id=<recordId>` | 兩者皆可 | 刪除一條紀錄（recordId = record.id = proofId） |
 
@@ -105,6 +105,7 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
   "confidence": 0.85,
   "model": "hy4",
   "userNote": "今日做咗數學練習第 3 課（可選打字說明；冇就 null）",
+  "studyMinutes": 30,
   "proofKey": "temp-proofs/2026-12-22/221708-pmxysfgw2ecb837.jpg",
   "proof": { "size": 241, "uploadedAt": "2026-12-22T14:17:08.162Z", "date": "2026-12-22" },
   "imageDeletedAt": "2026-12-22T14:17:30.000Z"
@@ -113,6 +114,7 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
 
 - `text` 上限 4000 字（前端／Agent 應寫 30–120 字）。
 - `tags` 最多 10 個（每個 ≤ 24 字）；`activity` ≤ 40 字；`confidence` 0–1。
+- `studyMinutes` 係用戶上傳時可選填嘅學習時間（1–600 分鐘；冇填就 `null`）。上傳頁會喺成功上傳後即時將佢寫入 Study Room 打卡紀錄（`subject: "自訂任務"`、`source: "custom"`、`refId: "ct:<proofId>"`），AI／Agent 唔使處理。
 
 ---
 
@@ -121,8 +123,8 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
 | 檔案 | 用途 |
 | :-- | :-- |
 | `smoke-test.mjs` | 端到端驗證 API：上傳 → pending → 取圖 → 提交 → 相片刪除 → 讀紀錄 → 重試冪等 → 刪紀錄 → 確認 Agent token 唔可以讀 `/data`。**已跑過全 PASS** |
-| `scan.mjs` | 模式 B：一次過掃 pending、call OpenAI 兼容看圖模型、寫紀錄、刪相（會把 `pending[].note` 可選說明加入 prompt）。支援 `--limit N`、`--dry-run`（只辨識唔提交）、`--mock`（假文字測試 pipeline） |
-| `pull.mjs` | 模式 A 第一步：清空 `.work/inbox/`，下載 pending 相片，寫 `.work/manifest.json`（`id`、`key`、`note` 可選說明、本機路徑） |
+| `scan.mjs` | 模式 B：一次過掃 pending、call OpenAI 兼容看圖模型、寫紀錄、刪相（會把 `pending[].note` 可選說明加入 prompt；`pending[].studyMinutes` 只作參考提示，唔使寫入 text）。支援 `--limit N`、`--dry-run`（只辨識唔提交）、`--mock`（假文字測試 pipeline） |
+| `pull.mjs` | 模式 A 第一步：清空 `.work/inbox/`，下載 pending 相片，寫 `.work/manifest.json`（`id`、`key`、`note` 可選說明、`studyMinutes` 可選學習分鐘、本機路徑） |
 | `submit.mjs` | 模式 A 第二步：用 `--file results.json` 批量提交，或 `--id ... --text ...` 單張提交；成功後刪本機暫存相 |
 | `.env.example` | 設定範本（`VISION_API_KEY`、`VISION_API_BASE`、`VISION_MODEL=hy4`、`SCAN_LIMIT` 等） |
 | `.env` | 本機實際設定（已 gitignore；`VISION_API_KEY` 留空，等用家填） |

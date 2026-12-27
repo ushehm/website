@@ -217,9 +217,10 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
 # → PERF_BUDGET_OK — 全部頁面同關鍵圖片都在預算內
 ```
 
-- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 98、study ≤ 86、study-room ≤ 130、custom-task ≤ 82、
+- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 98、study ≤ 86、study-room ≤ 130、custom-task ≤ 84、
   rest ≤ 100、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
   圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB。
+  （custom-task 由 82 調到 84：v21 加可選學習時間 UI＋打卡佇列，實測 82.1 KB → 84 緩衝。）
 - 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
 - **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`rest`／`workspace`／`customTask`／
   `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；
@@ -1058,9 +1059,11 @@ targetISO: '2027-04-08T00:00:00+08:00'
   日子一律用**香港自然日**（同打卡 `hkDayKey` 一致；任務每日 5 點換日只影響任務計數）：
   - **摘要四格**：總時長、節數、科目數、學習時段（第一節開始至最後一節結束，香港時間）；
   - **⏱ 計時明細**：科目時間分佈（每科分鐘＋百分比，固定科目配色）＋逐節時間線
-    （開始–結束時間、科目、時長、來源標籤：手動計時／`任務 · 任務名`）。每節右邊 **✕ 可單條刪除**
+    （開始–結束時間、科目、時長、來源標籤：手動計時／`任務 · 任務名`／
+    `自訂任務 · 說明`（自訂任務學習時間，`source: 'custom'`，紫色左邊線））。每節右邊 **✕ 可單條刪除**
     （有確認對話，寫明時段／科目／時長；刪除即時更新摘要、列表、統計並 `PUT /data`）；
     任務來源嘅紀錄會額外提示「只會扣返溫習時數，唔會影響任務 XP 或完成狀態」；
+    自訂任務來源就提示「刪除只會扣返溫習時數，唔會影響自訂任務文字紀錄」；
   - **📜 當日完成任務**：由任務欄 `localStorage['ciallo:tasks:v2'].proofs` 按 `proof.at`
     嘅香港日期歸類（唔使額外儲存）。每項顯示時間、任務名、類別（每日懸賞 · 分類／支線委託 · 生活習慣／每週任務）、
     第幾次（`#2`…）、上報指標（例如 `20 個`、`600 字`）、XP、支線金幣、一句話復盤備註
@@ -1069,7 +1072,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
   - **📷 自訂任務文字紀錄**：登入後由 `sync-client.js` 新增嘅 `StudySync.fetchRecords(date)`
     呼叫 Worker `GET /records?limit=500&date=YYYY-MM-DD`，按日列出當日 AI 辨識紀錄：
     時間、活動（activity）、#tags、你嘅說明（userNote）、AI 文字（超過 220 字預設摺 4 行，
-    可「展開全文／收起」）。未登入顯示「登入同步後…」提示；載入失敗有錯誤＋「重試」；
+    可「展開全文／收起」）；有 `studyMinutes` 嘅紀錄會多個「⏱ N 分鐘」chip。未登入顯示「登入同步後…」提示；載入失敗有錯誤＋「重試」；
     結果按日快取，切返分頁時背景更新（保留舊資料直到有新結果），登出即刻收起。
 - **🗂 每日列表**：列出有計時紀錄**或者**任務交付嘅日子（新至舊；最多 30 行，多過就有
   「顯示更多日子」）。每行：日期／星期、今日／昨日／前天標籤、科目 chips（最多 3 個＋`+N`）、
@@ -2073,7 +2076,7 @@ node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科�
 `english/progress.json`，**電腦同 iPad 同步**。Worker 有 `/store` 端點，
 用白名單 key 限制，防止路徑遍歷。
 
-## 自訂任務（相片憑證 + AI 文字紀錄）— 環境＋可選打字說明上傳頁已完成
+## 自訂任務（相片憑證 + AI 文字紀錄）— 環境＋可選打字說明／學習時間上傳頁已完成
 
 目標：一個**極簡上傳頁**——用戶上傳／影一張相做完成憑證；可以揀**打幾句說明（可選，唔打都得）**，
 唔使填任務名同長篇復盤；AI 睇圖（＋有寫就參考說明）判斷「今次做咗咩工作／行為」，
@@ -2085,7 +2088,7 @@ node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科�
 要先喺 Study Room 登入同步（token 存 `localStorage['ciallo:studySync:token']`）；未登入／
 token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣停用。
 
-### 頁面功能（`custom-task.html` + `custom-task.js`，v6）
+### 頁面功能（`custom-task.html` + `custom-task.js`，v6；v21 加可選學習時間）
 
 - **可選打字說明（v7，取代舊零輸入限制）**：上載卡片有「打字說明（可選）」textarea
   （`#ct-note`，`maxlength=200`，右邊即時字數 `N / 200`），**可以完全留空**；
@@ -2095,25 +2098,47 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
     成功提示「已上傳（已附上打字說明）！…」；成功後自動清空說明欄同字數，下一張唔會誤帶；
     上傳失敗會保留你打嘅字。
   - 留空：唔送 `X-Proof-Note`，流程同以前一樣（AI 自己睇相）。
+- **可選學習時間（v21，2026-12-27）**：上載卡片有「學習時間（可選）」數字輸入
+  （`#ct-minutes`，`inputmode="numeric"`，最多 3 位，只收數字；右上角「分鐘 · 1–600」），
+  旁邊 5 個快速晶片 `15 / 30 / 45 / 60 / 90 分鐘`（`.ct-quick__chip`，再撳一次取消）；
+  下面提示「可選：填咗會計入 Study Room 打卡學習時間（科目『自訂任務』）；留空都得，
+  唔會影響上傳。」**完全留空照上傳**，唔會送任何學習時間 header、唔會改打卡紀錄。
+  - 有填 1–600 整數：上傳加 header `X-Proof-Study-Minutes: <分鐘>`；成功提示
+    「已上傳（…、學習 30 分鐘）！… 已計入今日打卡學習時間 30 分鐘。」；
+    成功後同說明欄一齊清空（晶片亦熄埋），下一張唔會誤帶。
+  - 填咗 0／>600／非數字：唔會上傳，狀態欄顯示「學習時間要係 1–600 分鐘嘅整數，
+    或者留空（可選）。」（輸入時已自動濾走非數字）。
+  - 計入打卡：成功上傳後將一條學習紀錄寫入 `localStorage['ciallo:studyRoom:v1']`
+    並同步去 Worker `/data`（流程同任務欄交付一樣：GET `/data` → 追加 → PUT `/data`）：
+    `{ ts, subject: '自訂任務', ms: 分鐘×60000, label: 說明（≤60 字，冇就 ''）,
+    source: 'custom', refId: 'ct:<proofId>' }`；`refId` 去重（重試冪等）。
+    連唔到／失敗：入 `localStorage['ciallo:customStudyPending']` 佇列，頁面載入／
+    切返分頁（focus／visibilitychange）自動重試；成功提示會講明「學習時間已排隊」。
+    打卡紀錄唔見咗會喺 Study Room 每日詳情以「自訂任務」科目標示；刪除該節只扣
+    溫習時數，唔影響自訂任務文字紀錄。
 - **前端壓縮**：`createImageBitmap`（fallback `<img>`）→ canvas 最長邊 ≤1600px →
   JPEG 品質 0.72 → 0.6 → 0.5 → 0.42（縮到 85%）→ 0.36（縮到 70%），盡量 ≤600KB、
   一定 <2MB；透明 PNG 先填白底。輸出真 JPEG（`image/jpeg`）先 POST `/proofs/upload`。
 - **狀態提示**（`#ct-status`，`aria-live`）：壓縮緊／上傳緊／「已上傳！AI 會自動辨識…」／
   各類錯誤（非圖片、>25MB、解碼失敗、壓縮後仍過大、401 登入過期、413、415、網絡）；
-  預覽縮圖顯示壓縮後尺寸同大小，成功後約 1.4 秒自動清走（唔會留相喺頁面）。
+  預覽縮圖顯示壓縮後尺寸同大小（有填就多「· 附說明」「· 學習 N 分鐘」），
+  成功後約 1.4 秒自動清走（唔會留相喺頁面）。
 - **待 AI 辨識**（`GET /proofs/pending`）：顯示張數、時間（香港時間）、大小、狀態；
-  有打字說明嘅項目喺該行下面顯示「📝 說明內容」（`pending[].note`）；
+  有打字說明嘅項目喺該行下面顯示「📝 說明內容」（`pending[].note`）；有學習時間就
+  多個「⏱ N 分鐘」（`pending[].studyMinutes`）；
   每次上載成功、切返分頁／focus、或撳「🔄 重新整理」都會更新。
 - **文字紀錄**（`GET /records?limit=100`）：新至舊卡片顯示日期時間（香港）、
-  `activity`、`model`、信心百分比、`text`、`#tags`；有 `userNote` 嘅紀錄會多一段
+  `activity`、`model`、信心百分比、`text`、`#tags`；有 `studyMinutes` 嘅紀錄喺
+  標題列多個「⏱ N 分鐘」綠色 chip（`.ct-chip--min`）；有 `userNote` 嘅紀錄會多一段
   「📝 你嘅說明：…」（藍色左邊線）；每條有「🗑 刪除」經 `window.confirm` 確認後
   `DELETE /records?id=` 並即時重載；空狀態／載入中／401 過期／失敗都有提示；
   紀錄文字全部用 `textContent` 插入（唔用 innerHTML）。
 - token 過期（任何 API 回 401）→ 標題列轉「登入已過期或無效」＋重新登入連結，
   上載掣停用；重新登入後切返分頁／focus 會自動解除並重新載入資料。
 - 樣式 `.ct-*`（`style.css` 尾段）：沿用深色面板風格、手機 390px 無橫向溢出、
-  `prefers-reduced-motion` 停用過渡；新增 `.ct-note*`、`.ct-pendrow__note`、
-  `.ct-rec__usernote*`。
+  `prefers-reduced-motion` 停用過渡；新增 `.ct-note*`、`.ct-min*`（學習時間輸入
+  ＋`.ct-quick*` 快速晶片）、`.ct-pendrow__note`、`.ct-pendrow__min`、
+  `.ct-chip--min`、`.ct-rec__usernote*`。
 
 ### 已部署嘅環境（2026-12-22）
 
@@ -2123,11 +2148,14 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   - R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，3 日後自動到期刪除。
 - **Worker**（`api/worker.js`，`study-room-sync.ciall0.workers.dev`）新增端點：
   - `POST /proofs/upload`（raw 壓縮 JPEG，≤ 2 MB；可選 header `X-Proof-Note` 傳
-    URL-encoded 打字說明 ≤200 字，存入 R2 `customMetadata.note`）、`GET /proofs/pending`
-    （每項回傳 `note`）、`GET /proofs/image?key=...`、`POST /proofs/recognize`
-    （寫 `records/` 時把 photo metadata 嘅 note 寫成紀錄 `userNote`（冇就 null）＋即刻刪相；
+    URL-encoded 打字說明 ≤200 字，存入 R2 `customMetadata.note`；可選 header
+    `X-Proof-Study-Minutes` 傳 1–600 分鐘整數，存入 `customMetadata.studyMinutes`，
+    唔合格／超範圍當冇填唔會令上傳失敗）、`GET /proofs/pending`
+    （每項回傳 `note`、`studyMinutes`）、`GET /proofs/image?key=...`、
+    `POST /proofs/recognize`（寫 `records/` 時把 photo metadata 嘅 note 寫成紀錄
+    `userNote`、studyMinutes 寫成 `studyMinutes`（冇就 null）＋即刻刪相；
     同一 key 重試冪等）、`GET /records?limit=&date=`、`DELETE /records?id=`
-  - CORS `Access-Control-Allow-Headers` 加 `X-Proof-Note`。
+  - CORS `Access-Control-Allow-Headers` 加 `X-Proof-Note`、`X-Proof-Study-Minutes`。
   - 認證：網頁用返 StudySync `Authorization: Bearer <token>`；
     掃描 Agent 用 `X-Agent-Token`（Worker secret `AGENT_TOKEN`，本機副本喺
     `api/.dev.vars`，已 gitignore）。原有 `/data`、`/store`（除新增白名單 key）、`/media` 行為唔受影響。
@@ -2142,11 +2170,11 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
     （下載 pending 相片，manifest 每項帶 `note` → Agent 睇圖＋參考說明寫文字 → 提交）
   - `scan.mjs`：模式 B——全自動呼叫 OpenAI 兼容看圖模型（騰訊雲 TokenHub Hy4；
     喺 `tools/custom-task-agent/.env` 填 `VISION_API_KEY` 後可用，已用 `--mock` 驗證流程；
-    prompt 會帶埋 `pending[].note` 可選說明）
+    prompt 會帶埋 `pending[].note` 可選說明、`pending[].studyMinutes` 只作參考）
   - 詳細 API、格式、WorkBuddy 定時任務 prompt 同待辦清單：
     **`tools/custom-task-agent/README.md`**
-- **已完成（v6／v7）**：`custom-task.html` 極簡上傳頁（前端 canvas 壓縮 JPEG；v7 加可選
-  打字說明）、文字紀錄時間線同一頁；`data.js` 加 `study.subjects`「自訂任務」卡同
+- **已完成（v6／v7／v21）**：`custom-task.html` 極簡上傳頁（前端 canvas 壓縮 JPEG；v7 加可選
+  打字說明；v21 加可選學習時間＋計入打卡）、文字紀錄時間線同一頁；`data.js` 加 `study.subjects`「自訂任務」卡同
   `customTask` 頁首設定；`study.js` 加 `data-study-page="custom"` 頁首／頁尾分支；
   `study-room.html` 標題列加「自訂任務」入口；`style.css` 加 `.ct-*` 樣式。
 - **仍待做**：AI 定時掃描（交 AntiGravity：本機定時跑，模型憑證由佢決定；
@@ -2161,6 +2189,44 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
     `X-Proof-Note`、有寫就送 URL-encoded header 且成功提示標明、成功後清空說明欄、
     待辨識列顯示說明、模擬 `/proofs/recognize` 寫入 `userNote` 後紀錄顯示
     「📝 你嘅說明」、250 字輸入截到 200 字；0 runtime 錯誤，截圖核對正常。
+
+### 可選學習時間（分鐘）→ 計入打卡（v21，2026-12-27）
+
+- **欄位**：上傳卡片既有可選「打字說明」，下面加「學習時間（可選）」——
+  `#ct-minutes`（1–600 分鐘整數，最多 3 位；輸入時自動濾走非數字）＋快速晶片
+  15/30/45/60/90 分鐘（`.ct-quick__chip`，再撳取消；數值符合都會自動亮）；
+  **留空照上傳**（唔送 header、唔改打卡）。
+- **Worker**（`api/worker.js`，已 deploy，version `2cee8128-4506-4424-8045-0dda59af5dbc`）：
+  `/proofs/upload` 讀可選 `X-Proof-Study-Minutes`（1–600 整數；唔合格／超範圍當冇填，
+  唔會令上傳失敗）→ R2 `customMetadata.studyMinutes`；回應加 `studyMinutes`；
+  `/proofs/pending` 每項加 `studyMinutes`（冇就 0）；`/proofs/recognize` 寫入
+  `record.studyMinutes`（冇就 null；重試冪等照回）；CORS allow headers 加
+  `X-Proof-Study-Minutes`。
+- **計入打卡**（`custom-task.js`）：上傳成功且 `studyMinutes > 0` →
+  寫入 `localStorage['ciallo:studyRoom:v1']` 並同步 Worker `/data`（同任務交付一樣：
+  GET → 追加 → PUT）：`{ ts, subject: '自訂任務', ms: 分鐘×60000, label: 說明（≤60 字）,
+  source: 'custom', refId: 'ct:<proofId>' }`；`refId` 去重（重試冪等）；
+  `/data` 失敗入 `localStorage['ciallo:customStudyPending']` 佇列，頁面載入／
+  focus／visible 時自動重試。成功提示「…已計入今日打卡學習時間 N 分鐘。」／
+  排隊時「學習時間已排隊，連線後會自動補記入打卡。」；成功後同說明欄一齊清空。
+- **顯示**：待 AI 辨識每行「⏱ N 分鐘」；文字紀錄卡標題列「⏱ N 分鐘」綠 chip
+  （`.ct-chip--min`）；Study Room 打卡每日詳情時間線每節顯示科目「自訂任務」＋標籤
+  「自訂任務 · 說明」（紫色左邊線 `.day-row.is-custom`／`.day-tag--custom`），刪除確認
+  會講明「只會扣返溫習時數，唔會影響自訂任務文字紀錄」；每日詳情「自訂任務文字紀錄」
+  每條有 `studyMinutes` 就多「⏱ N 分鐘」chip。`tools/custom-task-agent/pull.mjs`
+  manifest 加 `studyMinutes`；`scan.mjs` 將學習時間只作參考提示畀模型。
+- **實測（2026-12-27）**：
+  - 線上 Worker（`api-live.mjs`，52／52 PASS）：帶 30 分鐘上傳 → pending／recognize／
+    records 都見 `studyMinutes: 30`，重試冪等保留；冇填／`abc`／`0`／`601`／`-5`／`12.5`
+    都當冇填且照上傳成功；邊界 1／600 接受；OPTIONS preflight 列出
+    `X-Proof-Study-Minutes`；清理後 pending／records 回基準（唔碰其他資料）。
+  - Electron + CDP（`ui-test.mjs`，51／51 PASS，CDP Fetch 攔截 mock Worker，0 runtime／
+    console 錯誤）：欄位／晶片／提示／非必填；晶片切換、輸入濾字；0／601 擋上傳並提示；
+    帶 30 分鐘＋說明上傳 → header 正確、成功提示、欄位清空、打卡 logs 1 條
+    （subject 自訂任務／ms 1800000／source custom／refId `ct:<proofId>`）、本機快取／
+    佇列狀態；留空上傳唔送 header、唔改打卡；PUT `/data` 失敗 → 入佇列＋提示 →
+    focus 自動補記、再 focus 唔重複；待辨識／紀錄卡／Study Room 每日詳情時間線
+    （標籤、刪除確認文案）同自訂紀錄 chip、手機 390px 無溢出；截圖核對。
 
 ## 休息區（`rest.html`）
 

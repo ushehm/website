@@ -544,7 +544,10 @@
       if (!t && rec.time) t = String(rec.time).slice(0, 5);
       const head = el('div', { class: 'day-crec__head' }, [
         el('span', { class: 'day-crec__time', text: t || '—' }),
-        el('span', { class: 'day-crec__tag', text: rec.activity ? ('📷 ' + rec.activity) : '📷 自訂任務' })
+        el('span', { class: 'day-crec__tag', text: rec.activity ? ('📷 ' + rec.activity) : '📷 自訂任務' }),
+        (Number(rec.studyMinutes) > 0)
+          ? el('span', { class: 'day-chip', text: '⏱ ' + Number(rec.studyMinutes) + ' 分鐘' })
+          : null
       ]);
       (Array.isArray(rec.tags) ? rec.tags : []).slice(0, 6).forEach(function (tag) {
         if (typeof tag === 'string' && tag) head.appendChild(el('span', { class: 'day-chip', text: '#' + tag }));
@@ -791,6 +794,7 @@
       entries.forEach(function (en) {
         const r = en.rec;
         const isTask = r.source === 'task';
+        const isCustom = r.source === 'custom';
         const subj = subjectOf(r);
         const timeTxt = hkTime(en.start) + '–' + hkTime(en.ts);
         const label = (typeof r.label === 'string') ? r.label.trim() : '';
@@ -800,14 +804,15 @@
           text: '✕'
         });
         del.addEventListener('click', function () { deleteEntry(en); });
-        rows.appendChild(el('li', { class: 'day-row' + (isTask ? ' is-task' : '') }, [
+        const tagCls = isTask ? 'day-tag--task' : (isCustom ? 'day-tag--custom' : 'day-tag--timer');
+        const tagTxt = isTask
+          ? ('任務' + (label ? ' · ' + label : ''))
+          : (isCustom ? ('自訂任務' + (label ? ' · ' + label : '')) : '手動計時');
+        rows.appendChild(el('li', { class: 'day-row' + (isTask ? ' is-task' : '') + (isCustom ? ' is-custom' : '') }, [
           el('span', { class: 'day-row__time', text: timeTxt }),
           el('span', { class: 'day-row__main' }, [
             el('span', { class: 'day-row__subject', text: subj }),
-            el('span', {
-              class: 'day-tag ' + (isTask ? 'day-tag--task' : 'day-tag--timer'),
-              text: isTask ? ('任務' + (label ? ' · ' + label : '')) : '手動計時'
-            })
+            el('span', { class: 'day-tag ' + tagCls, text: tagTxt })
           ]),
           el('strong', { class: 'day-row__dur', text: fmtMinutes(en.ms) }),
           del
@@ -897,6 +902,8 @@
     let msg = '刪除呢一節紀錄？\n' + hkTime(en.start) + '–' + hkTime(en.ts) + ' · ' + subjectOf(en.rec) + ' · ' + fmtMinutes(en.ms);
     if (en.rec.source === 'task') {
       msg += '\n\n呢筆嚟自任務交付：刪除只會扣返溫習時數，唔會影響任務 XP 或完成狀態。';
+    } else if (en.rec.source === 'custom') {
+      msg += '\n\n呢筆嚟自自訂任務嘅學習時間：刪除只會扣返溫習時數，唔會影響自訂任務文字紀錄。';
     }
     if (!window.confirm(msg)) return;
     const next = log.slice();

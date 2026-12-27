@@ -28,7 +28,7 @@ const PAGE_BUDGETS_KB = {
   'index.html': 98,
   'study.html': 86,
   'study-room.html': 130,
-  'custom-task.html': 82,
+  'custom-task.html': 84, /* v21 加可選學習時間 UI 同打卡佇列（+約 1.5 KB gz） */
   'rest.html': 100,
   'workspace.html': 93,
   'english.html': 72,

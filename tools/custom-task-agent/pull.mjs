@@ -69,6 +69,7 @@ async function main() {
         id: it.id, key: it.key, size: buf.length, date: it.date || null,
         uploadedAt: it.uploadedAt || it.uploaded || null,
         note: typeof it.note === 'string' ? it.note : '',
+        studyMinutes: Number(it.studyMinutes) || 0,
         file: `.work/inbox/${file}`, absPath: abs
       };
       items.push(entry);
