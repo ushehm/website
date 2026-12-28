@@ -21,6 +21,9 @@ D:\My website\
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
 ├─ link-gate.js            ← 首頁「受保護連結」入口（問答表單＋輪詢；零知識前端，不含目標連結）
 ├─ link-gate\              ← link-gate Worker 原始碼、wrangler.toml、測試同部署文件（獨立部署）
+├─ wishlist.js             ← 首頁「購買願望清單」公開顯示（向 wishlist Worker 拎後端計好嘅結果；唔改 data.js）
+├─ wishlist.css            ← 購買願望清單專用樣式（只 index.html 載入，唔入共用 style.css）
+├─ wishlist\               ← wishlist Worker 原始碼、wrangler.toml、selftest／check、README（獨立部署）
 ├─ study-core.js           ← 溫習頁共用程式（頁首／中轉頁／書單／DSE 試卷庫／頁尾）
 ├─ study-tasks.js          ← Study Room 任務欄（每日懸賞／主線／支線／每週；只 study-room.html 載入）
 ├─ cs2-xp.js               ← CS2 XP 計算器（掛載於工作區 workspace.html）
@@ -217,11 +220,13 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
 # → PERF_BUDGET_OK — 全部頁面同關鍵圖片都在預算內
 ```
 
-- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 98、study ≤ 86、study-room ≤ 132、custom-task ≤ 84、
+- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 102、study ≤ 86、study-room ≤ 132、custom-task ≤ 84、
   rest ≤ 100、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
   圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB。
   （custom-task 由 82 調到 84：v21 加可選學習時間 UI＋打卡佇列，實測 82.1 KB；
-  study-room 由 130 調到 132：v22 懸賞進度計入已更換任務，實測 130.3 KB。）
+  study-room 由 130 調到 132：v22 懸賞進度計入已更換任務，實測 130.3 KB；
+  index 由 98 調到 102：v23 加購買願望清單 wishlist.js＋wishlist.css，實測 98.6 KB；清單樣式獨立成
+  `wishlist.css` 只喺首頁載入，其他頁面首屏大小不變。）
 - 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
 - **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`rest`／`workspace`／`customTask`／
   `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；
@@ -951,6 +956,51 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   （health 200、CORS、quiz 只回題目、預檢 204、陌生 Origin 403、假 id/token 唔跳轉、首頁靜態 meta）；
   Electron+CDP 23/23（載入 6 種失敗文案＋重試、提交 8 種失敗文案、429 手機 390px 無溢出、輪詢 4 種失敗提示＋pending 清空、
   收起後卡片顯示等待中、線上真 Worker 載入表單）；0 runtime 錯誤；leak-scan 0 命中。
+
+
+## 購買願望清單：wishlist Worker（後端主導、免改 `data.js`）
+
+主頁**留言板（`#sec-guestbook`）正下方、隨機漫畫之前**新增「◇ 購買願望清單」區塊（`#sec-buywish`）。
+資料存喺獨立 Worker `wishlist`（`https://wishlist.ciall0.workers.dev`）＋ R2 bucket `wishlist-data` 嘅
+`wishlist.json`；**所有欄位驗證、金額加總、冷靜期、篩選排序全部喺後端計**，主頁 `wishlist.js` 只負責顯示
+同送出查詢參數；`data.js` 完全冇改（導覽列「購買清單」錨點由 `wishlist.js` 動態插入；原本 Steam 願望清單
+`#sec-wishlist` 同導覽「願望」保留不變）。
+
+- **欄位（13 個白名單）**：`id`、`name`、`price`（HKD）、`category`（3C數碼／遊戲／書籍／服飾／其他）、
+  `priority`（必要／想要／純收藏）、`status`（想買／觀望中／等特價／已購入／已放棄）、`url`（只准 `https://`）、
+  `imageUrl`（只准 `https://`）、`note`、`createdAt`、`updatedAt`、`purchasedAt`、`actualPrice`。
+  未知欄位、非 `https://` 連結、超額／負數／三位小數價錢等一律 `400`，唔會寫入。
+- **後端計算**（已同用戶確認口徑）：`daysSinceAdded`＝加入至今日數；冷靜中＝未購（想買／觀望中／等特價）且
+  加入未滿 7 日，剩餘天數＝`ceil(7 日 − 已過時間)`；`summary.unpurchasedTotal`＝未購項目 `price` 總和
+  （**排除已購入同已放棄**）；`summary.necessaryTotal`＝未購且 `priority＝必要` 嘅總和；另外回傳 `coolingCount`、
+  `totalItems`、`purchasedCount`、`abandonedCount` 等。加總以整數分計，避免浮點誤差。
+- **已購入規則**：切去 `已購入` 時 `actualPrice` 留空自動填 `price`、`purchasedAt` 自動填現在；之後可手動改；
+  切返其他狀態自動清空兩者；非已購入帶 `actualPrice`／`purchasedAt` → `400`。
+- **認證**：`POST /wishlist/auth/login`（JSON 密碼）→ Bearer token；管理頁表單登入 → HttpOnly + SameSite=Lax
+  + Secure Session Cookie（`wl_session`）；Cookie 寫入要 `X-CSRF-Token`（SSR bootstrap 提供），Bearer 免 CSRF。
+  公開唯讀只有 `GET /wishlist/public`（只回公開欄位，冇 `note`／`actualPrice`／`spentTotal`）同 `/wishlist/health`；
+  其餘 `GET /wishlist`、新增／修改／刪除／快速新增／匯出／匯入／管理頁全部要認證，未授權 `401`、Origin 唔啱 `403`。
+  （管理頁 `Referrer-Policy: same-origin`＋容許 `Origin: null` 配 `Sec-Fetch-Site: same-origin`，避免 Chromium
+  同源表單 POST 被自己白名單擋 403；跨站 `Origin: null` 照樣 403。）
+- **併發**：讀 R2 拎 `etag`，寫入用 `onlyIf.etagMatches`（首次建立用 `etagDoesNotMatch: '*'`）；條件失敗自動
+  重讀重試最多 5 次，全敗 `409`；`wishlist.json` 損壞 → `500` 並拒絕覆蓋；匯入前先備份舊檔到
+  `wishlist.backup.json`（備份失敗中止匯入）。
+- **管理頁**（`GET /wishlist/admin`，SSR；未登入回 `401`＋登入表單）：統計卡、狀態 chips／排序（GET 參數交後端）、
+  卡片網格／精簡列表切換（只改顯示，記 localStorage）、新增／編輯彈窗、每張卡狀態下拉一鍵切換、已購入卡行內
+  「實付 HK$」輸入、刪除（確認）、快速貼入（每行一項，後端解析，任何一行錯全部唔新增）、匯出 `wishlist.json`、
+  匯入 JSON（白名單驗證＋備份）。深色高對比、手機 390px 無橫向溢出。
+- **API**：`GET /wishlist`（支援 `status`／`category`／`priority`／`cooling`／`q`／`sort`／`order`）、
+  `POST /wishlist/items`、`PATCH /wishlist/items/:id`、`DELETE /wishlist/items/:id`、`POST /wishlist/quick-add`、
+  `GET /wishlist/export`、`POST /wishlist/import`、`GET /wishlist/public`、`GET /wishlist/health`、
+  `POST /wishlist/auth/login`、`GET /wishlist/auth/session` 等。
+- **快速貼入格式**：`名稱 | 價格(HKD) | 分類 | 優先級 | 連結 | 備註`（名稱同價格必填，其餘可省略；價格接受
+  `HK$`／`$`／千分位）。
+- **部署**：`cd wishlist` → `npx wrangler r2 bucket create wishlist-data` → `npx wrangler deploy` →
+  `npx wrangler secret put WISHLIST_PASSWORD`（同 Study Room 一樣密碼）＋`npx wrangler secret put WISHLIST_SESSION_SECRET`
+  → `node check.mjs`（未設密碼前用 `node check.mjs --pending-secrets`）。
+  **詳細 API、curl 範例、驗證步驟見 `wishlist/README.md`**。
+- **v23 實測**：`node selftest.mjs` 206/206（Mock R2）；本機 `wrangler dev` 真 R2 模擬整合 11/11；
+  Electron+CDP 主頁＋管理頁全流程 56/56（截圖核對、390px、0 runtime 錯誤）；效能預算全部通過。
 
 
 ## 溫習專區（獨立子頁面）

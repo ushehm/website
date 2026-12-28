@@ -1,0 +1,151 @@
+/* ============================================================================
+ *  wishlist.css — 首頁「購買願望清單」（#sec-buywish）專用樣式
+ * ----------------------------------------------------------------------------
+ *  只喺 index.html 載入（唔加入共用 style.css，避免拖累其他頁面嘅首屏預算）。
+ *  暗色系、高對比；卡片網格＋精簡列表兩種排版（只改顯示方式）。
+ *  所有金額／冷靜期文字由 wishlist Worker 後端計好，呢度只負責外觀。
+ * ========================================================================== */
+
+/* ══════════════════════════════════════════════════════════════════════════
+ *  v23 購買願望清單（首頁 #sec-buywish；資料由 wishlist Worker 後端計算）
+ *  留意：呢度只係顯示樣式；金額／冷靜期／篩選排序全部喺後端做。
+ * ══════════════════════════════════════════════════════════════════════════ */
+.wl { display: flex; flex-direction: column; gap: 12px; }
+.wl__summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.wl-stat {
+  position: relative; overflow: hidden; min-width: 0; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: linear-gradient(160deg, var(--panel), var(--bg-2));
+}
+.wl-stat::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--border); }
+.wl-stat--accent::before { background: var(--accent); }
+.wl-stat--gold::before { background: var(--gold); }
+.wl-stat--violet::before { background: #b48cff; }
+.wl-stat__label { display: block; color: var(--text-dim); font-size: .74rem; font-weight: 600; letter-spacing: .02em; }
+.wl-stat__value {
+  display: block; margin: 3px 0 1px; color: var(--text-bright);
+  font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.wl-stat--accent .wl-stat__value { color: #a8dcff; }
+.wl-stat--gold .wl-stat__value { color: var(--gold); }
+.wl-stat--violet .wl-stat__value { color: #d9c7ff; }
+.wl-stat__sub { display: block; color: var(--text-dim); font-size: .72rem; line-height: 1.45; }
+
+.wl__bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  flex-wrap: wrap; padding: 9px 11px;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: rgba(23, 29, 37, .72);
+}
+.wl__chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.wl-chip {
+  display: inline-flex; align-items: center; min-height: 30px; padding: 3px 12px;
+  border: 1px solid var(--border); border-radius: 999px; background: transparent;
+  color: var(--text-dim); font: inherit; font-size: .8rem; font-weight: 600;
+  cursor: pointer; transition: background .16s, color .16s, border-color .16s;
+}
+.wl-chip:hover { color: var(--text-bright); border-color: var(--accent); }
+.wl-chip[aria-pressed="true"] {
+  background: linear-gradient(135deg, var(--accent-2), #2e9ad8);
+  border-color: #3aa7e0; color: #fff;
+}
+.wl-chip:focus-visible, .wl-view-btn:focus-visible, .wl__select:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.wl__tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.wl__sortlabel { color: var(--text-dim); font-size: .78rem; }
+.wl__select {
+  min-height: 32px; padding: 3px 8px; border: 1px solid var(--border);
+  border-radius: 8px; background: var(--bg); color: var(--text);
+  font: inherit; font-size: .8rem;
+}
+.wl__views { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; }
+.wl-view-btn {
+  min-height: 32px; padding: 3px 11px; border: 0; background: transparent;
+  color: var(--text-dim); font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+}
+.wl-view-btn + .wl-view-btn { border-left: 1px solid var(--border); }
+.wl-view-btn[aria-pressed="true"] { background: var(--panel-2); color: var(--text-bright); }
+
+.wl-state { margin: 0; padding: 12px; color: var(--text-dim); font-size: .86rem; text-align: center; }
+.wl-state.is-err { color: #ffb3b3; }
+
+.wl__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.wl-card {
+  display: flex; flex-direction: column; min-width: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: var(--radius);
+  background: linear-gradient(170deg, var(--panel), var(--bg-2));
+  transition: transform .18s, border-color .18s, box-shadow .18s;
+}
+.wl-card:hover { transform: translateY(-2px); border-color: var(--accent-2); box-shadow: var(--shadow); }
+.wl-card__cover {
+  height: 118px; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; flex: none; background: linear-gradient(135deg, #1a3350, #0e1d2e);
+}
+.wl-card__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-card__ph { font-size: 2rem; font-weight: 800; color: rgba(102, 192, 244, .5); }
+.wl-card__body { display: flex; flex-direction: column; gap: 8px; padding: 12px 13px 13px; min-width: 0; flex: 1; }
+.wl-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.wl-card__name { color: var(--text-bright); font-size: .95rem; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; min-width: 0; }
+a.wl-card__name:hover { color: var(--accent); text-decoration: underline; }
+.wl-card__price { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.wl-price { color: var(--gold); font-size: 1.12rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.wl-card__meta { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; margin-top: auto; }
+.wl-cool { font-size: .78rem; font-weight: 700; color: var(--text-dim); }
+.wl-cool.is-cooling { color: #ffd76a; }
+.wl-cool.is-bought { color: var(--green-2); }
+.wl-days { color: var(--text-dim); font-size: .74rem; }
+
+.wl-badge {
+  display: inline-flex; align-items: center; flex: none; padding: 2px 9px;
+  border-radius: 999px; font-size: .7rem; font-weight: 800; letter-spacing: .02em;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.wl-badge--want { color: #a8dcff; background: rgba(102, 192, 244, .14); border-color: rgba(102, 192, 244, .45); }
+.wl-badge--watch { color: #e6c8ff; background: rgba(180, 140, 255, .14); border-color: rgba(180, 140, 255, .45); }
+.wl-badge--deal { color: #ffe08a; background: rgba(245, 197, 66, .14); border-color: rgba(245, 197, 66, .45); }
+.wl-badge--bought { color: #d6f27a; background: rgba(164, 208, 7, .14); border-color: rgba(164, 208, 7, .45); }
+.wl-badge--drop { color: #a9b8c6; background: rgba(147, 170, 191, .12); border-color: rgba(147, 170, 191, .35); }
+.wl-prio, .wl-cat {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 6px;
+  font-size: .68rem; font-weight: 700; border: 1px solid var(--border); color: var(--text-dim);
+}
+.wl-prio--need { color: #ffd76a; border-color: rgba(245, 197, 66, .5); background: rgba(245, 197, 66, .1); }
+.wl-prio--want { color: #a8dcff; border-color: rgba(102, 192, 244, .45); background: rgba(102, 192, 244, .08); }
+.wl-prio--collect { color: #d9c7ff; border-color: rgba(180, 140, 255, .42); background: rgba(180, 140, 255, .08); }
+
+/* 精簡列表排版（只改顯示方式） */
+.wl__list[data-view="list"] { display: flex; flex-direction: column; gap: 8px; }
+.wl__list[data-view="list"] .wl-card { flex-direction: row; align-items: center; padding: 9px 12px; gap: 12px; }
+.wl__list[data-view="list"] .wl-card:hover { transform: none; }
+.wl__list[data-view="list"] .wl-card__cover { display: none; }
+.wl__list[data-view="list"] .wl-card__body { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px 14px; padding: 0; }
+.wl__list[data-view="list"] .wl-card__top { flex: 1 1 210px; align-items: center; justify-content: flex-start; }
+.wl__list[data-view="list"] .wl-card__price { flex: none; }
+.wl__list[data-view="list"] .wl-card__meta { margin-top: 0; margin-left: auto; flex: none; }
+.wl__list[data-view="list"] .wl-price { font-size: .96rem; }
+
+.wl-empty {
+  grid-column: 1 / -1; margin: 0; padding: 30px 14px; text-align: center;
+  color: var(--text-dim); font-size: .88rem;
+  border: 1px dashed var(--border); border-radius: var(--radius);
+  background: rgba(23, 29, 37, .5);
+}
+
+@media (max-width: 900px) {
+  .wl__summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .wl-stat { padding: 10px 11px; }
+  .wl-stat__value { font-size: 1.08rem; }
+  .wl__bar { padding: 8px 9px; }
+  .wl__list { grid-template-columns: 1fr; }
+  .wl__list[data-view="list"] .wl-card { flex-direction: column; align-items: stretch; }
+  .wl__list[data-view="list"] .wl-card__body { flex-direction: column; align-items: stretch; }
+  .wl__list[data-view="list"] .wl-card__meta { margin-left: 0; }
+  .wl__list[data-view="list"] .wl-card__price { justify-content: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wl-card, .wl-chip { transition: none; }
+}

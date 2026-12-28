@@ -36,6 +36,8 @@ api/.wrangler/
 api/.dev.vars
 link-gate/.dev.vars
 link-gate/.wrangler/
+wishlist/.dev.vars
+wishlist/.wrangler/
 tools/custom-task-agent/.env
 tools/custom-task-agent/.dev.vars
 tools/custom-task-agent/.work/

@@ -58,6 +58,9 @@ api/
 # link-gate Worker 原始碼＋文件（獨立部署，不屬靜態網站；亦避免 worker 源碼被當靜態檔公開）
 link-gate/
 
+# wishlist Worker 原始碼＋文件（獨立部署，不屬靜態網站；亦避免 worker 源碼被當靜態檔公開）
+wishlist/
+
 # ── 作業系統與編輯器雜項 ───────────────────────────────────────────────────
 
 Thumbs.db

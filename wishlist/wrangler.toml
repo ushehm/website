@@ -1,0 +1,24 @@
+name = "wishlist"
+main = "worker.js"
+compatibility_date = "2026-12-23"
+workers_dev = true
+
+# ── R2 bucket：主儲存檔 wishlist.json（另備份 wishlist.backup.json） ─────────
+# 1) 建立 bucket：npx wrangler r2 bucket create wishlist-data
+# 2) binding 名一定要係 WISHLIST_DATA（同 worker.js 一致）
+[[r2_buckets]]
+binding = "WISHLIST_DATA"
+bucket_name = "wishlist-data"
+
+# ── 非機密變數 ───────────────────────────────────────────────────────────────
+[vars]
+# 允許呼叫 API 嘅網站 origin（逗號分隔；Worker 自己嘅 origin 會自動加入）
+ALLOWED_ORIGINS = "https://website.ciall0.workers.dev"
+# 管理頁「返回主頁」連結用
+SITE_URL = "https://website.ciall0.workers.dev"
+# Session（HttpOnly Cookie／Bearer token）有效秒數，預設 7 日
+SESSION_TTL_SEC = "604800"
+
+# ── 機密（唔好寫喺呢度；用 wrangler secret put 設定）─────────────────────────
+#   npx wrangler secret put WISHLIST_PASSWORD        # 管理員密碼（同 Study Room 一樣）
+#   npx wrangler secret put WISHLIST_SESSION_SECRET  # 簽 session token 嘅隨機金鑰（32+ bytes）

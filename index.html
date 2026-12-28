@@ -45,6 +45,8 @@
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
   <link rel="preload" as="image" href="images/banner.webp" fetchpriority="high">
   <link rel="stylesheet" href="style.css">
+  <!-- 購買願望清單專用樣式（只喺首頁載入，唔加入共用 style.css） -->
+  <link rel="stylesheet" href="wishlist.css">
 </head>
 <body>
 
@@ -220,6 +222,19 @@
         <div id="guestbook-content"></div>
       </section>
 
+      <!-- ⑥b 購買願望清單（放喺留言板正下方；資料由 wishlist Worker 後端提供，
+           所有金額、冷靜期、篩選排序都喺後端計好，唔改 data.js） -->
+      <section id="sec-buywish" class="section">
+        <div class="section__head">
+          <h2 class="section__title"><span class="section__icon" aria-hidden="true">◇</span>購買願望清單</h2>
+          <p class="section__desc" id="wishlist-desc">想買嘅嘢先放落清單冷靜 7 日；預算同冷靜期全部由後端計好。</p>
+        </div>
+        <div id="wishlist-content" class="wl">
+          <p class="wl-state">載入緊購買願望清單…</p>
+          <noscript><p class="wl-state">購買願望清單需要開啟 JavaScript。</p></noscript>
+        </div>
+      </section>
+
       <!-- ⑦ 隨機漫畫（放在留言板下面） -->
       <section id="sec-comic" class="section">
         <div class="section__head">
@@ -356,6 +371,8 @@
   <script src="script.js"></script>
   <!-- 受保護連結（零知識前端；只呼叫 link-gate Worker，唔含任何目標連結） -->
   <script src="link-gate.js"></script>
+  <!-- 購買願望清單（公開唯讀；向 wishlist Worker 拎後端計好嘅結果，唔改 data.js） -->
+  <script src="wishlist.js"></script>
   <!-- 氛圍特效改為 load 完先非同步載入（erosion-boot.js → erosion.js），唔阻首屏 -->
   <script src="erosion-boot.js"></script>
   <!-- novels.js（小說內文 12KB gz）、lrc.js＋lyrics-panel.js（歌詞面板 6KB gz）由 script.js 按需要懶載入 -->
