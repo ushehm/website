@@ -247,7 +247,7 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
   rest 由 100 調到 84：v25 唔再載入 data-study.js（−20.9 KB gz）＋封面轉 WebP，實測 78.1 KB；
   並加 4 張音樂封面 WebP 預算各 ≤ 60 KB；
   index 由 102 調到 112：v28 播放器抽成共用 music-player.js 並加循環／隨機／睡眠定時／無障礙，
-  實測 107.9 KB gz（主頁 script.js 由 31.6 降到 26.8，music-player 12.6，淨 +7.5）。）
+  實測 108.2 KB gz（主頁 script.js 由 31.6 降到 26.8，music-player 12.6，淨 +7.5）。）
 - 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
 - **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`workspace`／`customTask`／
   `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；休息區 `rest` 喺 **`data-rest.js`**；
@@ -572,8 +572,9 @@ https://study-room-sync.ciall0.workers.dev/media/<專輯>/<檔名>
   行數、時間軸同原文 `.lrc` 一一對應。面板右上角有「**日文 / 中文**」按鈕自由切換，
   選擇記在 `localStorage`（`music.lyricLang`），主頁同休息區共用；
   切換時會即時重畫歌詞，播放唔會中斷。中文檔缺失時會自動顯示日文原文並提示。
-- 時間軸精確跟住 `audio.currentTime`：**下一句會在開始前 2 秒先亮起並滾到中央**，
-  主句亦會提早 0.6 秒預亮，所以字幕一定早過人聲出現。
+- 時間軸跟住 `audio.currentTime`：**主句到 LRC 時間先切換、放大並滾到中央**；
+  下一句只提前 **0.8 秒**以副行亮起作預告（v29：原本下一句提早 2 秒、主句再提早 0.6 秒預亮，
+  加埋會覺得字幕快過人聲）。
 - 點任何一句歌詞可以直接跳去該句（兩種語言時間軸相同，跳轉位置一致）。
 - 冇歌詞檔就顯示「此曲暫無同步歌詞」，唔會影響播放。
 - 如果音檔係短版剪輯、歌詞卻係完整版時間軸，面板右上會標明「此檔較短」。
@@ -2426,7 +2427,18 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   - 主頁：共用播放器、歌詞 lazy、封面正方形 512 WebP、鍵盤換專輯（漫畫區唔搶）、
     循環切換、手機 390 按鈕在畫面內、0 runtime 錯誤；
   - `rest`／`workspace`／`custom-task` 頁首頁尾內容／返回連結／頁尾連結正常、`study.html` 中轉頁不變。
-- **效能預算**：index 102 → 112（實測 107.9 KB gz）；rest 77.8 KB gz；其他頁面不變。
+- **效能預算**：index 102 → 112（實測 108.2 KB gz）；rest 77.8 KB gz；其他頁面不變。
+
+### v29 字幕同步收緊（2026-12-30）
+
+- 成因：歌詞面板本身設計成「下一句提前 2 秒亮起、主句再提早 0.6 秒預亮」，
+  所以主句放大高亮同捲動最多會比 LRC 時間早 0.6 秒、下一句更早 2 秒就著燈，睇落字幕快過人聲。
+- 修法：`lyrics-panel.js` `LEAD_SEC` 2.0 → **0.8**、`PRE_LEAD` 0.6 → **0**；
+  `lrc.js` 預設 `leadSec` 0.8／`preLeadSec` 0（只有歌詞面板用）。
+  主句／放大／捲動跟 LRC 時間準時，下一句只早 0.8 秒做預告。
+- 實測（Electron+CDP 8/8 PASS）：`audio.currentTime` 邊界 `21.90` 未亮、`22.20` 只係 `is-next`、
+  `22.92` 仍未切、`22.99` 先 `is-current`（18.5px 全亮）；連續句 `51.60` 仍停留上一句、`51.70` 才切；
+  中文翻譯同一時間軸；`LRC.lookup` 預設值正確。
 
 ## 工作區（`workspace.html`，獨立分頁）
 

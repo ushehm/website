@@ -1260,9 +1260,9 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 }
 .lyrics__line:hover { color: rgba(232, 241, 248, .8); }
 .lyrics__line.is-past { color: rgba(232, 241, 248, .26); }
-/* 下一句：在開始前 2 秒先亮起並滾到中央（提前出現） */
+/* 下一句：開始前 0.8 秒先亮起作預告（v29 由 2 秒收窄，字幕唔會快過人聲太多） */
 .lyrics__line.is-next { color: rgba(207, 239, 255, .86); }
-/* 主句：到點前 0.6 秒預亮，到點全亮放大 */
+/* 主句：v29 起準時切換（preLead=0），到 LRC 時間先放大全亮 */
 .lyrics__line.is-current {
   color: #fff;
   font-size: 18.5px;

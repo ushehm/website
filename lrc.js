@@ -4,11 +4,10 @@
  * parse(text)  → [{ time, text }]，已排序、去重、過濾製作人員標籤
  * lookup(lines, t, opts) → { current, next } 供歌詞面板與桌面浮窗使用
  *
- * 「提前顯示」規則（opts.leadSec，預設 2 秒）：
- *   - 下一句會在它開始前 leadSec 秒就出現在第二行（副行），
- *     所以觀眾會先看到歌詞，人聲之後才到。
- *   - 主行最多提前 preLeadSec（預設 0.6 秒）切換並以半透明預亮，
- *     到精確時間才全亮，避免把上一句的尾音吃掉。
+ * 「提前顯示」規則（opts.leadSec，預設 0.8 秒；v29 由 2 秒調細）：
+ *   - 下一句會在它開始前 leadSec 秒就出現在第二行（副行）作預告。
+ *   - 主行最多提前 preLeadSec（預設 0 秒＝準時切換；以前 0.6 秒會快過人聲），
+ *     如果設定 >0 會先以半透明預亮，到精確時間才全亮。
  *   - 間奏太長時主行會在 outroSec 秒後淡出，副行在下一句前 leadSec 秒重新出現。
  */
 (function (root, factory) {
@@ -90,8 +89,8 @@
 
   function lookup(lines, t, opts) {
     opts = opts || {};
-    var lead = opts.leadSec == null ? 2.0 : Math.max(0, Number(opts.leadSec) || 0);
-    var preLead = opts.preLeadSec == null ? 0.6 : Math.max(0, Number(opts.preLeadSec) || 0);
+    var lead = opts.leadSec == null ? 0.8 : Math.max(0, Number(opts.leadSec) || 0);
+    var preLead = opts.preLeadSec == null ? 0 : Math.max(0, Number(opts.preLeadSec) || 0);
     if (preLead > lead) preLead = lead;
     var outro = opts.outroSec == null ? 10 : Math.max(1, Number(opts.outroSec) || 10);
     var showNext = opts.showNext !== false;
