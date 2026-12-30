@@ -2280,6 +2280,48 @@
   /* ══════════════════════════════════════════════════════════════════════
    *  分區導覽列
    * ══════════════════════════════════════════════════════════════════════ */
+  /* ── 分區導覽列捲動高亮（單一 scrollspy） ───────────────────────────────
+   *  全頁只可以有一個 IntersectionObserver 去管 `.section-nav__link.is-active`：
+   *    - 目標由「現時導覽列入面所有 #錨點連結」動態查出（包含 wishlist.js 之後
+   *      先插入嘅「購買清單」），唔好喺建立時 capture 死 links 陣列；
+   *    - 每次有區塊進入觀察帶，就一次過清走其他連結嘅 is-active，只留一個；
+   *    - wishlist.js 插入錨點後會派 `ciallo:nav-refresh`，叫呢度重建 observer。
+   *  之前 script.js 同 wishlist.js 各自有一個 observer、各自 toggle，而且
+   *  script.js 個 links 陣列冇「購買清單」，wishlist 個 observer 喺區塊離開時又
+   *  唔會清走 is-active → 切換分頁後兩個項目同時高亮（狀態殘留）。 */
+  let navSpy = null;
+  function refreshNavSpy() {
+    const nav = document.getElementById('section-nav');
+    if (!nav || !('IntersectionObserver' in window)) return;
+    if (navSpy) { navSpy.disconnect(); navSpy = null; }
+    const targets = [];
+    const seen = {};
+    Array.prototype.forEach.call(nav.querySelectorAll('.section-nav__link'), function (a) {
+      const href = a.getAttribute('href') || '';
+      if (href.charAt(0) !== '#' || href.length < 2) return;
+      const id = href.slice(1);
+      if (seen[id]) return;
+      const sec = document.getElementById(id);
+      if (!sec || sec.hidden) return;
+      seen[id] = true;
+      targets.push(sec);
+    });
+    if (!targets.length) return;
+    navSpy = new IntersectionObserver(function (entries) {
+      let hitId = '';
+      entries.forEach(function (en) { if (en.isIntersecting) hitId = en.target.id; });
+      if (!hitId) return;
+      Array.prototype.forEach.call(nav.querySelectorAll('.section-nav__link'), function (a) {
+        const on = a.getAttribute('href') === '#' + hitId;
+        a.classList.toggle('is-active', on);
+        if (on) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      });
+    }, { rootMargin: '-25% 0px -65% 0px' });
+    targets.forEach(function (sec) { navSpy.observe(sec); });
+  }
+  document.addEventListener('ciallo:nav-refresh', refreshNavSpy);
+
   function renderNav() {
     const nav = document.getElementById('section-nav');
     if (!nav) return;
@@ -2307,21 +2349,9 @@
       title: '溫習專區（獨立頁面）'
     }));
 
-    // 捲動時高亮目前區塊
-    const links = Array.prototype.slice.call(nav.querySelectorAll('.section-nav__link'));
-    if (!('IntersectionObserver' in window)) return;
-    const obs = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) {
-        if (!en.isIntersecting) return;
-        links.forEach(function (a) {
-          a.classList.toggle('is-active', a.getAttribute('href') === '#' + en.target.id);
-        });
-      });
-    }, { rootMargin: '-25% 0px -65% 0px' });
-    items.forEach(function (pair) {
-      const sec = document.getElementById(pair[0]);
-      if (sec && !sec.hidden) obs.observe(sec);
-    });
+    // 捲動時高亮目前區塊（單一 observer；目標＝現時導覽列全部 # 錨點，
+    // 所以之後 wishlist.js 先插入嘅「購買清單」都會被觀察到）
+    refreshNavSpy();
   }
 
   /* ══════════════════════════════════════════════════════════════════════

@@ -256,18 +256,12 @@
       if (comic && comic.parentNode === nav) nav.insertBefore(a, comic);
       else nav.appendChild(a);
     }
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) {
-          if (!en.isIntersecting) return;
-          var links = nav.querySelectorAll('.section-nav__link');
-          for (var i = 0; i < links.length; i++) {
-            links[i].classList.toggle('is-active', links[i].getAttribute('href') === '#sec-buywish');
-          }
-        });
-      }, { rootMargin: '-25% 0px -65% 0px' });
-      io.observe(section);
-    }
+    /* 捲動高亮交返 script.js 嘅單一 scrollspy 處理（佢會重新查導覽列上所有
+       # 錨點）。呢度唔可以自己再開 IntersectionObserver：兩個 observer 各自
+       toggle is-active 會令舊項目喺離開區塊後唔清高亮，切換分頁就兩個一齊亮。 */
+    try {
+      document.dispatchEvent(new Event('ciallo:nav-refresh'));
+    } catch (e) {}
   }
 
   function start() {

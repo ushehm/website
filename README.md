@@ -964,7 +964,7 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
 資料存喺獨立 Worker `wishlist`（`https://wishlist.ciall0.workers.dev`）＋ R2 bucket `wishlist-data` 嘅
 `wishlist.json`；**所有欄位驗證、金額加總、冷靜期、篩選排序全部喺後端計**，主頁 `wishlist.js` 只負責顯示
 同送出查詢參數；`data.js` 完全冇改（導覽列「購買清單」錨點由 `wishlist.js` 動態插入；原本 Steam 願望清單
-`#sec-wishlist` 同導覽「願望」保留不變）。
+`#sec-wishlist` 同導覽「願望」保留不變；捲動高亮由 `script.js` 單一 scrollspy 統一處理，見下面 v24）。
 
 - **欄位（13 個白名單）**：`id`、`name`、`price`（HKD）、`category`（3C數碼／遊戲／書籍／服飾／其他）、
   `priority`（必要／想要／純收藏）、`status`（想買／觀望中／等特價／已購入／已放棄）、`url`（只准 `https://`）、
@@ -1001,6 +1001,19 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   **詳細 API、curl 範例、驗證步驟見 `wishlist/README.md`**。
 - **v23 實測**：`node selftest.mjs` 206/206（Mock R2）；本機 `wrangler dev` 真 R2 模擬整合 11/11；
   Electron+CDP 主頁＋管理頁全流程 56/56（截圖核對、390px、0 runtime 錯誤）；效能預算全部通過。
+- **v24 導覽高亮修正**（2026-12-30）：之前「購買清單」分頁同「漫畫」分頁會同時高亮（狀態殘留）。成因：
+  `script.js` 同 `wishlist.js` 各自開咗一個 `IntersectionObserver` 去 toggle `.section-nav__link.is-active`；
+  兩者用同一條觀察帶但互不知情——`script.js` 個 observer 嘅 `links` 陣列喺建立時已經 capture 死，唔包含後來
+  由 `wishlist.js` 插入嘅「購買清單」，所以佢轉去漫畫時只會清走舊連結、清唔到「購買清單」；而 `wishlist.js`
+  個 observer 喺區塊離開觀察帶時（`isIntersecting === false`）直接 `return`，唔會清走高亮 → 兩個一齊亮。
+  修法：`script.js` 新增 `refreshNavSpy()`（單一 observer；每次都由**現時導覽列**所有 `#錨點` 動態查目標同
+  連結，進入觀察帶時一次過清走其他 `.is-active`，並同步 `aria-current`），`renderNav()` 同
+  `ciallo:nav-refresh` 事件都會呼叫佢；`wishlist.js` 插完錨點只派事件，唔再自己開 observer（錨點仍由
+  `wishlist.js` 插入，`data.js`／`script.js` 項目清單不變）。
+  **v24 實測**：Electron+CDP 14/14（導覽 14 項且購買清單喺留言／漫畫之間；購買清單↔漫畫、購買清單→留言
+  雙向切換過程任何一個取樣最多一個高亮；逐項點擊 12 個分區最終只亮該項；手動捲動 0→底部每 180px 最多
+  一個高亮；逐區塊捲到觀察帶 13/13 對應正確；手機 390px 無溢出；0 runtime／unhandledrejection 錯誤）；
+  效能預算通過（首頁 99.3 KB gz ≤ 102）。
 
 
 ## 溫習專區（獨立子頁面）
