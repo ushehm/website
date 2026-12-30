@@ -280,7 +280,6 @@ curl -s -X POST https://wishlist.ciall0.workers.dev/wishlist/quick-add \
   - 向 `https://wishlist.ciall0.workers.dev/wishlist/public` 拎後端計好嘅 summary／items；
   - 狀態 chips（全部／未購／想買／觀望中／等特價／已購入／已放棄）、排序下拉（最新加入／最早加入／價格高→低／價格低→高／冷靜期剩餘／名稱）都會帶 query 去後端重新計；
   - 卡片網格／精簡列表切換（只改 CSS class；記 `localStorage['ciallo:wishlist:publicView']`）；
-  - 卡片封面 `.wl-card__cover` 係 1:1 正方形＋`object-fit: contain`（v26：保留 `imageUrl` 原本比例，唔會裁成長方形）；
   - 動態喺 `#section-nav` 插入「購買清單」錨點（喺「留言」之後）；插完派 `ciallo:nav-refresh` 交返 `script.js` 嘅單一 scrollspy 做捲動高亮（v24 起唔再自己開 observer，避免同 script.js 個 observer 爭 `.is-active` 造成兩個分頁同時高亮）；**唔改 `data.js` 項目清單**；
   - 所有使用者文字用 `textContent`／`createElement` 插入，唔用 `innerHTML`；
   - 載入中／空清單／載入失敗（可重試）都有提示。

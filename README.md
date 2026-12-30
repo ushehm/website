@@ -1027,9 +1027,6 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   雙向切換過程任何一個取樣最多一個高亮；逐項點擊 12 個分區最終只亮該項；手動捲動 0→底部每 180px 最多
   一個高亮；逐區塊捲到觀察帶 13/13 對應正確；手機 390px 無溢出；0 runtime／unhandledrejection 錯誤）；
   效能預算通過（首頁 99.3 KB gz ≤ 102）。
-- **v26 卡片封面比例**（2026-12-30）：公開頁 `.wl-card__cover` 同管理頁 `.wa-card__cover` 原本係固定高
-  118／132px 嘅橫條，正方形商品圖會被裁成長方形；改為 `aspect-ratio: 1 / 1` 正方形＋`object-fit: contain`，
-  保留圖片原本比例（唔裁剪、唔拉長）。`wishlist.css`（靜態）＋`admin-ui.js`（Worker 已重新 deploy）。
 
 
 ## 溫習專區（獨立子頁面）
@@ -2360,7 +2357,9 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
 - **首屏 −20.9 KB gz**：`rest.html` 唔再載入 `data-study.js`，改載 `data-rest.js`；
   首頁 JS+CSS 96.9 → 78.1 KB gz（預算 100 → 84）。
 - **封面轉 WebP**：4 張專輯封面 512×512 WebP（共約 158 KB，原本 PNG 2.94 MB，按原比例中心裁切唔變形）；`loading="eager"`
-  ＋`fetchpriority="high"`（LCP 圖唔應該 lazy）＋`width/height="512"`＋`decoding="async"`。
+  ＋`fetchpriority="high"`（LCP 圖唔應該 lazy）＋`decoding="async"`；封面一定要保持正方形 ——
+  唔好加 `<img width height>`（HTML height 屬性會蓋過 CSS `aspect-ratio`，令封面變長方形），
+  `style.css` `.music__cover` 已加 `height: auto` 鎖死 1:1。
 - **`<link rel="preconnect">`** 到 `https://study-room-sync.ciall0.workers.dev`，首次播放快啲。
 - **`_headers`**：`/media/music/covers/*` 快取 30 日（其餘資產不變）。
 - **修正播錯歌**：播放中切去睇其他專輯，舊歌播完會跳去新專輯嘅歌

@@ -103,8 +103,8 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.88em;background:rgba
 .wa-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
 .wa-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(170deg,var(--panel),var(--bg2));overflow:hidden;transition:border-color .16s,transform .16s,box-shadow .16s}
 .wa-card:hover{border-color:var(--accent2);box-shadow:0 12px 30px rgba(0,0,0,.35)}
-.wa-card__cover{position:relative;width:100%;aspect-ratio:1/1;height:auto;background:linear-gradient(135deg,#1a3350,#0e1d2e);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
-.wa-card__img{width:100%;height:100%;object-fit:contain;display:block}
+.wa-card__cover{position:relative;height:132px;background:linear-gradient(135deg,#1a3350,#0e1d2e);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
+.wa-card__img{width:100%;height:100%;object-fit:cover;display:block}
 .wa-card__ph{font-size:2.2rem;font-weight:800;color:rgba(102,192,244,.5)}
 .wa-card__body{display:flex;flex-direction:column;gap:7px;padding:12px 14px 13px;min-width:0;flex:1}
 .wa-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}

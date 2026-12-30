@@ -109,8 +109,10 @@
     next.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5-1.4-1.4L13.2 12 7.1 5.9z"/></svg>';
 
     const coverWrap = el('div', { class: 'music__cover-wrap' }, [
+      /* ⚠ 唔好加 width／height HTML 屬性：會當成 height:512px presentational hint，
+         令 aspect-ratio:1/1 失效、封面變成長方形（v25 教訓）。正方形由 CSS 控制。 */
       el('img', {
-        class: 'music__cover', id: 'music-cover', alt: '', width: '512', height: '512',
+        class: 'music__cover', id: 'music-cover', alt: '',
         decoding: 'async', loading: 'eager', fetchpriority: 'high'
       }),
       el('div', { class: 'music__tags', id: 'music-tags' })

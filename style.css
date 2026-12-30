@@ -901,6 +901,7 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 .music__cover-wrap { position: relative; border-radius: 12px; overflow: hidden; }
 .music__cover {
   width: 100%;
+  height: auto;          /* 一定要 auto：否則 <img height="..."> 之類會蓋過 aspect-ratio，封面變長方形 */
   aspect-ratio: 1 / 1;
   object-fit: cover;
   display: block;
