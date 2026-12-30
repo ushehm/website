@@ -671,14 +671,15 @@
     loadTrack(i, true);
   }
 
-  function loadTrack(i, autoplay) {
-    const album = musicAlbums()[music.albumIndex];
+  /** 由指定專輯載入第 i 首（播放中專輯同顯示中專輯可以唔同） */
+  function loadTrackFrom(albumIndex, i, autoplay) {
+    const album = musicAlbums()[albumIndex];
     const track = album && (album.tracks || [])[i];
     const audio = music.audio;
     if (!track || !audio) return;
 
     music.trackIndex = i;
-    music.playingAlbum = music.albumIndex;
+    music.playingAlbum = albumIndex;
     music.scrub.active = false;
     music.scrub.ratio = 0;
     audio.src = track.src;
@@ -700,6 +701,11 @@
     }
   }
 
+  /** 由「顯示中嘅專輯」載入第 i 首（撳曲目／切專輯後播放用） */
+  function loadTrack(i, autoplay) {
+    loadTrackFrom(music.albumIndex, i, autoplay);
+  }
+
   function togglePlay() {
     const audio = music.audio;
     if (!audio) return;
@@ -717,12 +723,14 @@
     }
   }
 
-  /** 一首播完自動接下一首；到底了就停 */
+  /** 一首播完自動接「播放中專輯」的下一首；到底了就停
+   *  v25 修正：以前用 musicAlbums()[music.albumIndex]（顯示中專輯），
+   *  播放中切去睇其他專輯，播完會跳去新專輯嘅歌；而家固定跟 playingAlbum。 */
   function playNext() {
-    const album = musicAlbums()[music.albumIndex];
+    const album = musicAlbums()[music.playingAlbum];
     if (!album) return;
     const count = (album.tracks || []).length;
-    if (music.trackIndex + 1 < count) loadTrack(music.trackIndex + 1, true);
+    if (music.trackIndex + 1 < count) loadTrackFrom(music.playingAlbum, music.trackIndex + 1, true);
     else { music.trackIndex = -1; setPlayingUI(false); updateTrackHighlight(); }
   }
 

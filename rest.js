@@ -109,7 +109,10 @@
     next.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8.5 4.5 16 12l-7.5 7.5-1.4-1.4L13.2 12 7.1 5.9z"/></svg>';
 
     const coverWrap = el('div', { class: 'music__cover-wrap' }, [
-      el('img', { class: 'music__cover', id: 'music-cover', alt: '', loading: 'lazy' }),
+      el('img', {
+        class: 'music__cover', id: 'music-cover', alt: '', width: '512', height: '512',
+        decoding: 'async', loading: 'eager', fetchpriority: 'high'
+      }),
       el('div', { class: 'music__tags', id: 'music-tags' })
     ]);
 
@@ -302,26 +305,31 @@
     loadTrack(i, true);
   }
 
-  /** 系統媒體控制（鎖屏／耳機）的上、下一首：同專輯內循環 */
+  /** 系統媒體控制（鎖屏／耳機）的上、下一首：同「播放中專輯」內循環 */
   function stepTrack(delta) {
-    const album = currentAlbum();
+    /* v25 修正：唔再用 currentAlbum()（顯示中專輯）——播住 A 專輯、
+       畫面瀏覽緊 B 專輯時，按下一首／上一首應該留喺 A 專輯內循環。 */
+    const base = (music.playingAlbum >= 0) ? music.playingAlbum : music.albumIndex;
+    const album = musicAlbums()[base];
     const count = album ? (album.tracks || []).length : 0;
     if (!count) return;
-    let next = music.trackIndex + delta;
+    const cur = (music.playingAlbum >= 0 && music.trackIndex >= 0 && music.trackIndex < count) ? music.trackIndex : -1;
+    let next = cur + delta;
     if (next < 0) next = count - 1;
     if (next >= count) next = 0;
     const autoplay = !!music.audio && !music.audio.paused;
-    loadTrack(next, autoplay);
+    loadTrackFrom(base, next, autoplay);
   }
 
-  function loadTrack(i, autoplay) {
-    const album = currentAlbum();
+  /** 由指定專輯載入第 i 首（播放中專輯同顯示中專輯可以唔同） */
+  function loadTrackFrom(albumIndex, i, autoplay) {
+    const album = musicAlbums()[albumIndex];
     const track = album && (album.tracks || [])[i];
     const audio = music.audio;
     if (!track || !audio) return;
 
     music.trackIndex = i;
-    music.playingAlbum = music.albumIndex;
+    music.playingAlbum = albumIndex;
     music.scrub.active = false;
     music.scrub.ratio = 0;
     audio.src = track.src;
@@ -343,6 +351,11 @@
     }
   }
 
+  /** 由「顯示中嘅專輯」載入第 i 首（撳曲目／切專輯後播放用） */
+  function loadTrack(i, autoplay) {
+    loadTrackFrom(music.albumIndex, i, autoplay);
+  }
+
   function togglePlay() {
     const audio = music.audio;
     if (!audio) return;
@@ -359,12 +372,14 @@
     }
   }
 
-  /** 一首播完自動接下一首；到底就停 */
+  /** 一首播完自動接「播放中專輯」嘅下一首；到底就停
+   *  v25 修正：之前用 currentAlbum()（顯示中專輯），播放中切去睇其他專輯，
+   *  舊歌播完會跳去新專輯嘅第 N 首；而家固定跟 music.playingAlbum。 */
   function playNext() {
-    const album = currentAlbum();
+    const album = musicAlbums()[music.playingAlbum];
     if (!album) return;
     const count = (album.tracks || []).length;
-    if (music.trackIndex + 1 < count) loadTrack(music.trackIndex + 1, true);
+    if (music.trackIndex + 1 < count) loadTrackFrom(music.playingAlbum, music.trackIndex + 1, true);
     else {
       music.trackIndex = -1;
       setPlayingUI(false);
@@ -633,6 +648,11 @@
   }
 
   /* ── 啟動 ─────────────────────────────────────────────────────────────── */
+  function markReady() {
+    /* 解除 rest.html 嘅「未畫好先唔顯示」遮罩（避免 CLS） */
+    document.documentElement.classList.remove('rest-pending');
+  }
+
   function init() {
     const hint = document.getElementById('rest-hint');
     if (hint) hint.textContent = REST.hint || '';
@@ -640,6 +660,7 @@
     if (!D || !CFG || !musicAlbums().length) {
       const box = document.getElementById('music-content');
       if (box) box.appendChild(el('p', { class: 'reader__hint', text: 'data.js 裡沒有 music.albums。' }));
+      markReady();
       return;
     }
 
@@ -647,8 +668,11 @@
     initMediaSession();
     initKeys();
     document.title = (REST.title || '休息區') + ' — ciallo';
+    markReady();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  /* v25：同一道理，rest.js 喺 </body> 前、播放器容器已經存在，直接 init，
+     唔等 DOMContentLoaded → 首次繪製已經有播放器，CLS 由 0.56 降到 ~0。 */
+  if (document.getElementById('music-content') || document.readyState !== 'loading') init();
+  else document.addEventListener('DOMContentLoaded', init);
 })();

@@ -322,7 +322,7 @@ const SITE_DATA = {
     albums: [
       {
         name: '星空列车与白的旅行',
-        cover: 'media/music/covers/startrip.png',
+        cover: 'media/music/covers/startrip.webp',
         tags: ['Original Soundtrack', 'Visual Novel'],
         accent: '#6285C8',
         tracks: [
@@ -331,7 +331,7 @@ const SITE_DATA = {
       },
       {
         name: 'ATRI My Dear Moments',
-        cover: 'media/music/covers/atri.png',
+        cover: 'media/music/covers/atri.webp',
         tags: ['Original Soundtrack', 'Visual Novel'],
         accent: '#5F86C8',
         tracks: [
@@ -341,7 +341,7 @@ const SITE_DATA = {
       },
       {
         name: 'Aokana - Four Rhythms Across the Blue',
-        cover: 'media/music/covers/aokana.png',
+        cover: 'media/music/covers/aokana.webp',
         tags: ['Vocal & Sound Collection'],
         accent: '#C8668B',
         tracks: [
@@ -353,7 +353,7 @@ const SITE_DATA = {
       },
       {
         name: 'YuzuSoft 柚子社',
-        cover: 'media/music/covers/yuzusoft.png',
+        cover: 'media/music/covers/yuzusoft.webp',
         tags: ['Vocal & Sound Collection'],
         accent: '#6BB1C8',
         tracks: [

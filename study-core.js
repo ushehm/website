@@ -687,6 +687,10 @@
     renderFooter();
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  /* v25：呢個檔喺 </body> 前載入，頁首／頁尾 DOM 已經 parse 好，直接 init
+     可以喺瀏覽器首次繪製之前畫好內容（唔使等 DOMContentLoaded），
+     消除「空殼先 paint、JS 後補內容」造成嘅 layout shift（CLS）。
+     如果將來將 script 搬去 <head>／defer，搵唔到 host 就會照舊等 DOMContentLoaded。 */
+  if (document.getElementById('sub-title') || document.readyState !== 'loading') init();
+  else document.addEventListener('DOMContentLoaded', init);
 })();

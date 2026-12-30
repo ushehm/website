@@ -3,11 +3,12 @@
  * ----------------------------------------------------------------------------
  *  只會有溫習子頁面載入呢個檔：
  *    study.html（連 data.js 一齊，畀中轉頁計 music 曲目數）
- *    study-room.html / custom-task.html / rest.html（連 data.js）/ workspace.html
+ *    study-room.html / custom-task.html / workspace.html
  *    english.html / dse.html / chinese.html / history.html
+ *    （v25 起 rest.html 唔再載入呢個檔，休息區設定改由 data-rest.js 提供）
  *
  *  入面有：dseCountdown / dailyTasks（含 DSE 每週 180 份自動生成）/ english /
- *          study / studyRoom / rest / workspace / customTask / dse / chinese / history
+ *          study / studyRoom / workspace / customTask / dse / chinese / history
  *  冇 data.js 嗰陣會自己掛上 window.SITE_DATA；已經有 data.js 就合併入去。
  *  改每日任務、英文生字、Study Room 設定、書單：改呢個檔就可以。
  * ========================================================================== */
@@ -793,20 +794,6 @@ function buildDseWeeklyItems() {
     streakGoal: 30,       // 連續環的目標日數（環填滿 = 達成）
     clearLabel: '清除紀錄',
     clearConfirm: '確定要清除所有讀書紀錄嗎？此動作不能復原。'
-  },
-
-  /* ──────────────────────────────────────────────────────────────────────
-   *  休息區（獨立分頁 rest.html）
-   * ----------------------------------------------------------------------
-   *  只係播主頁的 My Favorite Music（同一個 data.js 的 music 區塊），
-   *  唔會改動任何音樂資料。播放器同主頁一樣：換專輯、曲目、進度條、
-   *  音量、自動接下一首；另外記住上次揀的專輯／曲目／音量。
-   * ──────────────────────────────────────────────────────────────────── */
-  rest: {
-    title: '休息區',
-    subtitle: 'Rest Area',
-    description: '聽下《My Favorite Music》，乜都唔好諗，休息完先再溫習。',
-    hint: '← → 換專輯　·　空白鍵 播放／暫停'
   },
 
   /* ──────────────────────────────────────────────────────────────────────

@@ -18,6 +18,8 @@ D:\My website\
 ├─ history.html            ← ★ 歷史專區
 ├─ data.js                 ← ★ 主頁／全站基本資料（meta、banner、遊戲、音樂、連結、關於我…）
 ├─ data-study.js           ← ★ 溫習相關資料（每日任務、英文、Study Room、DSE 試卷庫、書單；只溫習頁載入）
+├─ data-rest.js            ← 休息區頁首文字（title／subtitle／description／hint；v25 由 data-study.js 抽出）
+├─ _headers                ← Cloudflare Static Assets 自訂回應標頭（只畀音樂封面長快取；檔案本身唔會公開）
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
 ├─ link-gate.js            ← 首頁「受保護連結」入口（問答表單＋輪詢；零知識前端，不含目標連結）
 ├─ link-gate\              ← link-gate Worker 原始碼、wrangler.toml、測試同部署文件（獨立部署）
@@ -81,7 +83,8 @@ D:\My website\
 
 > **資料放在哪個檔？**（v15 起拆分）
 > - 主頁／全站（banner、遊戲、音樂、連結、關於我、novels 清單、erosion…）→ **`data.js`**
-> - 溫習相關（dseCountdown、dailyTasks、english、study、studyRoom、rest、workspace、customTask、dse、chinese、history）→ **`data-study.js`**
+> - 溫習相關（dseCountdown、dailyTasks、english、study、studyRoom、workspace、customTask、dse、chinese、history）→ **`data-study.js`**
+> - 休息區頁首 4 個字串（`rest`）→ **`data-rest.js`**（v25 由 `data-study.js` 抽出；`rest.html` 唔再載入成個 `data-study.js`）
 > - 小說內文 → `novels.js`；樣式 → `style.css`。
 
 > 例外：為了「沒有 JS 也看到內容、分享連結有預覽、搜尋引擎收錄」，`index.html`
@@ -169,10 +172,12 @@ D:\My website\
    - `data.js`（主頁／全站基本資料，gzip 29.1 → 13.4 KB）：meta、banner、profile、links、linkGate、
      games、about、guestbook、footer、easterEgg、thanks、music、member、galleryEgg、donate、comic、ai、novels、erosion。
    - `data-study.js`（溫習頁專用，gzip 16.9 KB）：dseCountdown、dailyTasks（連 DSE 每週 180 份）、
-     english、study、studyRoom、rest、workspace、customTask、dse、chinese、history。
+     english、study、studyRoom、workspace、customTask、dse、chinese、history。
    - 冇 `data.js` 嘅頁（study-room／custom-task／workspace／english／dse／chinese／history）由
-     `data-study.js` 自己掛 `window.SITE_DATA`；`study.html` 同 `rest.html` 兩份都載入
-     （study 要 `music` 曲目數、rest 要 `music` 播放器），`data-study.js` 會 `Object.assign` 合併入 `SITE_DATA`。
+     `data-study.js` 自己掛 `window.SITE_DATA`；`study.html` 兩份都載入（study 要 `music` 曲目數），
+     `data-study.js` 會 `Object.assign` 合併入 `SITE_DATA`。
+   - v25：`rest.html` 唔再載入 `data-study.js`（只為 `rest` 4 個字串就要 20.9 KB gz）；
+     改為載入細檔 `data-rest.js`（約 0.5 KB gz），休息區首屏 96.9 → 78.1 KB gz。
 2. **`study.js` 拆成兩份**
    - `study-core.js`（gzip 8.5 KB）：頁首、閱讀器、中轉頁、專區書單、DSE 倒計時／試卷庫、頁尾。
    - `study-tasks.js`（gzip 41.8 KB）：Study Room 任務欄（每日懸賞槽位 v10、主線里程碑、支線、
@@ -192,6 +197,11 @@ D:\My website\
    - `images/banner.jpg` 保留（109 KB）：只作 `og:image`／`twitter:image`（分享抓取器一定支援 JPEG）。
    - `images/thanks-preview.webp`：105 → 58 KB；`images/timetable.webp`：254 → 128 KB
      （`timetable.html` 3 個連結＋1 張 img 全部改 .webp，舊 jpg 已移除）。
+   - v25 音樂專輯封面：4 張 PNG（共 2.94 MB，578–1200px）→ 512×512 WebP q80 共約 158 KB（−94%）：
+     startrip 575→43 KB、atri 654→46 KB、aokana 620→48 KB、yuzusoft 1092→22 KB
+     （ffmpeg 先按原比例放大再中心裁成 512×512，唔會拉扁變形）；
+     `data.js` `cover` 改 `.webp`，舊 PNG 已刪；`_headers` 畀 `/media/music/covers/*` 30 日快取
+     （其餘 CSS／JS／HTML 照舊 `max-age=0, must-revalidate`，改完即時生效）。
 6. **CSS 未拆**：`style.css`（gzip 39.4 KB）仍然全站共用；下一步可再拆 `study.css`
    （估計每頁再省 ~8–10 KB gz），今次未做。
 
@@ -221,15 +231,18 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
 ```
 
 - 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 102、study ≤ 86、study-room ≤ 132、custom-task ≤ 84、
-  rest ≤ 100、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
-  圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB。
+  rest ≤ 84、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
+  圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB、
+  `media/music/covers/*.webp` 各 ≤ 60 KB。
   （custom-task 由 82 調到 84：v21 加可選學習時間 UI＋打卡佇列，實測 82.1 KB；
   study-room 由 130 調到 132：v22 懸賞進度計入已更換任務，實測 130.3 KB；
   index 由 98 調到 102：v23 加購買願望清單 wishlist.js＋wishlist.css，實測 98.6 KB；清單樣式獨立成
-  `wishlist.css` 只喺首頁載入，其他頁面首屏大小不變。）
+  `wishlist.css` 只喺首頁載入，其他頁面首屏大小不變；
+  rest 由 100 調到 84：v25 唔再載入 data-study.js（−20.9 KB gz）＋封面轉 WebP，實測 78.1 KB；
+  並加 4 張音樂封面 WebP 預算各 ≤ 60 KB。）
 - 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
-- **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`rest`／`workspace`／`customTask`／
-  `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；
+- **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`workspace`／`customTask`／
+  `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；休息區 `rest` 喺 **`data-rest.js`**；
   `study-tasks.js` 只可以喺 `study-room.html` 加減，其他溫習頁唔好加返；
   `data.js` 嘅 `novels.books[].title` 要同 `novels.js` 內文標題一致（懶載入前後顯示同一書名）。
 
@@ -570,7 +583,7 @@ music: {
   albums: [
     {
       name:   '專輯名稱',
-      cover:  'media/music/covers/xxx.png',   // 封面圖
+      cover:  'media/music/covers/xxx.webp',  // 封面圖（正方形 WebP，建議約 512×512）
       tags:   ['標籤一', '標籤二'],            // 疊在封面底部
       accent: '#6285C8',                      // 這張專輯的主題色
       tracks: [
@@ -1014,6 +1027,9 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   雙向切換過程任何一個取樣最多一個高亮；逐項點擊 12 個分區最終只亮該項；手動捲動 0→底部每 180px 最多
   一個高亮；逐區塊捲到觀察帶 13/13 對應正確；手機 390px 無溢出；0 runtime／unhandledrejection 錯誤）；
   效能預算通過（首頁 99.3 KB gz ≤ 102）。
+- **v26 卡片封面比例**（2026-12-30）：公開頁 `.wl-card__cover` 同管理頁 `.wa-card__cover` 原本係固定高
+  118／132px 嘅橫條，正方形商品圖會被裁成長方形；改為 `aspect-ratio: 1 / 1` 正方形＋`object-fit: contain`，
+  保留圖片原本比例（唔裁剪、唔拉長）。`wishlist.css`（靜態）＋`admin-ui.js`（Worker 已重新 deploy）。
 
 
 ## 溫習專區（獨立子頁面）
@@ -2325,7 +2341,8 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   - 播放中分頁標題會變成 `♪ 歌名 — 休息區 — ciallo`。
   - 背景有一層好淡的專輯主題色柔光（`--rest-accent`），跟住換專輯變色。
 - **頁首／頁尾**：由 `study-core.js` 的 `data-study-page="rest"` 分支產生，
-  文字在 `data-study.js` → `rest`（`title` / `subtitle` / `description` / `hint`）。
+  文字在 `data-rest.js` 的 `rest`（`title` / `subtitle` / `description` / `hint`）——
+  v25 由 `data-study.js` 抽出，`rest.html` 唔再載入成個溫習資料庫。
 - **改內容**：只改 `data.js` 的 `music`（同主頁共用），
   `rest` 只係呢一頁的標題同提示字。
 - **休息區冇貪饕侵蝕**：`rest.html` 刻意唔載入 `erosion.js`，
@@ -2333,6 +2350,25 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   其他頁面的侵蝕狀態照舊（冇被清除嘅話返去其他頁會繼續）。
 - 主頁 `script.js` 順手修咗一個小 bug：切去第二張專輯後撳第一首，
   以前會誤當成「再撳同一首」而暫停舊歌，而家會正確播放新專輯第一首。
+
+### v25 優化與修正（2026-12-30）
+
+- **CLS 0.5576 → 0**：`rest.js`／`study-core.js` 喺 `</body>` 前載入、DOM 已 parse 好就直接
+  `init()`（唔等 `DOMContentLoaded`）；`rest.html` 加 `<html class="rest-pending">`，
+  播放器未畫好前 `.page` 先 `visibility: hidden`（`rest.js` `markReady()` 解除；2.5 秒自動 fallback，
+  `<noscript>` 亦有 fallback）。首次繪製已經係完整播放器，頁尾唔會跳位。
+- **首屏 −20.9 KB gz**：`rest.html` 唔再載入 `data-study.js`，改載 `data-rest.js`；
+  首頁 JS+CSS 96.9 → 78.1 KB gz（預算 100 → 84）。
+- **封面轉 WebP**：4 張專輯封面 512×512 WebP（共約 158 KB，原本 PNG 2.94 MB，按原比例中心裁切唔變形）；`loading="eager"`
+  ＋`fetchpriority="high"`（LCP 圖唔應該 lazy）＋`width/height="512"`＋`decoding="async"`。
+- **`<link rel="preconnect">`** 到 `https://study-room-sync.ciall0.workers.dev`，首次播放快啲。
+- **`_headers`**：`/media/music/covers/*` 快取 30 日（其餘資產不變）。
+- **修正播錯歌**：播放中切去睇其他專輯，舊歌播完會跳去新專輯嘅歌
+  （`playNext()` 同 Media Session `stepTrack()` 用咗「顯示中專輯」）；而家固定跟 `music.playingAlbum`。
+  主頁 `script.js` 同樣修正。
+- **v25 實測**：Electron+CDP 23/23 PASS（CLS≈0、無 data-study.js、WebP 封面、preconnect、
+  eager/fetchpriority、ATRI 播放中切去 Aokana 後播完接 `atri/24-dear-moments.mp3`、Media Session
+  next／prev 留喺播放中專輯循環、首頁同樣修正、390px 無溢出、0 runtime 錯誤）。
 
 ## 工作區（`workspace.html`，獨立分頁）
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="rest-pending">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -15,12 +15,21 @@
   頁首／頁尾由 study-core.js（data-study-page="rest" 分支）產生，
   播放器由 rest.js 產生；所有音樂資料都嚟自 data.js，唔使改呢個檔。
   ⚠ 休息區刻意唔載入 erosion.js —— 呢一頁唔會有貪饕侵蝕特效。
+  v25：唔再載入成個 data-study.js（84 KB）；頁首 4 個字串改由細檔 data-rest.js 提供。
 -->
 
 <link rel="icon" href="images/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
 <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+<!-- 音檔放喺獨立 Worker（study-room-sync）；提早開 DNS／TLS，首次播放快啲 -->
+<link rel="preconnect" href="https://study-room-sync.ciall0.workers.dev">
 <link rel="stylesheet" href="style.css">
+<!-- v25 避免 CLS：播放器係 JS 砌出嚟，喺 rest.js 未畫好之前先唔顯示頁面
+     （避免「空殼」先 paint、之後內容插入令頁尾跳位，CLS 0.56 → 0）。
+     2.5 秒後自動解除，就算 JS 出錯都唔會永久白屏；冇 JS 時由 noscript 解除。 -->
+<style>html.rest-pending .page { visibility: hidden; }</style>
+<noscript><style>html.rest-pending .page { visibility: visible; }</style></noscript>
+<script>setTimeout(function () { document.documentElement.classList.remove('rest-pending'); }, 2500);</script>
 </head>
 <body data-study-page="rest">
 
@@ -52,7 +61,7 @@
 </div>
 
 <script src="data.js"></script>
-<script src="data-study.js"></script>
+<script src="data-rest.js"></script>
 <script src="study-core.js"></script>
 <script src="lrc.js"></script>
 <script src="lyrics-panel.js"></script>

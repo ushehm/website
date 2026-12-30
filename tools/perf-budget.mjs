@@ -29,7 +29,7 @@ const PAGE_BUDGETS_KB = {
   'study.html': 86,
   'study-room.html': 132, /* v22 每日懸賞進度計入已更換任務（+約 0.4 KB gz） */
   'custom-task.html': 84, /* v21 加可選學習時間 UI 同打卡佇列（+約 1.5 KB gz） */
-  'rest.html': 100,
+  'rest.html': 84, /* v25 休息區唔再載入 data-study.js（−20.9 KB gz）＋封面轉 WebP；實測 78.1 */
   'workspace.html': 93,
   'english.html': 72,
   'dse.html': 72,
@@ -49,7 +49,12 @@ const IMAGE_BUDGETS_KB = {
   /* v20 本地遊戲封面（3 款 Steam 新素材格式冇舊 CDN 封面可以用） */
   'images/games/3357650.webp': 40,
   'images/games/3280350.webp': 40,
-  'images/games/3751230.webp': 80
+  'images/games/3751230.webp': 80,
+  /* v25 音樂專輯封面（原本 4 張 PNG 共 2.94 MB → 512px WebP 共約 168 KB） */
+  'media/music/covers/startrip.webp': 60,
+  'media/music/covers/atri.webp': 60,
+  'media/music/covers/aokana.webp': 60,
+  'media/music/covers/yuzusoft.webp': 60
 };
 
 function gzipKB(file) {

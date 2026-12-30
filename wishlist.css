@@ -80,10 +80,13 @@
 }
 .wl-card:hover { transform: translateY(-2px); border-color: var(--accent-2); box-shadow: var(--shadow); }
 .wl-card__cover {
-  height: 118px; display: flex; align-items: center; justify-content: center;
+  /* v26：原本係固定 118px 高嘅橫條，會將正方形商品圖裁成長方形；
+     改成 1:1 正方形＋contain，保留圖片原本比例唔裁剪、唔拉長 */
+  width: 100%; aspect-ratio: 1 / 1; height: auto;
+  display: flex; align-items: center; justify-content: center;
   overflow: hidden; flex: none; background: linear-gradient(135deg, #1a3350, #0e1d2e);
 }
-.wl-card__img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wl-card__img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .wl-card__ph { font-size: 2rem; font-weight: 800; color: rgba(102, 192, 244, .5); }
 .wl-card__body { display: flex; flex-direction: column; gap: 8px; padding: 12px 13px 13px; min-width: 0; flex: 1; }
 .wl-card__top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
