@@ -989,8 +989,8 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 .music__player {
   position: relative;
   display: grid;
-  grid-template-columns: 48px minmax(110px, 1fr) minmax(120px, 2.2fr) auto auto;
-  grid-template-areas: 'play now bar time vol';
+  grid-template-columns: 48px minmax(110px, 1fr) minmax(120px, 2.2fr) auto auto auto;
+  grid-template-areas: 'play now bar time vol modes';
   align-items: center;
   gap: 14px;
   padding: 12px 14px;
@@ -1003,6 +1003,7 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
 .music__bar { grid-area: bar; }
 .music__time { grid-area: time; }
 .music__vol { grid-area: vol; }
+.music__modes { grid-area: modes; }
 
 .music__play {
   width: 48px; height: 48px;
@@ -1104,6 +1105,81 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
   width: 13px; height: 13px; border: 0; border-radius: 50%;
   background: var(--album-accent);
 }
+
+/* ── 循環模式／隨機播放／睡眠定時（v28）────────────────────────────────── */
+.music__modes { display: flex; align-items: center; gap: 6px; }
+.music__mode {
+  position: relative;
+  width: 34px; height: 34px;
+  padding: 0;
+  display: grid; place-items: center;
+  background: rgba(11, 18, 25, .6);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-dim);
+  font: inherit;
+  cursor: pointer;
+  transition: color .2s, background .2s, border-color .2s, box-shadow .25s, transform .15s;
+}
+.music__mode svg { width: 18px; height: 18px; }
+.music__mode:hover, .music__mode:focus-visible {
+  color: #fff;
+  border-color: var(--album-accent);
+  outline: none;
+}
+.music__mode:active { transform: scale(.94); }
+.music__mode.is-on {
+  color: var(--album-accent);
+  border-color: var(--album-accent);
+  background: rgba(102, 192, 244, .1);
+  box-shadow: 0 0 14px -4px var(--album-accent);
+}
+.music__mode-badge {
+  position: absolute; right: 3px; bottom: 1px;
+  font-size: .58rem; font-weight: 700; line-height: 1;
+  color: inherit;
+}
+.music__mode-badge:empty { display: none; }
+.music__sleep-wrap { position: relative; display: flex; }
+.music__sleep { width: auto; min-width: 34px; padding: 0 7px; display: flex; align-items: center; gap: 5px; }
+.music__sleep-badge { font-size: .68rem; font-variant-numeric: tabular-nums; line-height: 1; }
+.music__sleep-badge:empty { display: none; }
+.music__sleep-menu {
+  position: absolute;
+  z-index: 30;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 116px;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+  background: #101a24;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, .55);
+}
+.music__sleep-menu[hidden] { display: none; }
+.music__sleep-item {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 7px 10px;
+  color: var(--text);
+  font: inherit;
+  font-size: .8rem;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.music__sleep-item:hover, .music__sleep-item:focus-visible {
+  background: rgba(102, 192, 244, .14);
+  color: #fff;
+  outline: none;
+}
+.music__sleep-item[aria-checked="true"] { color: var(--album-accent); font-weight: 700; }
+.music__sleep-item[aria-checked="true"]::after { content: ' ✓'; }
 
 /* ── LRC 歌詞面板（lyrics-panel.js，主頁與休息區共用）────────────────── */
 .music__lyrics {
@@ -3519,10 +3595,12 @@ h1, h2, h3 { margin: 0; color: var(--text-bright); line-height: 1.25; }
     grid-template-areas:
       'play now'
       'bar  bar'
-      'time vol';
+      'time vol'
+      'modes modes';
     row-gap: 12px;
   }
   .music__vol { justify-self: end; }
+  .music__modes { justify-content: flex-start; }
 }
 
 @media (max-width: 640px) {

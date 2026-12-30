@@ -25,7 +25,7 @@ const VERBOSE = process.argv.includes('--verbose');
 
 /* 每頁首屏 JS＋CSS 預算（gzip KB）。數值係 v15 實測 + 約 6–8% 緩衝。 */
 const PAGE_BUDGETS_KB = {
-  'index.html': 102, /* v23 加購買願望清單（wishlist.js + wishlist.css，+約 6.7 KB gz；實測 98.6） */
+  'index.html': 112, /* v28 播放器抽成共用 music-player.js（+循環／隨機／睡眠定時／無障礙，實測 107.9） */
   'study.html': 86,
   'study-room.html': 132, /* v22 每日懸賞進度計入已更換任務（+約 0.4 KB gz） */
   'custom-task.html': 84, /* v21 加可選學習時間 UI 同打卡佇列（+約 1.5 KB gz） */

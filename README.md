@@ -11,7 +11,8 @@ D:\My website\
 ├─ index.html              ← 主頁骨架＋首屏靜態內容（head meta／導覽／橫幅／連結／關於我／頁尾；內容以 data.js 為準）
 ├─ study.html              ← ★ 溫習中轉頁（列出有哪些專區）
 ├─ rest.html               ← ★ 休息區（聽主頁 My Favorite Music）
-├─ rest.js                 ← 休息區的音樂播放器（功能同主頁一樣）
+├─ rest.js                 ← 休息區播放器啟動（記住上次狀態／睡眠定時／觸控提示；核心喺 music-player.js）
+├─ music-player.js         ← ★ 音樂播放器共用核心（主頁 #sec-music 同休息區共用：循環／隨機／睡眠定時／記住進度／無障礙）
 ├─ workspace.html          ← ★ 工作區（獨立分頁：到站預報＋CS2 XP 計算器）
 ├─ workspace.js            ← 工作區分頁切換（#bus / #cs2 深鏈、記住上次分頁）
 ├─ chinese.html            ← ★ 中文專區
@@ -26,7 +27,8 @@ D:\My website\
 ├─ wishlist.js             ← 首頁「購買願望清單」公開顯示（向 wishlist Worker 拎後端計好嘅結果；唔改 data.js）
 ├─ wishlist.css            ← 購買願望清單專用樣式（只 index.html 載入，唔入共用 style.css）
 ├─ wishlist\               ← wishlist Worker 原始碼、wrangler.toml、selftest／check、README（獨立部署）
-├─ study-core.js           ← 溫習頁共用程式（頁首／中轉頁／書單／DSE 試卷庫／頁尾）
+├─ study-core.js           ← 溫習頁共用程式（中轉頁／書單／DSE 試卷庫／頁首頁尾；study／study-room／專區頁）
+├─ study-header.js         ← 細版頁首頁尾（只有休息區／工作區／自訂任務用，唔使載入成個 study-core.js）
 ├─ study-tasks.js          ← Study Room 任務欄（每日懸賞／主線／支線／每週；只 study-room.html 載入）
 ├─ cs2-xp.js               ← CS2 XP 計算器（掛載於工作區 workspace.html）
 ├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於工作區 workspace.html）
@@ -179,11 +181,15 @@ D:\My website\
    - v25：`rest.html` 唔再載入 `data-study.js`（只為 `rest` 4 個字串就要 20.9 KB gz）；
      改為載入細檔 `data-rest.js`（約 0.5 KB gz），休息區首屏 96.9 → 78.1 KB gz。
 2. **`study.js` 拆成兩份**
-   - `study-core.js`（gzip 8.5 KB）：頁首、閱讀器、中轉頁、專區書單、DSE 倒計時／試卷庫、頁尾。
+   - `study-core.js`（gzip 8.4 KB）：閱讀器、中轉頁、專區書單、DSE 倒計時／試卷庫、頁首頁尾。
+   - `study-header.js`（gzip 1.6 KB，v28）：只畫頁首／頁尾，畀 rest／workspace／custom-task 用；
+     呢三頁唔再載入 27.8 KB 嘅 study-core.js（custom-task 首屏 −6.7 KB gz、workspace −6.7 KB gz、rest 而家 77.8 KB gz）。
    - `study-tasks.js`（gzip 41.8 KB）：Study Room 任務欄（每日懸賞槽位 v10、主線里程碑、支線、
      每週目錄、交付視窗、XP／金幣、雲端同步、打卡時數）。只有 `study-room.html` 載入。
    - `study.html`／`dse`／`chinese`／`history`／`rest`／`workspace`／`custom-task` 唔使再下載
      165 KB 原始碼（gzip 41.8 KB）。
+   - v28：`music-player.js`（gzip 12.6 KB）取代主頁 `script.js` 同 `rest.js` 各自一份嘅播放器；
+     休息區因為同時換走 `study-core.js`（−7.1 KB gz），首屏反而細咗（78.4 → 77.8 KB gz）。
 3. **首頁懶載入**
    - `novels.js`（gzip 12.5 KB）：捲到小說區附近或撳「閱讀」先載入；載完自動重畫卡片補回簡介／字數
      （`data.js` 的 `novels.books[].title` 令未載入前都顯示正確書名，唔會閃 key）。
@@ -230,7 +236,7 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
 # → PERF_BUDGET_OK — 全部頁面同關鍵圖片都在預算內
 ```
 
-- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 102、study ≤ 86、study-room ≤ 132、custom-task ≤ 84、
+- 預算寫在 `tools/perf-budget.mjs` 頂部：index ≤ 112、study ≤ 86、study-room ≤ 132、custom-task ≤ 84、
   rest ≤ 84、workspace ≤ 93、english／dse／chinese／history ≤ 72、timetable ≤ 45 KB gz；
   圖片：banner.webp ≤ 60、banner.jpg ≤ 120、thanks-preview.webp ≤ 65、timetable.webp ≤ 140 KB、
   `media/music/covers/*.webp` 各 ≤ 60 KB。
@@ -239,7 +245,9 @@ node tools/perf-budget.mjs --verbose  # 同時列出每頁每個檔案的 gzip �
   index 由 98 調到 102：v23 加購買願望清單 wishlist.js＋wishlist.css，實測 98.6 KB；清單樣式獨立成
   `wishlist.css` 只喺首頁載入，其他頁面首屏大小不變；
   rest 由 100 調到 84：v25 唔再載入 data-study.js（−20.9 KB gz）＋封面轉 WebP，實測 78.1 KB；
-  並加 4 張音樂封面 WebP 預算各 ≤ 60 KB。）
+  並加 4 張音樂封面 WebP 預算各 ≤ 60 KB；
+  index 由 102 調到 112：v28 播放器抽成共用 music-player.js 並加循環／隨機／睡眠定時／無障礙，
+  實測 107.9 KB gz（主頁 script.js 由 31.6 降到 26.8，music-player 12.6，淨 +7.5）。）
 - 超支會列明邊頁超幾多，並以 exit code 1 結束（可以放 CI）。`tools/` 已喺 `.assetsignore` 排除，唔會公開。
 - **改資料留意**：`dailyTasks`／`english`／`studyRoom`／`study`／`workspace`／`customTask`／
   `dse`／`chinese`／`history`／`dseCountdown` 而家喺 **`data-study.js`**；休息區 `rest` 喺 **`data-rest.js`**；
@@ -2177,7 +2185,7 @@ node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科�
 相片只係暫存，辨識完即刻刪（R2 lifecycle 3 日後備清除），所以 R2 唔會爆。
 
 **點樣入去**：`study.html` 專區卡「📷 自訂任務」或 `study-room.html` 標題列「📷 自訂任務 ↗」
-→ `custom-task.html`（頁首／頁尾由 `study-core.js` `data-study-page="custom"` 產生）。
+→ `custom-task.html`（頁首／頁尾由 `study-header.js` `data-study-page="custom"` 產生）。
 要先喺 Study Room 登入同步（token 存 `localStorage['ciallo:studySync:token']`）；未登入／
 token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣停用。
 
@@ -2327,18 +2335,41 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
 點入去就係一個安靜嘅音樂播放器，播嘅就係主頁的 **My Favorite Music**
 （同一個 `data.js` → `music` 資料，加歌、改歌名都係改嗰度）。
 
-- **功能同主頁一樣**：左右箭頭換專輯、曲目列表、播放／暫停、進度條拖曳跳秒、
-  音量、播完自動接下一首（專輯最後一首播完就停）、專輯主題色跟住換。
-- **額外細節**：
-  - 記住上次揀的專輯、曲目、音量（`localStorage` key `ciallo:rest:v1`）。
-    下次入嚟會停返上次嗰首（唔自動播，撳播放就續），音量都保留。
+- **同主頁共用同一個播放器**（v28 `music-player.js`）：左右箭頭換專輯、曲目列表、
+  播放／暫停、進度條拖曳跳秒、音量、專輯主題色跟住換；主頁 `#sec-music` 同休息區
+  用同一份程式碼，改一次兩邊都生效。
+- **播放模式（v28）**：
+  - 循環模式（播放列第二個掣，`#music-loop`）：**關**（播完最後一首就停）→ **整張循環**
+    （最後一首播完返去第 1 首）→ **單曲循環**（同一首由頭再播，掣上有「1」徽章）→ 關。
+    `aria-label`／`title` 會講明現時模式，狀態存 `ciallo:rest:v1`（`loop`）。
+  - 隨機播放（播放列第一個掣，`#music-shuffle`）：專輯內洗牌，一輪播完每首歌一次；
+    循環係「整張」就再洗牌繼續，循環係「關」就播完呢一輪停。`aria-pressed` 反映開關。
+  - 兩者都係**跟播放中專輯**（唔理畫面顯示緊邊張）；手動點曲目／媒體鍵上下一首會重設隨機隊列。
+- **睡眠定時（v28，只限休息區）**：播放列最右邊🌙掣（`#music-sleep`）打開選單：
+  關閉／15／30／45／60／90 分鐘。設定後掣上顯示剩餘時間（`m:ss`），`aria-live` 播報；
+  到時音量 3 秒淡出跟住自動暫停，音量還原；可以隨時再開選單改時間或取消。
+- **記住上次播放進度（v28）**：除專輯／曲目／音量／循環／隨機之外，每 5 秒、暫停、
+  拖完進度條、轉背景／關分頁都會把「播放中專輯＋曲目＋秒數」寫入 `ciallo:rest:v1`
+  （`timeAlbum`／`timeTrack`／`time`）。下次入休息區會停返上次嗰首同**上次位置**
+  （唔自動播，撳播放就由嗰度續；太接近結尾就由頭開始）。主頁唔記進度（唔影響主頁行為）。
+- **換專輯預載相鄰封面（v28）**：切去某張專輯時會用 `new Image()` 預載左右相鄰專輯封面，
+  下次轉過去唔會空白（封面已喺 cache）。
+- **手機提示（v28）**：休息區底部提示分兩款：桌面 `← → 換專輯 · 空白鍵 播放／暫停 · 🌙 睡眠定時`；
+  觸控裝置（`hover: none`／`pointer: coarse`）自動改成 `點箭咀換專輯 · 點曲目播放 · 拖進度條跳轉`
+  （`data-rest.js` 嘅 `hintTouch`）。
+- **無障礙（v28）**：
+  - `#music-play` 嘅 `aria-label` 跟狀態轉「播放」／「暫停」（`title` 同步）；
+  - 當前曲目 `.track` 加 `aria-current="true"`（播放中標題旁提示轉「播放中」）；
+  - 進度條 `aria-valuetext` = `已播 / 總長`（例 `1:23 / 3:45`）；
+  - 換專輯／換曲／定時設定／定時結束經隱藏 `#music-live`（`role="status" aria-live="polite"`）播報。
+- **其他細節**：
   - 鍵盤：`←` `→` 換專輯；`空白鍵` 播放／暫停（游標喺按鈕、拉桿、輸入框時唔會搶）。
   - 支援系統媒體控制（iPad 鎖屏、耳機線控）：顯示歌名／專輯／封面，
     可播放、暫停、上一首／下一首（同專輯內循環）、前後跳 10 秒。
   - 播放中分頁標題會變成 `♪ 歌名 — 休息區 — ciallo`。
   - 背景有一層好淡的專輯主題色柔光（`--rest-accent`），跟住換專輯變色。
-- **頁首／頁尾**：由 `study-core.js` 的 `data-study-page="rest"` 分支產生，
-  文字在 `data-rest.js` 的 `rest`（`title` / `subtitle` / `description` / `hint`）——
+- **頁首／頁尾**：由 `study-header.js` 產生（v28 起唔再用 study-core.js），
+  文字在 `data-rest.js` 的 `rest`（`title` / `subtitle` / `description` / `hint` / `hintTouch`）——
   v25 由 `data-study.js` 抽出，`rest.html` 唔再載入成個溫習資料庫。
 - **改內容**：只改 `data.js` 的 `music`（同主頁共用），
   `rest` 只係呢一頁的標題同提示字。
@@ -2369,12 +2400,40 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   eager/fetchpriority、ATRI 播放中切去 Aokana 後播完接 `atri/24-dear-moments.mp3`、Media Session
   next／prev 留喺播放中專輯循環、首頁同樣修正、390px 無溢出、0 runtime 錯誤）。
 
+### v28 體驗增強＋播放器共用（2026-12-30）
+
+- **共用播放器 `music-player.js`**：主頁 `script.js` 第 4 節同 `rest.js` 原本各有一份幾乎相同嘅播放器
+  （換專輯／曲目／進度條／音量／Media Session／鍵盤）。v28 抽出 `window.MusicPlayer.create(opts)`：
+  - 主頁：`persistKey: null`、`coverLoading: 'lazy'`、`sleepTimer: false`、`spaceKey: false`、
+    `onLyricsNeeded: ensureLyrics`、`canArrow: musicCanArrow`（有彈窗／漫畫區／音樂區隱藏時唔搶左右鍵）。
+  - 休息區：`persistKey: 'ciallo:rest:v1'`、`restoreProgress: true`、`coverLoading: 'eager'`、
+    `pageTitle: '休息區'`、`bodyAccentVar: '--rest-accent'`、`sleepTimer: true`、`spaceKey: true`。
+  - 元素 id／class 維持不變（`#music-content`、`#music-cover`、`#music-play`、`#music-bar`…）；
+    主頁歌詞仍然 lazy 載入（`lrc.js`＋`lyrics-panel.js` 捲到音樂區先載入，再 `player.mountLyrics()`）；
+    休息區照舊即時 mount。
+  - `MusicPlayer.last` 係最新建立嘅播放器 API（debug／自動化測試用，例如 `setSleep(0.03)`）。
+- **`study-header.js`**：`study-core.js` 拆出細版頁首／頁尾，`rest.html`／`workspace.html`／
+  `custom-task.html` 改用佢；`study-core.js` 只剩 `hub`／`room`／`subject` 分支
+  （`study.html`／`study-room.html`／`dse`／`chinese`／`history` 不變）。
+- **v28 實測**：Electron+CDP 休息區 31/31＋主頁／頁首頁尾 23/23 PASS，重點：
+  - 循環 off→all→one→off（標籤／徽章）、單曲循環 ended 重播同一首、整張循環最後一首 ended 返第 1 首、
+    循環關閉單曲專輯 ended 停止並清走 `aria-current`；隨機播放一輪 4 首唔重複、循環關閉播完即停；
+  - 睡眠定時選單／倒數／`aria-live`／到期淡出 3 秒暫停＋音量還原；取消／再設正常；
+  - 關頁前寫入進度 → 重載還原專輯／曲目／封面並由 ≈42 秒繼續（唔係 0:00）；
+    重載保留循環（整張）＋隨機狀態；`showAlbum` 唔會再蓋走待還原曲目；
+  - 切去專輯 1 時預載相鄰封面 `aokana.webp`；手機 390 觸控提示、無橫向溢出、睡眠選單在畫面內；
+  - 無障礙：`aria-label` 播放↔暫停、`aria-current`、`aria-valuetext` `已播/總長`、`#music-live` 播報；
+  - 主頁：共用播放器、歌詞 lazy、封面正方形 512 WebP、鍵盤換專輯（漫畫區唔搶）、
+    循環切換、手機 390 按鈕在畫面內、0 runtime 錯誤；
+  - `rest`／`workspace`／`custom-task` 頁首頁尾內容／返回連結／頁尾連結正常、`study.html` 中轉頁不變。
+- **效能預算**：index 102 → 112（實測 107.9 KB gz）；rest 77.8 KB gz；其他頁面不變。
+
 ## 工作區（`workspace.html`，獨立分頁）
 
 溫習中轉頁 `study.html` 的專區卡片多咗一張「**⚒ 工作區**」，就喺「♪ 休息區」旁邊。
 同休息區一樣，工作區係**獨立分頁** `workspace.html`（唔再係 `/study` 入面的一個 section）：
 
-- **頁首／頁尾**：由 `study-core.js` 的 `data-study-page="workspace"` 分支產生，
+- **頁首／頁尾**：由 `study-header.js`（`data-study-page="workspace"`）產生（v28 前係 study-core.js），
   文字在 `data-study.js` → `workspace`（`title` / `subtitle` / `description`）。
 - **中轉頁卡片**：`data-study.js` → `study.subjects`（`key: 'workspace'`、`icon: '⚒'`、
   `page: 'workspace.html'`、`meta: '2 個工具'`）。

@@ -12,8 +12,9 @@
   休息區
   ----------------------------------------------------------------------------
   聽主頁的 My Favorite Music（data.js → music），播放器功能同主頁一樣。
-  頁首／頁尾由 study-core.js（data-study-page="rest" 分支）產生，
-  播放器由 rest.js 產生；所有音樂資料都嚟自 data.js，唔使改呢個檔。
+  頁首／頁尾由 study-header.js 產生，播放器核心由共用 music-player.js 提供
+  （同主頁 #sec-music 同一份），rest.js 只負責啟動同記住上次播放狀態；
+  所有音樂資料都嚟自 data.js，唔使改呢個檔。
   ⚠ 休息區刻意唔載入 erosion.js —— 呢一頁唔會有貪饕侵蝕特效。
   v25：唔再載入成個 data-study.js（84 KB）；頁首 4 個字串改由細檔 data-rest.js 提供。
 -->
@@ -62,9 +63,10 @@
 
 <script src="data.js"></script>
 <script src="data-rest.js"></script>
-<script src="study-core.js"></script>
+<script src="study-header.js"></script>
 <script src="lrc.js"></script>
 <script src="lyrics-panel.js"></script>
+<script src="music-player.js"></script>
 <script src="rest.js"></script>
 </body>
 </html>

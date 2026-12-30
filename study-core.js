@@ -9,9 +9,9 @@
  *    data-study-page="hub"                 → 溫習中轉頁（study.html）
  *    data-study-page="subject" data-subject="history" → 專區頁 / DSE 試卷庫
  *    data-study-page="room"                → Study Room（只畫頁首；任務欄交畀 study-tasks.js）
- *    data-study-page="rest"                → 休息區（頁首）
- *    data-study-page="workspace"           → 工作區（頁首）
- *    data-study-page="custom"              → 自訂任務（頁首）
+ *
+ *  v28：rest／workspace／custom 只係要頁首同頁尾，已改用細檔 study-header.js
+ *  （唔使為咗幾個字串下載成個 study-core.js）。
  *
  *  資料來源：data-study.js（study.html 會連 data.js 一齊載入）。
  *  刻意不共用 script.js —— 那個是主頁用的，會去找主頁才有的元素。
@@ -25,9 +25,6 @@
  *    <body data-study-page="subject" data-subject="history">
  *                                                  → 專區頁（history.html / chinese.html）
  *    <body data-study-page="room">                 → Study Room（study-room.html，頁首＋任務欄）
- *    <body data-study-page="rest">                 → 休息區（rest.html，頁首）
- *    <body data-study-page="workspace">            → 工作區（workspace.html，頁首；分頁由 workspace.js 處理）
- *    <body data-study-page="custom">               → 自訂任務（custom-task.html，頁首；內容由 custom-task.js 處理）
  *
  *  所有文字與書單都來自 data.js：
  *    study.subjects  中轉頁要列哪些專區
@@ -269,12 +266,6 @@
       f.appendChild(el('p', { class: 'footer__credits', text: '目前有 ' + n + ' 個專區。' }));
     } else if (PAGE === 'room') {
       f.appendChild(el('p', { class: 'footer__credits', text: '讀書紀錄只存放在這部裝置的瀏覽器。' }));
-    } else if (PAGE === 'rest') {
-      f.appendChild(el('p', { class: 'footer__credits', text: '聽下歌，休息夠再返去溫習。' }));
-    } else if (PAGE === 'workspace') {
-      f.appendChild(el('p', { class: 'footer__credits', text: '小工具：到站預報、CS2 XP 計算器。' }));
-    } else if (PAGE === 'custom') {
-      f.appendChild(el('p', { class: 'footer__credits', text: '相片只作 AI 辨識用，辨識後即刪；文字紀錄永久保留。' }));
     } else if (SUBJECT) {
       f.appendChild(el('p', {
         class: 'footer__credits',
@@ -648,15 +639,6 @@
       const cfg = (D && D.studyRoom) || { title: 'Study Room' };
       renderHeader(cfg, 'study.html', '← 回到溫習');
       /* 任務欄同雲端同步由 study-tasks.js 接手 */
-    } else if (PAGE === 'rest') {
-      const cfg = (D && D.rest) || { title: '休息區' };
-      renderHeader(cfg, 'study.html', '← 回到溫習');
-    } else if (PAGE === 'workspace') {
-      const cfg = (D && D.workspace) || { title: '工作區' };
-      renderHeader(cfg, 'study.html', '← 回到溫習');
-    } else if (PAGE === 'custom') {
-      const cfg = (D && D.customTask) || { title: '自訂任務' };
-      renderHeader(cfg, 'study-room.html', '← 回到 Study Room');
     } else {
       renderHeader(
         SUBJECT || { title: '找不到專區' },
