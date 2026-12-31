@@ -43,6 +43,7 @@ D:\My website\
 ├─ english-paper.css       ← 英文專區暖紙版面（只 english.html 載入：同步列／主題晶片／拼寫卡／復盤卡）
 ├─ study-room-paper.css    ← Study Room 暖紙版面（只 study-room.html 載入：計時卡／任務欄／打卡紀錄／彈窗）
 ├─ rest-paper.css          ← 休息區暖紙版面（只 rest.html 載入：深色紙面板播放器／歌詞面板／暖光背景）
+├─ workspace-paper.css     ← 工作區暖紙版面（只 workspace.html 載入：分頁紙卡／CS2 XP 表單／到站預報全部元件）
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
 │   └─ music\              ← ★ 冷戰時期歷史音樂（獨立分頁，自己帶 4 個檔案）
@@ -1067,8 +1068,8 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   - `zone-paper.js`：只喺暖紙專區頁載入，負責計 issue 細線（`Zone 03 — History Notes`）、
     份數、01 目錄說明同右邊註腳（級別數／合共 MB）；刻意唔加入 `study-core.js`，避免 study.html 白下載。
 - **已改暖紙版面嘅專區**：歷史（`history.html`）、中文（`chinese.html`）、DSE 試卷庫（`dse.html`）、
-  時間表（`timetable.html`）、英文（`english.html`）、Study Room（`study-room.html`）、休息區（`rest.html`）；
-  其餘（工作區／自訂任務）逐步跟住改。
+  時間表（`timetable.html`）、英文（`english.html`）、Study Room（`study-room.html`）、休息區（`rest.html`）、
+  工作區（`workspace.html`）；其餘（自訂任務）逐步跟住改。
   - 英文專區：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `english-paper.css`
     （同步列、主題晶片、進度條、拼寫卡、發音／語速按鈕、輸入框與提交掣、逐字母 diff、寫作升級復盤卡）。
     `english.js` 嘅 `renderHeader()` 輸出 issue 細線（`ZONE 02 — ACTIVE RECALL`）／字数／註腳／新頁尾，
@@ -1084,6 +1085,12 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
     hero issue 細線顯示「Zone 04 — Rest Area／4 張專輯 · 10 首」（`rest.js` 由 `data.js` 計），
     `rest.js` 保留 `create()` 設定（`sleepTimer`／`spaceKey`／`restoreProgress`／`persistKey: 'ciallo:rest:v1'`）不變；
     `study-header.js` 嘅 `el()` 支援 `html`，有 `#masthead` 嘅頁面自動輸出 `footer__inner`。
+  - 工作區：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `workspace-paper.css`
+    （分頁紙卡 active 墨底珊瑚影、面板墨線框錯位影；`.cs2xp__*` 表單／統計格／條紋進度條／徽章／隊列；
+    `.hkb-*` 搜尋框／收藏車站／結果卡／路線站點／到站卡／營運商標籤全部暖紙色）。
+    hero issue 細線「Zone 05 — Workspace／2 個工具」，按鈕「打開工具箱」＋「到站預報」「CS2 XP 計算器」直接跳 `#bus`／`#cs2` 深鏈；
+    `workspace.js`／`hkbus-eta.js`／`cs2-xp.js` 邏輯完全不變，DOM 只加新骨架（`#wk-tools`／`#wk-count`／`#wk-note`／`.wk__intro`），
+    masthead 手機選單用一小段 inline script 開關；≤560px 只留一個連結＋選單掣，≤420px CS2 欄位單欄、下拉 `min-width:0`（避免 320 溢出）。
   - DSE 試卷庫：
 
 ```css
