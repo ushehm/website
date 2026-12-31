@@ -233,11 +233,6 @@ body[data-study-page="room"] #daily-tasks .qb-slot.is-unlocked .qb-slot__state{c
 body[data-study-page="room"] #daily-tasks .qb-slot.is-unlocked.is-done .qb-slot__state{color:var(--olive)}
 body[data-study-page="room"] #daily-tasks .qb-slot.is-done .daily__text{color:var(--ink-3)}
 body[data-study-page="room"] #daily-tasks .qb-slot__empty{color:var(--ink-3);font-family:var(--mono);font-size:10px}
-body[data-study-page="room"] #daily-tasks .qb-slot__drop{
-  border:1px solid var(--line-2);border-radius:2px;background:transparent;color:var(--ink-3);
-  font-size:10px;
-}
-body[data-study-page="room"] #daily-tasks .qb-slot__drop:hover:not(:disabled){border-color:var(--danger);color:var(--danger)}
 body[data-study-page="room"] #daily-tasks .qb-badge{
   border-radius:2px;border:1px solid currentColor;font-size:10px;
 }
@@ -312,10 +307,6 @@ body[data-study-page="room"] #daily-tasks .daily__item:hover{border-color:var(--
 body[data-study-page="room"] #daily-tasks .daily__item.is-done{opacity:1;border-color:var(--olive);background:rgba(95,122,75,.05)}
 body[data-study-page="room"] #daily-tasks .daily__item.is-done .daily__text{color:var(--ink-3);text-decoration-color:var(--ink-3)}
 body[data-study-page="room"] #daily-tasks .daily__text{font-size:13px;color:var(--ink)}
-body[data-study-page="room"] #daily-tasks .daily__box{border:1.5px solid var(--ink-2);border-radius:2px;background:var(--paper-3)}
-body[data-study-page="room"] #daily-tasks .daily__check:checked + .daily__box{background:var(--olive);border-color:var(--olive)}
-body[data-study-page="room"] #daily-tasks .daily__check:checked + .daily__box::after{border-color:var(--paper-3)}
-body[data-study-page="room"] #daily-tasks .daily__check:focus-visible + .daily__box{outline:2px solid var(--coral);outline-offset:2px}
 body[data-study-page="room"] #daily-tasks .daily__done{
   border:1px solid var(--gold);border-radius:2px;
   background:repeating-linear-gradient(135deg,rgba(190,136,43,.07) 0 10px,transparent 10px 20px),var(--paper);
@@ -377,12 +368,6 @@ body[data-study-page="room"] #daily-tasks .qb-pool__item{
 }
 body[data-study-page="room"] #daily-tasks .qb-pool__item.is-accepted{opacity:1;border-color:var(--olive);background:rgba(95,122,75,.05)}
 body[data-study-page="room"] #daily-tasks .qb-pool__text{font-size:12px;color:var(--ink)}
-body[data-study-page="room"] #daily-tasks .qb-take{
-  border:1px solid var(--gold);border-radius:2px;background:rgba(190,136,43,.08);
-  color:var(--gold);font-size:10.5px;font-weight:700;padding:3px 10px;
-}
-body[data-study-page="room"] #daily-tasks .qb-take:hover:not(:disabled){background:rgba(190,136,43,.18);border-color:var(--gold)}
-body[data-study-page="room"] #daily-tasks .qb-take:disabled{color:var(--ink-3);border-color:var(--line-2);background:transparent}
 
 /* 模式切換（隨機／自選）＋ 權重說明 */
 body[data-study-page="room"] #daily-tasks .qb-mode__label{

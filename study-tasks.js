@@ -1037,17 +1037,6 @@
     return syncBountyDerived(out);
   }
 
-  function readIdList(key) {
-    const s = readTaskStore();
-    return Array.isArray(s[key]) ? s[key].slice() : [];
-  }
-
-  function writeIdList(key, ids) {
-    const s = readTaskStore();
-    s[key] = ids;
-    writeTaskStore(s);
-  }
-
   /* ── 可重複交付（每週任務）─────────────────────────────────────────────
    *  - `s[periodKey]` 仍然只存已完成 item id（每個 id 一次，畀連續紀錄／進度用）。
    *  - `s.repeats['weekly:YYYY-MM-DD:item-id']` 記該週期該項總交付次數。

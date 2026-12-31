@@ -178,9 +178,6 @@
 .cs2xp__goal-title{font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;color:var(--ink-3)}
 .cs2xp__goal-val{font-size:12.5px;color:var(--ink)}
 .cs2xp__goal-val b{font-family:var(--serif);font-weight:400;font-size:16px;color:var(--gold)}
-
-/* ── 到站預報 ────────────────────────────────────────────── */
-.hkb{gap:14px}
 .hkb__home,.hkb__route{gap:14px}
 
 .hkb-search__icon{color:var(--coral);left:14px}

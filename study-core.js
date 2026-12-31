@@ -70,10 +70,6 @@
     if (n) n.textContent = v || '';
   }
 
-  function fmtMB(bytes) {
-    return (bytes / 1048576).toFixed(1) + ' MB';
-  }
-
   function pad2(n) {
     return (n < 10 ? '0' : '') + n;
   }

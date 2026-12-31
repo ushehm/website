@@ -7,7 +7,7 @@
  *  這裡放主頁＋全站共用資料：
  *    meta / banner / profile / links / linkGate / games / about / guestbook /
  *    footer / easterEgg / thanks / music / member / galleryEgg / donate /
- *    comic / ai / novels / erosion
+ *    comic / ai / novels
  *  溫習相關資料（每日任務、英文、Study Room、DSE 試卷庫、書單）已搬到
  *  data-study.js，只有溫習子頁面先會載入（主頁唔使下載）。
  *
@@ -616,55 +616,4 @@ const SITE_DATA = {
       }
     ]
   },
-
-  /* ──────────────────────────────────────────────────────────────────────
-   *  貪饕侵蝕（Voracity Erosion）氛圍特效
-   * ----------------------------------------------------------------------
-   *  純視覺點綴：所有圖層 pointer-events: none，永遠唔會阻擋點擊／滾動／閱讀。
-   *
-   *  進度唔係用固定秒數，而係跟住上面 dseCountdown 的進度條（同一條時間線）：
-   *    ratio        = (現在 - startISO) / (targetISO - startISO)   0 → 1
-   *    erosionLevel = ratio × maxLevel                             0% → 50%（封頂）
-   *    潛伏期：ratio 50%–75%（erosionLevel 25%–37.5%）
-   *           四角暗紫／深黑漸層暗角＋慢呼吸、裝飾文字短暫 RGB 偏移
-   *           偶爾邊框紅色閃電（每 8–14 秒一次，弱）+ 暗紅脈動
-   *    蔓延期：ratio 75%–100%（erosionLevel 37.5%–50%）
-   *           暗角擴大＋ Canvas 墨漬邊界（中心保持乾淨）＋游標 hover 暗紫光暈
-   *           紅色閃電更密更強（每 4–8 秒一次）
-   *  （2026-12-20 約為 ratio 50.6% → 潛伏期；2027-02-12 左右入蔓延期；04-08 封頂。）
-   *
-   *  全站只出現一次：第一次開任何一頁就會自動開始；狀態存 localStorage，
-   *  轉頁／重新整理會延續同一次（唔會重新開始），按「解除侵蝕」後永久唔再出現。
-   *  想重新體驗：喺瀏覽器 console 執行
-   *      localStorage.removeItem('ciallo:erosion:v1'); location.reload();
-   * ──────────────────────────────────────────────────────────────────── */
-  erosion: {
-    storageKey: 'ciallo:erosion:v1',
-    maxLevel: 50,           // 侵蝕上限（%）；ratio × maxLevel
-    stage1At: 50,           // ratio 幾多 % 入「潛伏期」
-    stage2At: 75,           // ratio 幾多 % 入「蔓延期」
-    fadeMs: 1000,           // 按「解除侵蝕」後淡出時間（毫秒）
-    revealDelayMs: 650,     // 按鈕浮現延遲（毫秒）
-    glitchMinMs: 5000,      // 裝飾文字 RGB 偏移：最短間隔
-    glitchMaxMs: 8000,      // 裝飾文字 RGB 偏移：最長間隔
-    glitchDurationMs: 280,  // 每次偏移持續時間
-    hoverChance: 0.35,      // 蔓延期：游標經過元素時觸發紫光嘅機率
-    hoverGlowMs: 1100,      // 紫光維持時間
-    // 紅色閃電：潛伏期（少而弱）／蔓延期（密而強）
-    boltStage1MinMs: 8000,  // 潛伏期：兩次閃電最短間隔
-    boltStage1MaxMs: 14000, // 潛伏期：最長間隔
-    boltStage2MinMs: 4000,  // 蔓延期：最短間隔
-    boltStage2MaxMs: 8000,  // 蔓延期：最長間隔
-    boltDurationMs: 480,    // 每次閃電持續時間（單一拍，唔會快速閃爍）
-    boltChanceTwo: 0.45,    // 一次劈出 2 道閃電嘅機率（其餘 1 道）
-    // 只揀非關鍵裝飾文字（kicker），唔會揀正文
-    glitchTargets: ['.quest__kicker', '.daily__kicker'],
-    // 蔓延期 hover 紫光嘅目標容器
-    hoverTargets: ['.quest', '.daily', '.eng-card', '.subject', '.book', '.subhead',
-                   '.quest-item', '.daily__item', '.btn', '.section-nav a', 'button'],
-    buttonLabel: '解除侵蝕',
-    buttonSub: 'PURGE',
-    ariaLabel: '解除侵蝕特效，淨化系統'
-  },
-
 };

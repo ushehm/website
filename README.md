@@ -33,8 +33,6 @@ D:\My website\
 ├─ cs2-xp.js               ← CS2 XP 計算器（掛載於工作區 workspace.html）
 ├─ hkbus-eta.js            ← 香港公共交通到站預報（掛載於工作區 workspace.html）
 ├─ novels.js               ← 小說內文（首頁按需要懶載入：捲到小說區或撳「閱讀」先下載）
-├─ erosion.js              ← 貪饕侵蝕氛圍特效（全站一次；設定在 data.js 的 erosion）
-├─ erosion-boot.js         ← 等頁面 load 完先非同步載入 erosion.js（特效唔阻首屏）
 ├─ style.css               ← 樣式，顏色集中在最上面的 :root；全部頁面共用
 ├─ paper.css               ← 首頁暖紙編輯風《遊戲手帖》覆蓋層（只 index.html 載入，排喺 style.css／wishlist.css 之後）
 ├─ study-paper.css         ← 溫習中轉頁暖紙《溫習手帖》主題（只 study.html 載入，排喺 style.css 之後）
@@ -93,7 +91,7 @@ D:\My website\
 `style.css` 只管外觀。幾邊互不干擾。
 
 > **資料放在哪個檔？**（v15 起拆分）
-> - 主頁／全站（banner、遊戲、音樂、連結、關於我、novels 清單、erosion…）→ **`data.js`**
+> - 主頁／全站（banner、遊戲、音樂、連結、關於我、novels 清單…）→ **`data.js`**
 > - 溫習相關（dseCountdown、dailyTasks、english、study、studyRoom、workspace、customTask、dse、chinese、history）→ **`data-study.js`**
 > - 休息區頁首 4 個字串（`rest`）→ **`data-rest.js`**（v25 由 `data-study.js` 抽出；`rest.html` 唔再載入成個 `data-study.js`）
 > - 小說內文 → `novels.js`；樣式 → `style.css`。
@@ -103,8 +101,8 @@ D:\My website\
 > 有 JS 時 `script.js` 仍會用 `data.js` 重建，所以改內容照樣改 `data.js`；
 > 想連冇 JS／抓取器都同步，就順手更新 `index.html` 對應的靜態文字。
 >
-> 首頁首屏只下載 `data.js`（唔再下載溫習資料）；`novels.js`、`lrc.js`、`lyrics-panel.js`、`erosion.js`
-> 改為按需要／load 後才載入 —— 詳見下面「效能：按頁分包、懶載入、WebP 與效能預算（v15）」。
+> 首頁首屏只下載 `data.js`（唔再下載溫習資料）；`novels.js`、`lrc.js`、`lyrics-panel.js`
+> 改為按需要才載入 —— 詳見下面「效能：按頁分包、懶載入、WebP 與效能預算（v15）」。
 
 
 ## 怎麼改內容
@@ -181,7 +179,7 @@ D:\My website\
 
 1. **`data.js` 按用途拆兩份**
    - `data.js`（主頁／全站基本資料，gzip 29.1 → 13.4 KB）：meta、banner、profile、links、linkGate、
-     games、about、guestbook、footer、easterEgg、thanks、music、member、galleryEgg、donate、comic、ai、novels、erosion。
+     games、about、guestbook、footer、easterEgg、thanks、music、member、galleryEgg、donate、comic、ai、novels。
    - `data-study.js`（溫習頁專用，gzip 16.9 KB）：dseCountdown、dailyTasks（連 DSE 每週 180 份）、
      english、study、studyRoom、workspace、customTask、dse、chinese、history。
    - 冇 `data.js` 嘅頁（study-room／custom-task／workspace／english／dse／chinese／history）由
@@ -203,9 +201,8 @@ D:\My website\
    - `novels.js`（gzip 12.5 KB）：捲到小說區附近或撳「閱讀」先載入；載完自動重畫卡片補回簡介／字數
      （`data.js` 的 `novels.books[].title` 令未載入前都顯示正確書名，唔會閃 key）。
    - `lrc.js`＋`lyrics-panel.js`（gzip 6.3 KB）：捲到音樂區或撳歌先載入，載完自動 mount 歌詞面板。
-4. **`erosion.js` 延後載入（全站）**
-   - 新 `erosion-boot.js`（0.7 KB gz）喺 `load` 完、空閒時間（`requestIdleCallback`，timeout 2.5s）
-     先非同步插入 `erosion.js`；氛圍特效唔再同首屏爭 bandwidth／主線程。`rest.html` 本身冇 erosion。
+4. **~~`erosion.js` 延後載入~~（已於 2026-12-31 整套移除）**
+   - 貪饕侵蝕特效（`erosion.js`、`erosion-boot.js`、`data.js` 嘅 `erosion` 設定、`style.css` 嘅 `.erosion*` 樣式）已經冇任何頁面載入，已全部刪除。
 5. **圖片轉 WebP（ffmpeg libwebp）**
    - `images/banner.webp`：109 KB → 50 KB（−54%）；head `<link rel="preload">` 改指 .webp；
      `script.js` 載入失敗時退回 `banner.jpg`，再失敗保持漸層。
@@ -1682,7 +1679,7 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 原始檔是 `user provide image/WhatsApp Image 2026-10-19 at 4.49.23 PM.jpeg`。
   **必須複製進來**，因為 `user provide image/` 被 `.gitignore` 和 `.assetsignore`
   擋著，放在那裡不會被上傳。
-- 頁面內容純 HTML + CSS（氛圍特效 erosion 由 `erosion-boot.js` 喺 load 後非同步載入，唔影響內容）
+- 頁面內容純 HTML + CSS（玩法、圖片同下載連結全部係靜態，唔使等 JS 載入）
 - 點圖片或「查看原圖 ↗」會開原圖，手機可以雙指放大
 - 圖片有明確 `width` / `height`，避免載入時版面跳動
 
@@ -1767,48 +1764,11 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
 目前最大的一個是 18.45 MiB，全部合格。整站現在約 184.6 MB。
 
 
-## 貪饕侵蝕（Voracity Erosion）氛圍特效
+## 貪饕侵蝕（Voracity Erosion）氛圍特效（已移除）
 
-`erosion.js` ＋ `style.css` 最尾那段。**全站 8 頁都有載入，但整個網站只會出現一次。**
-
-- **純視覺、絕不阻擋操作**：圖層 `#erosion-root` 全部 `pointer-events: none`，`z-index: 35`
-  （高過一般內容、低過 sticky 導覽列 40 與 modal 100）。唯一可點擊的是右下角浮動按鈕
-  `#erosion-purge`「解除侵蝕 / PURGE」。入面分四層：`.erosion__vignette`（暗角）、
-  `.erosion__ink`（墨漬 Canvas）、`.erosion__pulse`（暗紅脈動）、`.erosion__bolt`（閃電 Canvas）。
-- **進度跟住 DSE 進度條**（讀 `data-study.js` → `dseCountdown` 的 `startISO` → `targetISO`；主頁唔載入 data-study.js，所以 `erosion.js` 內置同一對預設日期做 fallback，改日期時兩邊要一齊改）：
-  `ratio = (現在 − 開學) / (開考 − 開學)`、`erosionLevel = ratio × 50%`（封頂）。
-  - `ratio` 50%–75%（level 25%–37.5%）**潛伏期**：四角暗紫／深黑漸層暗角＋慢呼吸
-    （7.5 秒一輪）；每 5–8 秒 1–2 個 `.quest__kicker` / `.daily__kicker` 裝飾文字短暫
-    RGB 色差偏移（0.28 秒），正文完全唔郁；**每 8–14 秒**邊框劈出一次紅色閃電（弱）。
-  - `ratio` 75%–100%（level 37.5%–50%）**蔓延期**：暗角放大（scale 1.18）＋ Canvas
-    墨漬邊界（約 16fps、緩慢蠕動、只貼邊框四周，中心閱讀區保持乾淨）＋游標經過
-    `.quest`／`.daily`／`.eng-card`／`.subject`／`.book`／按鈕等元素時，35% 機會泛暗紫光暈
-    約 1.1 秒；**紅色閃電每 4–8 秒一次（密而強）**。到 2027-04-08 後封頂維持 50%。
-  - 2026-12-20 約 `ratio 50.6%` → 剛踏入潛伏期；2027-02-12 左右踏入蔓延期。
-- **紅色閃電＋暗紅脈動**：由 `#erosion-root > canvas.erosion__bolt` 畫出，沿四邊其中 1–2 條
-  邊鋸齒狀劈落（45% 機會一次兩道），有主電芯＋分支，筆觸永遠留在邊框帶內（橫向最多 120px、
-  直向最多 120px），**絕對唔會入中心閱讀區**。擊中時 root 加 `.is-striking`，`.erosion__pulse`
-  在四角／邊緣泛起暗紅脈動（潛伏期強度 0.62、蔓延期 0.95）。每次約 0.48 秒，單一拍急升
-  再衰減，唔會快速閃爍（每 4–14 秒先一次，遠低於 3Hz）。手機窄屏閃電線再加粗 1.25 倍。
-- **手機加強**：`innerWidth ≤ 520` 時暗角再推高 0.08；墨漬邊框帶唔再用 `min(闊,高)`
-  做單一基準，改為**橫向用高度、直向用寬度分開計**（上下最少 60px、左右最少 48px），
-  手機唔會再變成一條好幼嘅線。
-- **只出現一次**：狀態存 `localStorage` key `ciallo:erosion:v1`（`firstSeenAt` / `purgedAt`）。
-  未清除前，轉頁或重新整理都係延續同一條進度（唔會重播或重新開始）；一按「解除侵蝕」
-  就 1 秒淡出（同時即時中止閃電、清走所有 timer）、寫入 `purgedAt`，之後**任何分頁都唔會
-  再出現**（其他已開住嘅分頁會經 `storage` event 即時跟住淡出）。想重新體驗：喺 console 執行
-  `localStorage.removeItem('ciallo:erosion:v1'); location.reload();`
-- **設定**：全部在 `data.js` 的 `erosion` 區塊：
-  - 閃電：`boltStage1MinMs` / `boltStage1MaxMs`（潛伏期 8000–14000）、
-    `boltStage2MinMs` / `boltStage2MaxMs`（蔓延期 4000–8000）、`boltDurationMs`（480）、
-    `boltChanceTwo`（0.45）
-  - 其他：`glitchMinMs` / `glitchMaxMs` / `hoverChance` / `hoverGlowMs` / `fadeMs` /
-    目標 selector / 按鈕文字；`maxLevel` / `stage1At` / `stage2At` 可調上限與階段門檻。
-- **減少動態**：`prefers-reduced-motion: reduce` 時停用呼吸、RGB 偏移、hover 紫光、
-  **所有閃電與暗紅脈動**，墨漬只畫一次靜態。
-- **唔支援 Canvas 嘅環境**：閃電與墨漬自動跳過，只保留暗角＋脈動，其餘照常運作，唔會報錯。
-- **除錯**：console 執行 `VoracityErosion._strike()` 可以即刻試劈一下閃電。
-- **注意**：`data.js` 的 `erosion.storageKey` 改名或者手動清 localStorage 都會當成新一次。
+2026-12-31：呢個特效喺 v30 暖紙版面改版後已經冇任何頁面載入，整套刪除——
+`erosion.js`、`erosion-boot.js`、`data.js` 嘅 `erosion` 設定、`style.css` 嘅 `.erosion*` 樣式
+同所有頁面嘅註解引用都清走咗（`localStorage` 嘅舊 key `ciallo:erosion:v1` 唔影響運作）。
 
 ## DSE 試卷庫（子頁面 `dse.html`）
 
@@ -2445,9 +2405,7 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   v25 由 `data-study.js` 抽出，`rest.html` 唔再載入成個溫習資料庫。
 - **改內容**：只改 `data.js` 的 `music`（同主頁共用），
   `rest` 只係呢一頁的標題同提示字。
-- **休息區冇貪饕侵蝕**：`rest.html` 刻意唔載入 `erosion.js`，
-  入到休息區唔會有暗角／墨漬／閃電／解除侵蝕按鈕；
-  其他頁面的侵蝕狀態照舊（冇被清除嘅話返去其他頁會繼續）。
+- **貪饕侵蝕特效**：全站已於 2026-12-31 移除（連 `erosion.js`／`erosion-boot.js`／設定／樣式一併刪除），休息區亦一樣。
 - 主頁 `script.js` 順手修咗一個小 bug：切去第二張專輯後撳第一首，
   以前會誤當成「再撳同一首」而暫停舊歌，而家會正確播放新專輯第一首。
 

@@ -141,17 +141,6 @@
   let subject = '';
 
   function elapsed() { return accumulated + (running ? Date.now() - startedAt : 0); }
-  function fmtDate(ts) {
-    const d = new Date(ts);
-    const p = hkParts();
-    // 用 en-GB + HK 時區保证日期時間都是香港
-    const s = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Hong_Kong', month: '2-digit', day: '2-digit',
-      hour: '2-digit', minute: '2-digit', hour12: false
-    }).format(d);
-    return s;
-  }
-
   function renderTimer() {
     const box = document.getElementById('focus-timer');
     if (!box) return;
@@ -578,16 +567,6 @@
       ul.appendChild(li);
     });
     sec.appendChild(ul);
-  }
-
-  /* 按香港日期聚合每日總毫秒 */
-  function dailyTotals(log) {
-    const map = {};
-    log.forEach(function (r) {
-      const day = hkDayKey(r.ts);
-      map[day] = (map[day] || 0) + (r.ms || 0);
-    });
-    return map;
   }
 
   /* 連續天數：今天有記錄就由今天算，否則由昨天算 */
