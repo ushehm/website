@@ -115,7 +115,7 @@
   const ICONS = {
     // Steam
     steam: {
-      color: '#66c0f4',
+      color: '#1B6CA8',
       svg: '<path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/>'
     },
     // Discord
@@ -125,38 +125,38 @@
     },
     // X
     x: {
-      color: '#ffffff',
+      color: '#1E1B17',
       svg: '<path d="M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z"/>'
     },
     // Instagram
     instagram: {
-      color: '#E1306C',
+      color: '#C13584',
       svg: '<path d="M7.0301.084c-1.2768.0602-2.1487.264-2.911.5634-.7888.3075-1.4575.72-2.1228 1.3877-.6652.6677-1.075 1.3368-1.3802 2.127-.2954.7638-.4956 1.6365-.552 2.914-.0564 1.2775-.0689 1.6882-.0626 4.947.0062 3.2586.0206 3.6671.0825 4.9473.061 1.2765.264 2.1482.5635 2.9107.308.7889.72 1.4573 1.388 2.1228.6679.6655 1.3365 1.0743 2.1285 1.38.7632.295 1.6361.4961 2.9134.552 1.2773.056 1.6884.069 4.9462.0627 3.2578-.0062 3.668-.0207 4.9478-.0814 1.28-.0607 2.147-.2652 2.9098-.5633.7889-.3086 1.4578-.72 2.1228-1.3881.665-.6682 1.0745-1.3378 1.3795-2.1284.2957-.7632.4966-1.636.552-2.9124.056-1.2809.0692-1.6898.063-4.948-.0063-3.2583-.021-3.6668-.0817-4.9465-.0607-1.2797-.264-2.1487-.5633-2.9117-.3084-.7889-.72-1.4568-1.3876-2.1228C21.2982 1.33 20.628.9208 19.8378.6165 19.074.321 18.2017.1197 16.9244.0645 15.6471.0093 15.236-.005 11.977.0014 8.718.0076 8.31.0215 7.0301.0839m.1402 21.6932c-1.17-.0509-1.8053-.2453-2.2287-.408-.5606-.216-.96-.4771-1.3819-.895-.422-.4178-.6811-.8186-.9-1.378-.1644-.4234-.3624-1.058-.4171-2.228-.0595-1.2645-.072-1.6442-.079-4.848-.007-3.2037.0053-3.583.0607-4.848.05-1.169.2456-1.805.408-2.2282.216-.5613.4762-.96.895-1.3816.4188-.4217.8184-.6814 1.3783-.9003.423-.1651 1.0575-.3614 2.227-.4171 1.2655-.06 1.6447-.072 4.848-.079 3.2033-.007 3.5835.005 4.8495.0608 1.169.0508 1.8053.2445 2.228.408.5608.216.96.4754 1.3816.895.4217.4194.6816.8176.9005 1.3787.1653.4217.3617 1.056.4169 2.2263.0602 1.2655.0739 1.645.0796 4.848.0058 3.203-.0055 3.5834-.061 4.848-.051 1.17-.245 1.8055-.408 2.2294-.216.5604-.4763.96-.8954 1.3814-.419.4215-.8181.6811-1.3783.9-.4224.1649-1.0577.3617-2.2262.4174-1.2656.0595-1.6448.072-4.8493.079-3.2045.007-3.5825-.006-4.848-.0608M16.953 5.5864A1.44 1.44 0 1 0 18.39 4.144a1.44 1.44 0 0 0-1.437 1.4424M5.8385 12.012c.0067 3.4032 2.7706 6.1557 6.173 6.1493 3.4026-.0065 6.157-2.7701 6.1506-6.1733-.0065-3.4032-2.771-6.1565-6.174-6.1498-3.403.0067-6.156 2.771-6.1496 6.1738M8 12.0077a4 4 0 1 1 4.008 3.9921A3.9996 3.9996 0 0 1 8 12.0077"/>'
     },
     // YouTube
     youtube: {
-      color: '#FF0000',
+      color: '#D62828',
       svg: '<path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>'
     },
     // Bilibili
     bilibili: {
-      color: '#00A1D6',
+      color: '#0B8FC0',
       svg: '<path d="M17.813 4.653h.854c1.51.054 2.769.578 3.773 1.574 1.004.995 1.524 2.249 1.56 3.76v7.36c-.036 1.51-.556 2.769-1.56 3.773s-2.262 1.524-3.773 1.56H5.333c-1.51-.036-2.769-.556-3.773-1.56S.036 18.858 0 17.347v-7.36c.036-1.511.556-2.765 1.56-3.76 1.004-.996 2.262-1.52 3.773-1.574h.774l-1.174-1.12a1.234 1.234 0 0 1-.373-.906c0-.356.124-.658.373-.907l.027-.027c.267-.249.573-.373.92-.373.347 0 .653.124.92.373L9.653 4.44c.071.071.134.142.187.213h4.267a.836.836 0 0 1 .16-.213l2.853-2.747c.267-.249.573-.373.92-.373.347 0 .662.151.929.4.267.249.391.551.391.907 0 .355-.124.657-.373.906zM5.333 7.24c-.746.018-1.373.276-1.88.773-.506.498-.769 1.13-.786 1.894v7.52c.017.764.28 1.395.786 1.893.507.498 1.134.756 1.88.773h13.334c.746-.017 1.373-.275 1.88-.773.506-.498.769-1.129.786-1.893v-7.52c-.017-.765-.28-1.396-.786-1.894-.507-.497-1.134-.755-1.88-.773zM8 11.107c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c0-.373.129-.689.386-.947.258-.257.574-.386.947-.386zm8 0c.373 0 .684.124.933.373.25.249.383.569.4.96v1.173c-.017.391-.15.711-.4.96-.249.25-.56.374-.933.374s-.684-.125-.933-.374c-.25-.249-.383-.569-.4-.96V12.44c.017-.391.15-.711.4-.96.249-.249.56-.373.933-.373Z"/>'
     },
     // GitHub
     github: {
-      color: '#e6edf3',
+      color: '#1E1B17',
       svg: '<path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>'
     },
     // OpenAI（給 GPT-6-Astra 用）
     openai: {
-      color: '#ffffff',
+      color: '#1E1B17',
       svg: '<path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/>'
     },
     // AcFun：官方 App 圖示（AC 娘），不是向量
     acfun: { color: '#fd4c5c', img: 'images/icons/acfun.png' },
     email: {
-      color: '#8fb8d8',
+      color: '#4F483E',
       svg: '<rect x="2.6" y="5" width="18.8" height="14" rx="3" fill="none" stroke="currentColor" stroke-width="2"/>' +
            '<path d="M3.8 7.2l8.2 5.8 8.2-5.8" fill="none" stroke="currentColor" stroke-width="2"/>'
     }
@@ -175,196 +175,394 @@
   /* ══════════════════════════════════════════════════════════════════════
    *  2. 頂部橫幅
    * ══════════════════════════════════════════════════════════════════════ */
+  /* 小工具：兩位數字（01、02…） */
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  /* 小工具：SVG 圖示（inline sprite，index.html 有 <symbol>） */
+  function icon(name, cls) {
+    return '<svg class="ico' + (cls ? ' ' + cls : '') + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  }
+
+  /* 小工具：時數（大數字用；"238 HRS" 這種寫法） */
+  function hrsNum(h) {
+    if (h == null) return '—';
+    return String(h >= 100 ? Math.round(h) : Math.round(h * 10) / 10);
+  }
+
+  /* ── 方向 B：頂部 Hero（取代原本 Steam 橫幅）────────────────────────────
+   *  #banner-content 放左邊文字（issue line、名字、標語、meta、按鈕、stats）；
+   *  #hero-figure 放右邊相框（banner 圖、LV 印章、Now Playing 小卡）。
+   *  所有文字依然來自 data.js。 */
   function renderBanner() {
     const p = D.profile || {};
     const b = D.banner || {};
-
-    // 動態漸層：把 data.js 的三個顏色設成 CSS 變數
-    const bg = document.getElementById('banner-bg');
-    if (bg) {
-      const g = b.gradient || ['#1b2838', '#2a475e', '#1b6ca8'];
-      bg.style.setProperty('--g1', g[0]);
-      bg.style.setProperty('--g2', g[1] || g[0]);
-      bg.style.setProperty('--g3', g[2] || g[1] || g[0]);
-      if (b.height) document.getElementById('banner').style.setProperty('--banner-h', b.height + 'px');
-
-      // 有橫幅圖就用圖（banner.webp）；WebP 失敗退回 banner.jpg；再失敗保持漸層（不會留破圖）
-      if (b.image) {
-        const probe = new Image();
-        let triedFallback = false;
-        probe.onload = function () { bg.style.backgroundImage = 'url("' + probe.src + '")'; bg.classList.add('has-image'); };
-        probe.onerror = function () {
-          if (!triedFallback && b.fallbackImage && probe.getAttribute('src') !== b.fallbackImage) {
-            triedFallback = true;
-            probe.src = b.fallbackImage;
-          }
-        };
-        probe.src = b.image;
-      }
-    }
-
+    const m = D.meta || {};
     const wrap = document.getElementById('banner-content');
     if (!wrap) return;
     wrap.innerHTML = '';
 
-    /* 頭像 + 頭像框 */
-    const avatarBox = el('div', { class: 'avatar' + (p.avatarFrame ? ' avatar--framed' : '') });
-    const img = el('img', { class: 'avatar__img', src: p.avatar || p.remoteAvatar || '', alt: (p.personaName || '') + ' 的頭像' });
-    // 頭像載入失敗就退回 Steam 遠端網址
-    img.addEventListener('error', function () {
-      if (p.remoteAvatar && img.src !== p.remoteAvatar) img.src = p.remoteAvatar;
-    });
-    avatarBox.appendChild(img);
-    if (p.level != null) avatarBox.appendChild(el('span', { class: 'avatar__level', text: p.level, title: 'Steam 等級' }));
+    /* 名字拆成主名 + 顏文字：'ciallo (∠・ ω )⌒☆' → 'ciallo' + '(∠・ ω )⌒☆' */
+    const fullName = p.personaName || '未命名';
+    const sp = fullName.indexOf(' ');
+    const nameMain = sp > 0 ? fullName.slice(0, sp) : fullName;
+    const nameKao = sp > 0 ? fullName.slice(sp + 1) : '';
 
-    /* 名字與狀態 */
+    const sinceYear = (p.memberSince || '').slice(0, 4);
+    const now = new Date();
+    const monthYear = now.toLocaleString('en-US', { month: 'short', year: 'numeric' });
+
+    /* issue line */
+    wrap.appendChild(el('div', { class: 'issue-line' }, [
+      el('span', { text: 'Issue 04 — Personal Game Journal' }),
+      el('span', { text: monthYear }),
+      el('span', { text: sinceYear ? 'Since ' + sinceYear : 'Personal' })
+    ]));
+
+    /* kicker（標語） */
+    wrap.appendChild(el('p', { class: 'hero__kicker', text: m.tagline || '柚子廚・Galgame・偶爾打槍' }));
+
+    /* 名字 */
+    wrap.appendChild(el('h1', {}, [
+      el('span', { class: 'hero__name', text: nameMain }),
+      nameKao ? el('span', { class: 'hero__kao', text: nameKao }) : null
+    ]));
+
+    /* 一句話標題（headlineEm 可以指定要珊瑚色間線的重點字） */
+    if (p.headline) {
+      const quote = el('p', { class: 'hero__quote' });
+      const emText = p.headlineEm || '';
+      const at = emText ? p.headline.indexOf(emText) : -1;
+      if (at >= 0) {
+        quote.appendChild(document.createTextNode(p.headline.slice(0, at)));
+        quote.appendChild(el('em', { text: emText }));
+        quote.appendChild(document.createTextNode(p.headline.slice(at + emText.length)));
+      } else {
+        quote.textContent = p.headline;
+      }
+      wrap.appendChild(quote);
+    }
+
+    /* 狀態、國家、加入日期、帳號 */
     const st = PERSONA_STATE[p.personaState] || PERSONA_STATE[0];
-    const info = el('div', { class: 'banner__info' }, [
-      el('h1', { class: 'banner__name', text: p.personaName || '未命名' }),
-      p.headline ? el('p', { class: 'banner__headline', text: p.headline }) : null,
-      el('div', { class: 'banner__meta' }, [
-        el('span', { class: 'status status--' + st.cls }, [
-          el('span', { class: 'status__dot' }), st.text
-        ]),
-        p.country ? el('span', { class: 'meta-item', text: '📍 ' + p.country }) : null,
-        p.memberSince ? el('span', { class: 'meta-item', text: '🗓 自 ' + p.memberSince }) : null,
-        p.realName ? el('span', { class: 'meta-item', text: '🏷 ' + p.realName }) : null
-      ]),
-      p.profileUrl
-        ? el('a', { class: 'btn btn--steam', href: p.profileUrl, target: '_blank', rel: 'noopener noreferrer', text: '開啟 Steam 個人檔案' })
-        : null
-    ]);
+    const meta = el('div', { class: 'hero__meta' });
+    const addMeta = function (node) {
+      if (meta.childNodes.length) meta.appendChild(el('i', { class: 'dot' }));
+      meta.appendChild(node);
+    };
+    addMeta(el('span', {}, [el('i', { class: 'on' + (st.cls === 'on' ? '' : ' is-' + st.cls) }), st.text]));
+    if (p.country) addMeta(el('span', { text: p.country }));
+    if (p.memberSince) addMeta(el('span', { text: '自 ' + p.memberSince }));
+    if (p.realName) addMeta(el('span', { text: '@' + p.realName }));
+    wrap.appendChild(meta);
 
-    wrap.appendChild(avatarBox);
-    wrap.appendChild(info);
+    /* 按鈕 */
+    const actions = el('div', { class: 'hero__actions' });
+    if (p.profileUrl) {
+      actions.appendChild(el('a', {
+        class: 'btn-ink', href: p.profileUrl, target: '_blank', rel: 'noopener noreferrer',
+        html: '開啟 Steam 個人檔案 ' + icon('arrow')
+      }));
+    }
+    actions.appendChild(el('a', { class: 'link-underline', href: '#sec-about', html: '關於我 <span>→</span>' }));
+    wrap.appendChild(actions);
+
+    /* 四個統計數字 */
+    const favs = (D.games && D.games.favorites) || [];
+    const perfect = (D.games && D.games.perfect) || [];
+    const totalHours = favs.reduce(function (s, g) { return s + (Number(g.hours) || 0); }, 0);
+    const stat = function (num, unit, label) {
+      return el('div', { class: 'hstat' }, [
+        el('b', {}, [String(num), el('small', { text: unit })]),
+        el('span', { text: label })
+      ]);
+    };
+    wrap.appendChild(el('div', { class: 'hero__stats' }, [
+      stat(favs.length, '款', '最愛遊戲'),
+      stat(Math.round(totalHours), '小時', '最愛總時數'),
+      stat(perfect.length, '款', '全成就'),
+      stat(p.level != null ? p.level : '—', '級', 'Steam 等級')
+    ]));
+
+    /* 右邊相框 */
+    const fig = document.getElementById('hero-figure');
+    if (fig) {
+      fig.innerHTML = '';
+      fig.appendChild(el('span', { class: 'tape', 'aria-hidden': 'true' }));
+
+      const img = el('img', {
+        src: b.image || 'images/banner.webp', alt: (p.personaName || 'ciallo') + ' 的橫幅插畫',
+        width: '800', height: '450', fetchpriority: 'high'
+      });
+      let triedFallback = false;
+      img.addEventListener('error', function () {
+        if (!triedFallback && b.fallbackImage && img.getAttribute('src') !== b.fallbackImage) {
+          triedFallback = true; img.src = b.fallbackImage; return;
+        }
+        img.style.display = 'none';
+      });
+      fig.appendChild(img);
+
+      if (p.level != null) {
+        fig.appendChild(el('div', { class: 'stamp', 'aria-label': 'Steam 等級 ' + p.level }, [
+          el('span', { text: 'LV.' }), el('b', { text: p.level }), el('small', { text: 'STEAM' })
+        ]));
+      }
+
+      const recent = (D.games && D.games.recentlyPlayed) || [];
+      if (recent.length) {
+        const g = recent[0];
+        fig.appendChild(el('div', { class: 'now-note' }, [
+          coverImg(g, '', ''),
+          el('div', {}, [
+            el('span', { text: 'Now Playing' }),
+            el('b', { text: g.name }),
+            el('small', { text: '近兩週 ' + fmtMinutes(g.minutes2Weeks) })
+          ])
+        ]));
+      }
+    }
   }
 
   /* ══════════════════════════════════════════════════════════════════════
    *  3. 遊戲卡片
    * ══════════════════════════════════════════════════════════════════════ */
 
-  /** 產生封面圖，載入失敗時退回橫式 header.jpg，再失敗才顯示佔位 */
-  function coverNode(game, extraClass) {
-    const box = el('div', { class: 'cover ' + (extraClass || '') });
-    const img = el('img', { class: 'cover__img', src: coverUrl(game), alt: game.name + ' 封面', loading: 'lazy' });
-    let triedHeader = false;
+  /** 封面圖（<img>）：載入失敗時退回 header.jpg／Steam 直圖，再失敗才隱藏 */
+  function coverImg(game, alt, cls, size) {
+    const img = el('img', {
+      class: cls || '', src: coverUrl(game, size), alt: alt || (game.name + ' 封面'),
+      loading: 'lazy', decoding: 'async'
+    });
+    let step = 0;
     img.addEventListener('error', function () {
-      if (!triedHeader && !game.cover) { triedHeader = true; img.src = coverUrl(game, 'header'); return; }
-      box.classList.add('cover--missing');
-      img.remove();
-      box.appendChild(el('span', { class: 'cover__fallback', text: game.name }));
+      if (step === 0) {
+        step = 1;
+        if (game.cover) {
+          img.src = 'https://cdn.cloudflare.steamstatic.com/steam/apps/' + game.appid + '/library_600x900.jpg';
+          return;
+        }
+        if (size !== 'header') { img.src = coverUrl(game, 'header'); return; }
+      }
+      img.style.visibility = 'hidden';
     });
-    box.appendChild(img);
-    return box;
+    return img;
   }
 
-  /** 成就進度條 */
-  function progressBar(unlocked, total) {
-    const pct = total > 0 ? (unlocked / total) * 100 : 0;
-    return el('div', { class: 'progress', title: unlocked + ' / ' + total + ' 成就' }, [
-      el('div', { class: 'progress__bar', style: 'width:' + pct.toFixed(1) + '%' }),
-      el('span', { class: 'progress__label', text: unlocked + ' / ' + total })
-    ]);
-  }
-
-  /** 最愛遊戲卡片 */
-  function favoriteCard(g) {
-    const card = el('a', {
-      class: 'card card--game', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer',
-      title: '在 Steam 商店開啟 ' + g.name
-    });
-
-    card.appendChild(coverNode(g, 'cover--tall'));
-
-    const body = el('div', { class: 'card__body' });
-    body.appendChild(el('h3', { class: 'card__title', text: g.name }));
-
-    const stats = el('div', { class: 'card__stats' });
-    if (g.hours != null) stats.appendChild(el('span', { class: 'stat', title: '總遊玩時數' }, ['⏱ ', fmtHours(g.hours)]));
-    if (g.rating != null) stats.appendChild(stars(g.rating));
-    body.appendChild(stats);
-
-    // 成就進度（只有在 data.js 有填 unlocked/total 時才顯示）
-    if (g.unlocked != null && g.total != null) body.appendChild(progressBar(g.unlocked, g.total));
-
-    if (Array.isArray(g.tags) && g.tags.length) {
-      body.appendChild(el('div', { class: 'tags' }, g.tags.map(function (t) {
-        return el('span', { class: 'tag', text: t });
-      })));
-    }
-
-    if (g.why) body.appendChild(el('p', { class: 'card__why', text: '「' + g.why + '」' }));
-
-    card.appendChild(body);
-    return card;
-  }
+  /* 方向 B：最愛遊戲展示櫃 ── 左邊「封面故事」＋右邊一排小印刷品。
+     右上角可以按類型篩選（類型由 data.js 的 tags 自動統計，唔會寫死數量）。 */
+  const FAVORITE_FILTERS = ['Galgame', 'FPS', '策略', '推理', '競速'];
 
   function renderFavorites() {
-    const grid = document.getElementById('favorites-grid');
+    const shelf = document.getElementById('favorites-grid');
     const list = (D.games && D.games.favorites) || [];
-    grid.innerHTML = '';
+    if (!shelf) return;
+    shelf.innerHTML = '';
     if (!list.length) { hideSection('sec-favorites'); return; }
-    list.forEach(function (g) { grid.appendChild(favoriteCard(g)); });
+
+    const perfectList = (D.games && D.games.perfect) || [];
+    const hasTag = function (g, key) { return Array.isArray(g.tags) && g.tags.indexOf(key) >= 0; };
+
+    /* 篩選分類：只列出資料中真的有的類型 */
+    const cats = FAVORITE_FILTERS.filter(function (key) {
+      return list.some(function (g) { return hasTag(g, key); });
+    });
+
+    const filtersBox = document.getElementById('fav-filters');
+    if (filtersBox) {
+      filtersBox.innerHTML = '';
+      const tabs = el('div', { class: 'text-tabs', role: 'group', 'aria-label': '依類型篩選' });
+      const makeTab = function (key, label, count) {
+        const b = el('button', {
+          type: 'button', class: key === '全部' ? 'is-on' : '',
+          'aria-pressed': key === '全部' ? 'true' : 'false'
+        }, [label + ' ', el('em', { text: String(count) })]);
+        b.addEventListener('click', function () {
+          Array.prototype.forEach.call(tabs.children, function (c) {
+            c.classList.remove('is-on'); c.setAttribute('aria-pressed', 'false');
+          });
+          b.classList.add('is-on'); b.setAttribute('aria-pressed', 'true');
+          paint(key);
+        });
+        return b;
+      };
+      tabs.appendChild(makeTab('全部', '全部', list.length));
+      cats.forEach(function (key) {
+        tabs.appendChild(makeTab(key, key, list.filter(function (g) { return hasTag(g, key); }).length));
+      });
+      filtersBox.appendChild(tabs);
+    }
+
+    /** 封面故事（左邊大卡） */
+    function coverStory(g, idx) {
+      const a = el('a', {
+        class: 'cover-story', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer',
+        title: '在 Steam 商店開啟 ' + g.name
+      });
+      a.appendChild(el('div', { class: 'cover-story__img' }, [coverImg(g, g.name + ' 封面')]));
+
+      const text = el('div', { class: 'cover-story__text' });
+      text.appendChild(el('span', { class: 'cover-story__tag', text: 'No. ' + pad2(idx + 1) + ' — Cover Game' }));
+      text.appendChild(el('h3', { text: g.name }));
+
+      if (g.rating != null) {
+        text.appendChild(el('div', { class: 'cover-story__rate' }, [
+          el('span', { class: 'num', text: Number(g.rating).toFixed(1) }),
+          stars(g.rating)
+        ]));
+      }
+
+      const meta = el('p', { class: 'cover-story__meta' });
+      if (g.hours != null) meta.appendChild(el('b', { text: fmtHours(g.hours) }));
+      if (g.hours != null && g.tags && g.tags.length) meta.appendChild(document.createTextNode('・'));
+      meta.appendChild(document.createTextNode((g.tags || []).join(' / ')));
+      text.appendChild(meta);
+
+      if (g.why) text.appendChild(el('p', { class: 'cover-story__why', text: '「' + g.why + '」' }));
+
+      /* 如果這款也在「全成就」清單，就在封面故事顯示成就印章 */
+      const pf = perfectList.filter(function (x) { return x.appid === g.appid; })[0];
+      if (pf && pf.total) {
+        const got = pf.unlocked != null ? pf.unlocked : pf.total;
+        const pct = Math.round((got / pf.total) * 100);
+        text.appendChild(el('div', { class: 'cover-story__award' }, [
+          el('span', { class: 'award-ring', text: pct + '%' }),
+          el('span', { html: '全成就解鎖<br><b>' + got + ' / ' + pf.total + '</b>' })
+        ]));
+      }
+
+      text.appendChild(el('span', { class: 'cover-story__wm', 'aria-hidden': 'true', text: pad2(idx + 1) }));
+      text.appendChild(el('div', { class: 'cover-story__cta' }, [
+        el('span', { text: '開啟 Steam 商店' }),
+        el('span', { class: 'cover-story__arrow', html: icon('arrow') })
+      ]));
+
+      a.appendChild(text);
+      return a;
+    }
+
+    /** 小印刷品（右邊格仔） */
+    function favoritePrint(g) {
+      const a = el('a', {
+        class: 'print', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer',
+        title: g.why ? g.name + '：「' + g.why + '」' : '在 Steam 商店開啟 ' + g.name
+      });
+      a.appendChild(el('div', { class: 'print__img' }, [coverImg(g, g.name + ' 封面')]));
+      const cap = el('div', { class: 'print__cap' }, [el('h3', { text: g.name })]);
+      cap.appendChild(el('div', { class: 'print__meta' }, [
+        el('span', { class: 'print__hrs', text: hrsNum(g.hours) + ' HRS' }),
+        g.rating != null ? stars(g.rating) : null
+      ]));
+      if (g.tags && g.tags.length) cap.appendChild(el('div', { class: 'print__tags', text: g.tags.join('・') }));
+      a.appendChild(cap);
+      return a;
+    }
+
+    function paint(cat) {
+      const matched = cat === '全部' ? list.slice() : list.filter(function (g) { return hasTag(g, cat); });
+      shelf.innerHTML = '';
+      if (!matched.length) return;
+      const first = matched[0];
+      shelf.appendChild(coverStory(first, list.indexOf(first)));
+      const prints = el('div', { class: 'prints' });
+      matched.slice(1).forEach(function (g) { prints.appendChild(favoritePrint(g)); });
+      shelf.appendChild(prints);
+    }
+
+    paint('全部');
   }
 
+  /* 方向 B：最近在玩 ── 帳簿式一列一隻，左至右：編號／橫圖／名字＋標籤／近兩週／總時數 */
   function renderRecent() {
     const grid = document.getElementById('recent-grid');
     const list = (D.games && D.games.recentlyPlayed) || [];
+    if (!grid) return;
     grid.innerHTML = '';
     if (!list.length) { hideSection('sec-recent'); return; }
 
-    list.forEach(function (g) {
-      const card = el('a', {
-        class: 'card card--recent', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer'
+    const favs = (D.games && D.games.favorites) || [];
+    list.forEach(function (g, i) {
+      const row = el('a', {
+        class: 'ledger__row', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer',
+        title: '在 Steam 商店開啟 ' + g.name
       });
-      card.appendChild(coverNode(g, 'cover--wide'));
-      card.appendChild(el('div', { class: 'card__body' }, [
-        el('h3', { class: 'card__title', text: g.name }),
-        el('div', { class: 'card__stats' }, [
-          el('span', { class: 'stat stat--hot', title: '最近兩週' }, ['◷ ', fmtMinutes(g.minutes2Weeks)]),
-          el('span', { class: 'stat', title: '總時數' }, ['Σ ', fmtHours(g.hoursTotal)])
-        ])
+      row.appendChild(el('span', { class: 'ledger__idx', text: pad2(i + 1) }));
+      row.appendChild(coverImg(g, g.name + ' 封面', 'ledger__thumb', 'header'));
+
+      /* 標籤：優先用 recentlyPlayed 自己的 tags，冇就借 favorites 同 appid 的 tags */
+      let tags = Array.isArray(g.tags) ? g.tags : null;
+      if (!tags) {
+        const fav = favs.filter(function (f) { return f.appid === g.appid; })[0];
+        tags = fav && fav.tags ? fav.tags : null;
+      }
+      row.appendChild(el('span', { class: 'ledger__name' }, [
+        el('b', { text: g.name }),
+        el('span', { text: tags && tags.length ? tags.join('・') : '最近遊玩' })
       ]));
-      grid.appendChild(card);
+
+      const recent = fmtMinutes(g.minutes2Weeks);   // e.g. "6.2 小時" / "9 分鐘"
+      const cut = recent.indexOf(' ');
+      row.appendChild(el('span', { class: 'ledger__recent' }, [
+        el('em', { text: '近兩週' }),
+        el('b', { text: cut > 0 ? recent.slice(0, cut) : recent }),
+        el('small', { text: cut > 0 ? recent.slice(cut + 1) : '' })
+      ]));
+      row.appendChild(el('span', { class: 'ledger__total', text: '總時數 ' + fmtHours(g.hoursTotal) }));
+      grid.appendChild(row);
     });
   }
 
+  /* 方向 B：全成就 ── 一排十本的小書脊＋右邊總成就數 */
   function renderPerfect() {
     const grid = document.getElementById('perfect-grid');
     const list = (D.games && D.games.perfect) || [];
+    if (!grid) return;
     grid.innerHTML = '';
     if (!list.length) { hideSection('sec-perfect'); return; }
 
+    const totalAch = list.reduce(function (s, g) { return s + (Number(g.total) || 0); }, 0);
+    const note = document.getElementById('perfect-note');
+    if (note) note.innerHTML = '<b>' + list.length + '</b> 款遊戲・<b>' + totalAch + '</b> 個成就全部解鎖';
+
     list.forEach(function (g) {
-      const card = el('a', {
-        class: 'card card--perfect', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer'
+      const a = el('a', {
+        class: 'honor', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer',
+        title: '在 Steam 商店開啟 ' + g.name
       });
-      card.appendChild(el('span', { class: 'perfect-badge', text: '100%', title: '成就全部達成' }));
-      card.appendChild(coverNode(g, 'cover--tall'));
-      card.appendChild(el('div', { class: 'card__body' }, [
-        el('h3', { class: 'card__title', text: g.name }),
-        progressBar(g.unlocked, g.total)
-      ]));
-      grid.appendChild(card);
+      a.appendChild(el('div', { class: 'honor__img' }, [coverImg(g, g.name + ' 封面')]));
+      a.appendChild(el('b', { text: g.name }));
+      const got = g.unlocked != null ? g.unlocked : g.total;
+      a.appendChild(el('span', { html: icon('check') + (got != null && g.total != null ? got + ' / ' + g.total : '100%') }));
+      grid.appendChild(a);
     });
   }
 
+  /* 方向 B：願望清單 ── 貼在牆上的小卡，每張蓋一個「想玩」印章 */
   function renderWishlist() {
     const grid = document.getElementById('wishlist-grid');
     const list = (D.games && D.games.wishlist) || [];
+    if (!grid) return;
     grid.innerHTML = '';
     if (!list.length) { hideSection('sec-wishlist'); return; }
 
-    list.forEach(function (g) {
-      const card = el('a', {
-        class: 'card card--wishlist', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer'
+    const tabCount = document.querySelector('#sec-wishlist .text-tabs__link em');
+    if (tabCount) tabCount.textContent = String(list.length);
+
+    list.forEach(function (g, i) {
+      const a = el('a', {
+        class: 'wish', href: storeUrl(g), target: '_blank', rel: 'noopener noreferrer',
+        title: '在 Steam 商店開啟 ' + g.name
       });
-      card.appendChild(coverNode(g, 'cover--tall'));
-      card.appendChild(el('div', { class: 'card__body' }, [
-        el('h3', { class: 'card__title', text: g.name }),
-        el('span', { class: 'wishlist-hint', text: '加入願望清單' })
+      a.appendChild(el('div', { class: 'wish__img' }, [
+        coverImg(g, g.name + ' 封面'),
+        el('span', { class: 'wish__stamp', text: '想玩' })
       ]));
-      grid.appendChild(card);
+      a.appendChild(el('div', { class: 'wish__cap' }, [
+        el('h3', { text: g.name }),
+        el('span', { text: pad2(i + 1) })
+      ]));
+      grid.appendChild(a);
     });
   }
 
@@ -466,8 +664,9 @@
     if (!box) return;
     if (!cfg || !(cfg.albums || []).length) { hideSection('sec-music'); return; }
 
+    /* 方向 B 的區塊標題用中文（英文放在 sec-label），所以優先用 subtitle */
     const titleEl = document.getElementById('music-title');
-    if (titleEl) titleEl.textContent = (cfg.title || 'Music') + (cfg.subtitle ? '（' + cfg.subtitle + '）' : '');
+    if (titleEl) titleEl.textContent = cfg.subtitle || cfg.title || '最愛音樂';
     const descEl = document.getElementById('music-desc');
     if (descEl) descEl.textContent = cfg.description || '';
 
@@ -494,45 +693,64 @@
   /* ══════════════════════════════════════════════════════════════════════
    *  5. 其他連結
    * ══════════════════════════════════════════════════════════════════════ */
+  /* 方向 B：其他連結 ── 舊電話簿式目錄（#links-grid.dir）
+   *  link-gate.js 之後會 append 一張 button.link-card--gate 入同一個 .dir，
+   *  paper.css 已經將佢畫成同 .dir__link 一樣嘅一列。 */
   function renderLinks() {
     const grid = document.getElementById('links-grid');
     const list = (D.links || []).filter(function (l) { return l && l.enabled !== false; });
+    if (!grid) return;
     grid.innerHTML = '';
     if (!list.length) { hideSection('sec-links'); return; }
 
-    list.forEach(function (l) {
-      const ic = ICONS[l.icon] || { color: '#8fb8d8', svg: '<circle cx="12" cy="12" r="8"/>' };
+    list.forEach(function (l, i) {
+      const ic = ICONS[l.icon] || { color: '#4F483E', svg: '<circle cx="12" cy="12" r="8"/>' };
       // 大部分品牌是向量（svg 欄位）；AcFun 只有官方點陣圖，走 img 欄位
       const iconHtml = ic.img
         ? '<img src="' + esc(ic.img) + '" alt="" loading="lazy" decoding="async">'
         : '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">' + ic.svg + '</svg>';
-      const card = el('a', {
-        class: 'link-card',
+      const link = el('a', {
+        class: 'dir__link',
         href: l.url,
         target: l.url.indexOf('mailto:') === 0 ? null : '_blank',
         rel: 'noopener noreferrer',
         style: '--brand:' + ic.color
       }, [
-        el('span', { class: 'link-card__icon', html: iconHtml }),
-        el('span', { class: 'link-card__body' }, [
-          el('span', { class: 'link-card__label', text: l.label }),
-          l.note ? el('span', { class: 'link-card__note', text: l.note }) : null
-        ])
+        el('span', { class: 'dir__num', text: pad2(i + 1) }),
+        el('span', { class: 'dir__icon', html: iconHtml }),
+        el('span', { class: 'dir__name', text: l.label }),
+        l.note ? el('span', { class: 'dir__note', text: l.note }) : null,
+        el('span', { class: 'dir__arrow', 'aria-hidden': 'true', text: '↗' })
       ]);
-      grid.appendChild(l.card || card);
+      grid.appendChild(l.card || link);
     });
   }
 
   /* ══════════════════════════════════════════════════════════════════════
    *  6. 關於我
    * ══════════════════════════════════════════════════════════════════════ */
+  /* 方向 B：關於我 ── 完整介紹，唔再截斷。
+   * data.js 的 about.intro 會拆成兩部分顯示：
+   *   第一句（到第一個逗號／句號為止）→ 襯線大標題 h2#about-headline
+   *   其餘 → 內文 p.about__intro
+   * 兩部分加起來就是完整的 intro（一個字都唔少）；如果 intro 冇逗號／句號，
+   * 標題用「關於我」，內文照樣顯示全文。 */
   function renderAbout() {
     const box = document.getElementById('about-content');
     const a = D.about || {};
     const p = D.profile || {};
+    if (!box) return;
     box.innerHTML = '';
 
-    if (a.intro) box.appendChild(el('p', { class: 'about__intro', text: a.intro }));
+    let headline = '關於我';
+    let body = a.intro || '';
+    if (body) {
+      const m = body.match(/^([^，。！？!?,]+)[，,。]\s*([\s\S]+)$/);
+      if (m) { headline = m[1]; body = m[2]; }
+    }
+    const h = document.getElementById('about-headline');
+    if (h) h.textContent = headline;
+    if (body) box.appendChild(el('p', { class: 'about__intro', text: body }));
 
     // Steam 簡介（自動從 profile 帶過來）
     if (p.steamSummary) {
@@ -544,19 +762,21 @@
 
     // 喜歡的類型
     if (Array.isArray(a.genres) && a.genres.length) {
-      box.appendChild(el('div', { class: 'about__block' }, [
-        el('h3', { class: 'about__subtitle', text: '喜歡的類型' }),
-        el('div', { class: 'tags' }, a.genres.map(function (g) { return el('span', { class: 'tag tag--lg', text: g }); }))
-      ]));
+      const tags = el('p', { class: 'about__tags' });
+      a.genres.forEach(function (g, i) {
+        if (i) tags.appendChild(el('i', { text: '/' }));
+        tags.appendChild(document.createTextNode(g));
+      });
+      box.appendChild(tags);
     }
 
     // 設備
     if (Array.isArray(a.hardware) && a.hardware.length) {
       box.appendChild(el('div', { class: 'about__block' }, [
         el('h3', { class: 'about__subtitle', text: '我的設備' }),
-        el('dl', { class: 'specs' }, a.hardware.map(function (h) {
+        el('dl', { class: 'specs' }, a.hardware.map(function (hw) {
           return el('div', { class: 'specs__row' }, [
-            el('dt', { text: h.label }), el('dd', { text: h.value })
+            el('dt', { text: hw.label }), el('dd', { text: hw.value })
           ]);
         }))
       ]));
@@ -566,7 +786,7 @@
     if (Array.isArray(a.habits) && a.habits.length) {
       box.appendChild(el('div', { class: 'about__block' }, [
         el('h3', { class: 'about__subtitle', text: '遊玩習慣' }),
-        el('ul', { class: 'habits' }, a.habits.map(function (h) { return el('li', { text: h }); }))
+        el('ul', { class: 'habits' }, a.habits.map(function (x) { return el('li', { text: x }); }))
       ]));
     }
   }
@@ -595,11 +815,11 @@
     const form = el('form', { class: 'guestbook', novalidate: true });
 
     const nameInput = el('input', {
-      class: 'field__input', type: 'text', name: 'name', maxlength: '40',
+      class: 'field__input', type: 'text', id: 'gb-name', name: 'name', maxlength: '40',
       placeholder: '你的名字（留空會顯示「匿名」）', autocomplete: 'nickname'
     });
     const msgInput = el('textarea', {
-      class: 'field__input field__input--area', name: 'message', rows: '4',
+      class: 'field__input field__input--area', id: 'gb-msg', name: 'message', rows: '4',
       maxlength: String(max), placeholder: '想說的話…', required: true
     });
     const counter = el('span', { class: 'field__counter', text: '0 / ' + max });
@@ -821,17 +1041,26 @@
   /* ══════════════════════════════════════════════════════════════════════
    *  9. 頁尾
    * ══════════════════════════════════════════════════════════════════════ */
+  /* 方向 B 頁尾：品牌 mark ｜ 免責三行 ｜ 版權＋電郵＋更新日期＋捐款＋彩蛋提示 */
   function renderFooter() {
     const f = document.getElementById('footer');
     const c = D.footer || {};
     const egg = D.easterEgg || {};
+    if (!f) return;
     f.innerHTML = '';
 
-    f.appendChild(el('p', { class: 'footer__disclaimer', text: c.disclaimer || '' }));
-    f.appendChild(el('p', { class: 'footer__credits', text: c.credits || '' }));
-    f.appendChild(el('p', { class: 'footer__privacy', text: c.privacyNote || '' }));
+    const brand = el('div', { class: 'footer__brand' }, [
+      el('b', { text: 'ciallo' }),
+      el('span', { html: 'Playlog<br>遊戲手帖' })
+    ]);
 
-    // 捐款入口：放在這一排的最後面（在彩蛋小提示之前）
+    const note = el('div', { class: 'footer__note' }, [
+      c.disclaimer ? el('p', { text: c.disclaimer }) : null,
+      c.credits ? el('p', { text: c.credits }) : null,
+      c.privacyNote ? el('p', { text: c.privacyNote }) : null
+    ]);
+
+    // 捐款入口
     let donateBtn = null;
     if (D.donate) {
       donateBtn = el('button', {
@@ -841,17 +1070,19 @@
       donateBtn.addEventListener('click', openDonate);
     }
 
-    f.appendChild(el('p', { class: 'footer__row' }, [
+    const meta = el('div', { class: 'footer__meta' }, [
       el('span', { text: c.copyright || '' }),
       c.contactEmail ? el('a', { class: 'footer__link', href: 'mailto:' + c.contactEmail, text: c.contactEmail }) : null,
-      el('span', { class: 'footer__updated', text: '最後更新：' + ((D.meta && D.meta.lastUpdated) || '—') }),
+      el('span', { class: 'footer__updated', text: '最後更新 ' + ((D.meta && D.meta.lastUpdated) || '—') }),
       donateBtn,
       // 彩蛋提示：滑鼠移上去會給暗示
       el('span', {
         class: 'footer__egg-hint', title: egg.hintTooltip || '', text: egg.hintText || '？',
         'aria-label': '隱藏提示'
       })
-    ]));
+    ]);
+
+    f.appendChild(el('div', { class: 'footer__inner' }, [brand, note, meta]));
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -938,7 +1169,7 @@
           class: 'confetti__bit',
           style: 'left:' + (Math.random() * 100).toFixed(2) + '%;' +
                  'animation-delay:' + (Math.random() * 0.6).toFixed(2) + 's;' +
-                 'background:' + ['#66c0f4', '#a4d007', '#f5c542', '#ffffff'][i % 4] + ';' +
+                 'background:' + ['#DD5230', '#5F7A4B', '#BE882B', '#4A3D6B'][i % 4] + ';' +
                  '--spin:' + (Math.random() * 720 - 360).toFixed(0) + 'deg;'
         });
         box.appendChild(bit);
@@ -1417,7 +1648,8 @@
 
     const titleEl = document.getElementById('comic-title');
     if (titleEl) {
-      titleEl.textContent = (cfg.title || '隨機漫畫') + (cfg.subtitle ? '（' + cfg.subtitle + '）' : '');
+      /* 方向 B：英文已放在 sec-label，h2 只顯示中文標題 */
+      titleEl.textContent = cfg.title || '隨機漫畫';
     }
     const descEl = document.getElementById('comic-desc');
     if (descEl) descEl.textContent = (cfg.description || '').replace('{n}', String(list.length));
@@ -1575,7 +1807,7 @@
 
     const titleEl = document.getElementById('ai-title');
     if (titleEl) {
-      titleEl.textContent = (cfg.title || 'AI 助手') + (cfg.subtitle ? '（' + cfg.subtitle + '）' : '');
+      titleEl.textContent = cfg.title || 'AI 助手';
     }
     const descEl = document.getElementById('ai-desc');
     if (descEl) descEl.textContent = cfg.description || '';
@@ -1783,7 +2015,7 @@
 
     const titleEl = document.getElementById('novel-title');
     if (titleEl) {
-      titleEl.textContent = (cfg.title || '小說') + (cfg.subtitle ? '（' + cfg.subtitle + '）' : '');
+      titleEl.textContent = cfg.title || '小說';
     }
     const descEl = document.getElementById('novel-desc');
     if (descEl) descEl.textContent = cfg.description || '';
@@ -1892,41 +2124,147 @@
         if (on) a.setAttribute('aria-current', 'true');
         else a.removeAttribute('aria-current');
       });
+      /* 目前區塊喺「更多」下拉入面 → 「更多」按鈕都亮起珊瑚色底線 */
+      const moreBtn = nav.querySelector('.nav__more');
+      if (moreBtn) {
+        moreBtn.classList.toggle('is-active', !!nav.querySelector('.nav__more-panel .section-nav__link.is-active'));
+      }
     }, { rootMargin: '-25% 0px -65% 0px' });
     targets.forEach(function (sec) { navSpy.observe(sec); });
   }
   document.addEventListener('ciallo:nav-refresh', refreshNavSpy);
 
+  /* ── 手機選單（≤960px 先出現；由 renderNav() 一齊建立）────────────────── */
+  function buildMobileMenu(primary, extra) {
+    const mob = document.getElementById('mobile-menu');
+    if (!mob) return;
+    mob.innerHTML = '';
+    const visible = function (id) { const s = document.getElementById(id); return s && !s.hidden; };
+    const group = function (label, items, opts) {
+      const links = el('div', { class: 'mnav__links' });
+      items.forEach(function (p) {
+        links.appendChild(el('a', {
+          class: 'mnav__link' + (opts && opts.page ? ' mnav__link--page' : ''),
+          href: opts && opts.page ? p[0] : '#' + p[0],
+          html: '<span>' + esc(p[1]) + '</span>' + (opts && opts.page ? '<small>↗</small>' : '')
+        }));
+      });
+      return el('div', { class: 'mnav__group' }, [el('span', { class: 'mnav__label', text: label }), links]);
+    };
+    const g1 = group('目錄', primary.filter(function (p) { return visible(p[0]); }));
+    const g2 = group('更多', extra.filter(function (p) { return visible(p[0]); }));
+    if (g1.querySelector('.mnav__link')) mob.appendChild(g1);
+    if (g2.querySelector('.mnav__link')) mob.appendChild(g2);
+    mob.appendChild(group('頁面', [['study.html', '溫習專區']], { page: true }));
+  }
+
+  /* 方向 B 導覽：主選單 6 項 ＋「更多」下拉（其他連結／留言板／購買清單／漫畫／小說／AI／鳴謝）
+   * 註：#nav-more 放喺 #section-nav 入面，所以 scrollspy 同 wishlist.js 都照樣搵到入面嘅錨點。 */
   function renderNav() {
     const nav = document.getElementById('section-nav');
     if (!nav) return;
-    /* index.html 已有靜態導覽骨架；先清空再用 data.js 重建，避免重複 */
     nav.innerHTML = '';
-    const items = [
-      ['sec-favorites', '最愛'], ['sec-recent', '最近'], ['sec-perfect', '全成就'],
-      ['sec-wishlist', '願望'], ['sec-music', '音樂'], ['sec-links', '連結'],
-      ['sec-about', '關於'], ['sec-guestbook', '留言'], ['sec-comic', '漫畫'],
-      ['sec-novel', '小說'], ['sec-ai', 'AI'], ['sec-thanks', '鳴謝']
+    const primary = [
+      ['sec-favorites', '遊戲'], ['sec-recent', '近況'], ['sec-perfect', '成就'],
+      ['sec-wishlist', '願望'], ['sec-music', '音樂'], ['sec-about', '關於']
     ];
-    items.forEach(function (pair) {
-      const sec = document.getElementById(pair[0]);
-      if (!sec || sec.hidden) return;
-      nav.appendChild(el('a', { class: 'section-nav__link', href: '#' + pair[0], text: pair[1] }));
+    const extra = [
+      ['sec-links', '其他連結'], ['sec-guestbook', '留言板'], ['sec-buywish', '購買清單'],
+      ['sec-comic', '隨機漫畫'], ['sec-novel', '小說'], ['sec-ai', 'AI 助手'], ['sec-thanks', '特別鳴謝']
+    ];
+    const visible = function (id) { const s = document.getElementById(id); return s && !s.hidden; };
+
+    primary.forEach(function (p) {
+      if (!visible(p[0])) return;
+      nav.appendChild(el('a', { class: 'section-nav__link', href: '#' + p[0], text: p[1] }));
     });
 
-    // 溫習是獨立的中轉頁（不是本頁的區塊），所以另外接一項。
-    // 加 --page 修飾子，用一個小箭頭提示「這會離開這一頁」。
-    // 註：study 設定已搬到 data-study.js（主頁唔載入），但 study.html 一直存在，所以直接加。
-    nav.appendChild(el('a', {
-      class: 'section-nav__link section-nav__link--page',
-      href: 'study.html',
-      text: '溫習',
-      title: '溫習專區（獨立頁面）'
-    }));
+    const extras = extra.filter(function (p) { return visible(p[0]); });
+    if (extras.length) {
+      const moreBtn = el('button', {
+        class: 'nav__more', id: 'nav-more-btn', type: 'button',
+        'aria-expanded': 'false', 'aria-controls': 'nav-more',
+        html: '更多 ' + icon('chev')
+      });
+      const panel = el('div', { class: 'nav__more-panel', id: 'nav-more', hidden: true });
+      extras.forEach(function (p, i) {
+        panel.appendChild(el('a', {
+          class: 'section-nav__link section-nav__link--extra', href: '#' + p[0]
+        }, [
+          el('span', { class: 'nav__more-num', text: pad2(i + 1) }),
+          el('span', { text: p[1] })
+        ]));
+      });
+      nav.appendChild(moreBtn);
+      nav.appendChild(panel);
+    }
+
+    buildMobileMenu(primary, extra);
 
     // 捲動時高亮目前區塊（單一 observer；目標＝現時導覽列全部 # 錨點，
     // 所以之後 wishlist.js 先插入嘅「購買清單」都會被觀察到）
     refreshNavSpy();
+  }
+
+  /* 「更多」下拉＋手機選單的開關（事件委派，因為按鈕係 renderNav() 之後才存在） */
+  function initMasthead() {
+    const mast = document.getElementById('masthead');
+    if (!mast) return;
+    const menuBtn = document.getElementById('menu-btn');
+    const mob = document.getElementById('mobile-menu');
+
+    function closeAll(except) {
+      const moreBtn = document.getElementById('nav-more-btn');
+      const panel = document.getElementById('nav-more');
+      if (panel && except !== 'more') {
+        panel.hidden = true;
+        if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+      }
+      if (mob && except !== 'menu') {
+        mob.hidden = true;
+        if (menuBtn) {
+          menuBtn.setAttribute('aria-expanded', 'false');
+          menuBtn.setAttribute('aria-label', '開啟選單');
+        }
+      }
+    }
+
+    mast.addEventListener('click', function (ev) {
+      const t = ev.target;
+      if (!t || !t.closest) return;
+      const moreBtn = t.closest('#nav-more-btn');
+      if (moreBtn) {
+        const panel = document.getElementById('nav-more');
+        if (!panel) return;
+        const open = panel.hidden;
+        closeAll('more');
+        panel.hidden = !open;
+        moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        return;
+      }
+      if (t.closest('a') && mast.contains(t.closest('a'))) { closeAll(); return; }
+      if (mob && !mob.hidden && !t.closest('#menu-btn') && !mob.contains(t)) closeAll('more');
+      const panel = document.getElementById('nav-more');
+      if (panel && !panel.hidden && !panel.contains(t)) closeAll('menu');
+    });
+
+    if (menuBtn && mob) {
+      menuBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const open = mob.hidden;
+        closeAll('menu');
+        mob.hidden = !open;
+        menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        menuBtn.setAttribute('aria-label', open ? '關閉選單' : '開啟選單');
+      });
+    }
+
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') closeAll();
+    });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 960) closeAll();
+    });
   }
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -1940,7 +2278,7 @@
     }
     if (m.siteName) {
       document.title = m.siteName;
-      const h1 = document.querySelector('.banner__name');
+      const h1 = document.querySelector('.hero__name');
       if (h1 && m.tagline) h1.setAttribute('data-tagline', m.tagline);
       /* 分享卡片同 data.js 保持一致（index.html 有靜態預設值） */
       setMeta('meta[property="og:title"]', m.siteName);
@@ -1971,6 +2309,7 @@
     renderGalleryEgg();
     renderFooter();
     renderNav();
+    initMasthead();
     initVideoModal();
     initMemberModal();
     initGalleryModal();
