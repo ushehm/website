@@ -1,54 +1,115 @@
 <!DOCTYPE html>
+<!--
+  history.html — 歷史專區（暖紙版面 sample）
+  ---------------------------------------------------------------------------
+  設計跟 study.html（方向 B「溫習手帖 / STUDY LOG」）嘅暖紙色：
+    masthead ：logo＋右邊「時間表 ↗」「← 回到溫習」；手機選單由 study-core.js 控制開關
+               （刻意唔放主頁目錄導覽同藏書索引卡，版面聚焦喺呢一科）
+    zhead    ：標題／英文副標／描述／按鈕（issue 細線同份數由 zone-paper.js 按資料計）
+    01 筆記  ：書單由 study-core.js renderList() 產生（分級別、筆記卡）
+    reader   ：點書名後才出現的閱讀器
+    頁尾     ：同 study.html 同一套 footer__inner
+
+  載入：style.css + study-paper.css + zone-paper.css、data-study.js、study-core.js、
+  zone-paper.js。刻意唔載入 erosion-boot.js（唔再出現「解除侵蝕 PURGE」浮動掣同墨漬特效）。
+-->
 <html lang="zh-Hant">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>歷史專區 — ciallo</title>
-<meta name="description" content="中四、中五歷史科筆記，共 12 本，可以直接在網頁上看。">
-<meta name="theme-color" content="#171a21">
-<meta name="color-scheme" content="dark">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>歷史專區 — ciallo</title>
+  <meta name="description" content="中四、中五歷史科筆記，共 12 本，可以直接在網頁上看。">
+  <meta name="author" content="ciallo">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F3EDE1">
+  <link rel="canonical" href="https://website.ciall0.workers.dev/history">
 
-<!--
-  歷史專區（子頁面）
-  ----------------------------------------------------------------------------
-  跟 chinese.html 共用同一份程式 study-core.js，差別只在 <body> 上的 data 屬性：
-    data-study-page="subject"  → 這是一頁專區
-    data-subject="history"     → 要讀 data.js 的哪一個區塊
+  <link rel="icon" href="images/favicon.ico" sizes="any">
+  <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
-  刻意不載入 script.js —— 那個是主頁用的，會去找主頁才有的元素。
+  <!-- 字體：非阻塞載入（同 study.html 一致） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap"></noscript>
 
-  筆記的 PDF 放在 history/ 資料夾（檔名都是 ASCII）。
-  書單與文字設定在 data.js 的 history 區塊。
--->
-
-<link rel="icon" href="images/favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
-<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="study-paper.css">
+  <link rel="stylesheet" href="zone-paper.css">
 </head>
 <body data-study-page="subject" data-subject="history">
 
-<div class="page">
+  <!-- 小圖示 sprite（同 study.html） -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  </svg>
 
-  <!-- 子頁面的簡易頁首（不是主頁那條分區導覽） -->
-  <header class="subhead">
-    <div class="subhead__top">
-      <a class="subhead__back" id="sub-back" href="study.html">← 回到溫習</a>
-      <!-- 冷戰時期歷史音樂（獨立分頁，所以帶一個離開本頁的箭頭）-->
-      <a class="subhead__action" href="history/music/">
-        <span aria-hidden="true">🎵</span> 歷史音樂 <span class="subhead__action-arrow" aria-hidden="true">↗</span>
+  <!-- ── MASTHEAD（同 study.html 一致；右邊改為「時間表」＋「回到溫習」）── -->
+  <header class="masthead" id="masthead">
+    <div class="masthead__inner">
+      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
+        <span class="logo__mark">ciallo</span>
+        <span class="logo__sub">Playlog<br>遊戲手帖</span>
       </a>
+      <div class="masthead__right">
+        <a class="study" href="timetable.html" title="時間表（獨立頁面）">時間表 ↗</a>
+        <a class="member-btn" id="sub-back" href="study.html">← 回到溫習</a>
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
+          <svg class="ico"><use href="#i-menu"/></svg>
+        </button>
+      </div>
     </div>
-    <h1 class="subhead__title" id="sub-title"></h1>
-    <p class="subhead__sub" id="sub-sub"></p>
-    <p class="subhead__desc" id="sub-desc"></p>
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <div class="mnav__group">
+        <span class="mnav__label">溫習</span>
+        <div class="mnav__links">
+          <a class="mnav__link mnav__link--page" href="study.html">回到溫習</a>
+          <a class="mnav__link mnav__link--page" href="timetable.html">時間表 <small>↗</small></a>
+        </div>
+      </div>
+    </div>
   </header>
 
-  <main>
-    <!-- 書單（由 study-core.js 生成） -->
-    <div id="history-list"></div>
+  <main class="wrap" id="top">
 
-    <!-- 閱讀器：點書名之後才會出現 -->
+    <!-- ── 專區 HERO：標題、簡介、按鈕（無右邊卡）── -->
+    <header class="zhead" id="banner">
+      <div class="zhead__copy" id="banner-content">
+        <div class="issue-line">
+          <span id="zone-issue">Zone 03 — History Notes</span>
+          <span>Subject · 學科專區</span>
+          <span id="zone-count">12 份筆記</span>
+        </div>
+        <p class="zhead__kicker" id="sub-sub"></p>
+        <h1 class="zhead__title" id="sub-title"></h1>
+        <p class="zhead__desc" id="sub-desc"></p>
+        <div class="zhead__actions">
+          <a class="btn-ink" href="#sec-notes">開始睇筆記 <svg class="ico"><use href="#i-down"/></svg></a>
+          <a class="link-underline" href="history/music/">🎵 歷史音樂 →</a>
+        </div>
+      </div>
+    </header>
+
+    <!-- ── 01 筆記目錄：分級別的筆記卡（由 study-core.js renderList 產生）── -->
+    <section class="section" id="sec-notes">
+      <div class="sec-head">
+        <div class="sec-num">01</div>
+        <div class="sec-titles">
+          <span class="sec-label">Notes / 筆記目錄</span>
+          <h2>書單</h2>
+          <p class="sec-desc" id="notes-desc">共 12 本，按級別分組；點書名可以直接在這裡看。</p>
+        </div>
+        <div class="sec-right"><span class="sec-note" id="notes-note"></span></div>
+      </div>
+      <div id="history-list"></div>
+      <noscript><p class="noscript-note">這個頁面需要 JavaScript 才能列出書單。請開啟 JavaScript 後重新整理。</p></noscript>
+    </section>
+
+    <!-- ── 閱讀器：點書名之後才會出現 ── -->
     <section class="section reader" id="reader" hidden>
       <div class="reader__bar">
         <h2 class="reader__title" id="reader-title"></h2>
@@ -64,16 +125,12 @@
       </div>
     </section>
 
-    <noscript>
-      <p class="reader__hint">這個頁面需要 JavaScript 才能列出書單。請開啟 JavaScript 後重新整理。</p>
-    </noscript>
   </main>
 
   <footer class="footer" id="sub-footer"></footer>
-</div>
 
-<script src="data-study.js"></script>
-<script src="study-core.js"></script>
-<script src="erosion-boot.js"></script>
+  <script src="data-study.js"></script>
+  <script src="study-core.js"></script>
+  <script src="zone-paper.js"></script>
 </body>
 </html>

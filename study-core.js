@@ -416,14 +416,35 @@
       ]));
     } else if (PAGE === 'room') {
       f.appendChild(el('p', { class: 'footer__credits', text: '讀書紀錄只存放在這部裝置的瀏覽器。' }));
+    } else if (SUBJECT && document.getElementById('masthead')) {
+      /* 暖紙版面專區（有 masthead 嘅新骨架）：同 study.html 同一套 footer__inner */
+      const year = new Date().getFullYear();
+      const updated = D && D.meta && D.meta.lastUpdated;
+      f.appendChild(el('div', { class: 'footer__inner' }, [
+        el('div', { class: 'footer__brand' }, [
+          el('b', { text: 'ciallo' }),
+          el('span', { html: 'Playlog<br>遊戲手帖' })
+        ]),
+        el('div', { class: 'footer__note' }, [
+          el('p', { text: (SUBJECT.title || '') + '共 ' + (SUBJECT.books || []).length + ' 份資料，僅供個人溫習使用。' }),
+          el('p', { text: '筆記與試卷版權歸原作者所有。' })
+        ]),
+        el('div', { class: 'footer__meta' }, [
+          el('span', { text: '© ' + year + ' ciallo' }),
+          el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁 ↗' }),
+          el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' }),
+          updated ? el('span', { text: '最後更新 ' + updated }) : null
+        ])
+      ]));
     } else if (SUBJECT) {
+      /* 未改版嘅深色專區（中文／DSE 試卷庫）：保留舊版頁尾 */
       f.appendChild(el('p', {
         class: 'footer__credits',
         text: (SUBJECT.title || '') + '共 ' + SUBJECT.books.length + ' 份資料，僅供個人溫習使用。'
       }));
     }
-    /* 中轉頁的頁尾已經自成一組（.footer__inner），唔使再加舊版「回到主頁／回到溫習」列 */
-    if (PAGE !== 'hub') {
+    /* 頁尾：中轉頁／暖紙專區用 .footer__inner；其他頁補返舊版連結列 */
+    if (PAGE !== 'hub' && !(SUBJECT && document.getElementById('masthead'))) {
       f.appendChild(el('p', { class: 'footer__row' }, [
         el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
         el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
@@ -858,6 +879,7 @@
       );
       if (KEY === 'dse') renderDse();
       else renderList();
+      if (document.getElementById('masthead')) initHubUi();
 
       // 共用文字
       const open = document.getElementById('reader-open');

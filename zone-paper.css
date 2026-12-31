@@ -1,0 +1,288 @@
+/* ============================================================================
+   zone-paper.css — 專區子頁（歷史／中文／DSE 試卷庫／時間表…）暖紙版面
+   ----------------------------------------------------------------------------
+   排在 style.css、study-paper.css 之後，只喺專區子頁載入。
+   重用 study-paper.css 嘅紙色變數、masthead、.issue-line、.btn-ink、.sec-head、
+   .footer 等；呢度只補專區頁獨有嘅版面：
+     .zhead  專區標題區（issue 細線、英文副標、大標題、描述、按鈕）
+     .book   筆記卡（格仔卡，兩欄）
+     .reader 閱讀器（墨線框＋紙色按鈕）
+   ========================================================================== */
+
+/* ── 專區 HERO：全寬 issue 細線＋標題／描述／按鈕 ───────────── */
+.zhead{padding:34px 0 38px}
+.zhead__copy{min-width:0}
+.zhead__kicker{
+  margin:20px 0 0;
+  font-family:var(--mono);
+  font-size:9.5px;
+  font-weight:700;
+  letter-spacing:.18em;
+  text-transform:uppercase;
+  color:var(--coral);
+}
+.zhead__title{
+  margin:6px 0 0;
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:46px;
+  line-height:1.2;
+  letter-spacing:.01em;
+  color:var(--ink);
+}
+.zhead__desc{
+  margin:12px 0 0;
+  max-width:56ch;
+  font-size:14px;
+  line-height:1.85;
+  color:var(--ink-2);
+}
+.zhead__actions{
+  display:flex;
+  align-items:center;
+  gap:22px;
+  flex-wrap:wrap;
+  margin-top:24px;
+}
+
+/* ── 01 筆記目錄 ─────────────────────────────────────────── */
+#sec-notes{margin-top:14px}
+#history-list > .section{margin:24px 0 0}
+#history-list > .section:first-child{margin-top:0}
+#history-list .section__head{
+  display:flex;
+  align-items:baseline;
+  gap:12px;
+  margin:0 0 12px;
+  padding-bottom:8px;
+  border-bottom:1px solid var(--ink);
+}
+#history-list .section__title{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:22px;
+  line-height:1.2;
+  letter-spacing:.01em;
+  color:var(--ink);
+}
+#history-list .section__icon{color:var(--coral);font-size:15px;line-height:1}
+#history-list .section__desc{
+  margin:0 0 0 auto;
+  font-family:var(--mono);
+  font-size:9.5px;
+  letter-spacing:.1em;
+  color:var(--ink-3);
+}
+
+/* ── 筆記卡 ──────────────────────────────────────────────── */
+.books{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:14px;
+}
+.book{
+  display:grid;
+  grid-template-columns:42px minmax(0,1fr) 30px;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  padding:14px 16px;
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:4px 4px 0 var(--ink);
+  color:var(--ink);
+  font-family:var(--sans);
+  text-align:left;
+  cursor:pointer;
+  transition:transform .18s,box-shadow .18s,border-color .18s;
+}
+.book:hover,.book:focus-visible{
+  transform:translate(-3px,-3px);
+  box-shadow:7px 7px 0 var(--coral);
+  outline:none;
+}
+.book.is-current{border-color:var(--coral);box-shadow:4px 4px 0 var(--coral)}
+.book__no{
+  font-family:var(--serif);
+  font-size:24px;
+  font-weight:400;
+  line-height:1;
+  letter-spacing:-.5px;
+  color:var(--coral);
+  text-align:left;
+}
+.book__body{display:grid;gap:4px;min-width:0}
+.book__title{
+  font-family:var(--serif-cn);
+  font-weight:800;
+  font-size:16.5px;
+  line-height:1.45;
+  color:var(--ink);
+}
+.book__meta{
+  display:flex;
+  flex-wrap:wrap;
+  gap:3px 12px;
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.04em;
+  color:var(--ink-3);
+}
+.book__go{
+  display:grid;
+  place-items:center;
+  width:28px;
+  height:28px;
+  border:1px solid var(--ink);
+  border-radius:50%;
+  font-size:0;
+  line-height:1;
+  color:var(--ink);
+  transition:background .18s,border-color .18s,color .18s,transform .18s;
+}
+.book__go::after{
+  content:"→";
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:700;
+  line-height:1;
+  margin-left:-1px;
+}
+.book:hover .book__go,.book.is-current .book__go{
+  background:var(--coral);
+  border-color:var(--coral);
+  color:var(--paper-3);
+  transform:translateX(2px);
+}
+
+/* 份數多（DSE 試卷庫）：三欄密排 */
+.books--dense{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.books--dense .book{
+  grid-template-columns:28px minmax(0,1fr) 24px;
+  gap:9px;
+  padding:10px 12px;
+  box-shadow:3px 3px 0 var(--ink);
+}
+.books--dense .book:hover,.books--dense .book:focus-visible{
+  transform:translate(-2px,-2px);
+  box-shadow:5px 5px 0 var(--coral);
+}
+.books--dense .book__no{font-size:18px}
+.books--dense .book__title{font-size:14px;line-height:1.4}
+.books--dense .book__go{width:22px;height:22px}
+.books--dense .book__go::after{font-size:11px}
+
+/* ── 閱讀器 ──────────────────────────────────────────────── */
+.reader{margin-top:36px}
+.reader__bar{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:14px;
+  flex-wrap:wrap;
+  margin-bottom:10px;
+  padding-top:16px;
+  border-top:2px solid var(--ink);
+}
+.reader__title{
+  margin:0;
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:26px;
+  line-height:1.3;
+  color:var(--ink);
+}
+.reader__actions{display:flex;gap:10px;flex-wrap:wrap}
+.reader__actions .btn{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  height:38px;
+  padding:0 16px;
+  border-radius:2px;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:700;
+  letter-spacing:.02em;
+  line-height:1;
+  cursor:pointer;
+  transition:transform .16s,box-shadow .16s,background .16s,color .16s,border-color .16s;
+}
+.reader__actions .btn--primary{
+  background:var(--ink);
+  color:var(--paper-3);
+  border:1px solid var(--ink);
+  box-shadow:4px 4px 0 var(--coral);
+}
+.reader__actions .btn--primary:hover{
+  background:var(--coral);
+  border-color:var(--coral);
+  transform:translate(-2px,-2px);
+  box-shadow:6px 6px 0 var(--ink);
+}
+.reader__actions .btn--ghost{
+  background:transparent;
+  color:var(--ink);
+  border:1px solid var(--ink);
+}
+.reader__actions .btn--ghost:hover{
+  color:var(--coral);
+  border-color:var(--coral);
+  background:var(--paper-3);
+}
+.reader__hint{
+  margin:0 0 12px;
+  font-size:12px;
+  line-height:1.75;
+  color:var(--ink-3);
+}
+.reader__stage{
+  padding:8px;
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  box-shadow:10px 10px 0 var(--ink);
+}
+.reader__frame{
+  display:block;
+  width:100%;
+  height:min(78vh,900px);
+  border:1px solid var(--line);
+  background:#fff;
+}
+
+/* ── RESPONSIVE ─────────────────────────────────────────── */
+@media (max-width:1080px){
+  .zhead__title{font-size:40px}
+  .books{gap:12px}
+  .books--dense{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:720px){
+  .zhead{padding:20px 0 32px}
+  .zhead__kicker{margin-top:16px;font-size:8.5px}
+  .zhead__title{font-size:32px;margin-top:4px}
+  .zhead__desc{margin-top:9px;font-size:13px;line-height:1.8}
+  .zhead__actions{margin-top:20px;gap:18px}
+  #history-list .section__title{font-size:19px}
+  .books{grid-template-columns:1fr;gap:12px}
+  .books--dense{gap:8px}
+  .book{grid-template-columns:34px minmax(0,1fr) 26px;gap:10px;padding:13px 13px 12px}
+  .book__no{font-size:21px}
+  .book__title{font-size:16px}
+  .book__go{width:26px;height:26px}
+  .reader{margin-top:28px}
+  .reader__title{font-size:21px}
+  .reader__actions{width:100%}
+  .reader__actions .btn{flex:1 1 auto;height:40px}
+  .reader__stage{padding:5px;box-shadow:6px 6px 0 var(--ink)}
+  .reader__frame{height:72vh}
+}
+@media (max-width:340px){
+  .books--dense{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){
+  .book,.book__go,.reader__actions .btn{transition:none}
+}

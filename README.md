@@ -36,6 +36,10 @@ D:\My website\
 ├─ erosion.js              ← 貪饕侵蝕氛圍特效（全站一次；設定在 data.js 的 erosion）
 ├─ erosion-boot.js         ← 等頁面 load 完先非同步載入 erosion.js（特效唔阻首屏）
 ├─ style.css               ← 樣式，顏色集中在最上面的 :root；全部頁面共用
+├─ paper.css               ← 首頁暖紙編輯風《遊戲手帖》覆蓋層（只 index.html 載入，排喺 style.css／wishlist.css 之後）
+├─ study-paper.css         ← 溫習中轉頁暖紙《溫習手帖》主題（只 study.html 載入，排喺 style.css 之後）
+├─ zone-paper.css          ← 專區子頁暖紙版面（歷史／中文／…；排喺 style.css、study-paper.css 之後）
+├─ zone-paper.js           ← 專區子頁 hero 細線／目錄註腳（只暖紙專區頁載入，唔加重 study.html）
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
 │   └─ music\              ← ★ 冷戰時期歷史音樂（獨立分頁，自己帶 4 個檔案）
@@ -1042,6 +1046,23 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
 
 主頁的**分區導覽列最右邊**有一項「**溫習 ↗**」（帶箭頭，表示會離開這一頁）。
 用途是隨時隨地用手機看筆記，不用帶實體書或 USB。
+
+### 暖紙版面《溫習手帖》（study.html 中轉頁＋專區子頁）
+
+- **study.html**（2026-12-31 改版）：方向 B 暖紙編輯風，只喺呢一頁載入 `study-paper.css`（排喺 `style.css` 之後）。
+  同首頁一樣嘅 masthead（logo＋主頁目錄＋「更多」下拉＋手機選單）、hero 標語＋DSE 倒數剪報卡、
+  01 專區 8 格等比例（可篩選學科／工具與休息）、02 考試日程、主頁式 `footer__inner`；
+  唔再載入 `erosion-boot.js`。文字全部由 `data-study.js` 計出。
+- **專區子頁（`zone-paper.css`＋`zone-paper.js`）**：沿用同一套紙色、襯線標題、墨線框＋錯位陰影、
+  等寬字小標籤。子頁 masthead 只保留 logo＋「時間表 ↗」＋「← 回到溫習」同手機選單（**冇**主頁目錄導覽）；
+  hero 係全寬 issue 細線＋英文副標＋大標題＋描述＋按鈕（**冇**右邊索引卡）。
+  - 筆記卡 `.books`：兩欄格仔卡（珊瑚色襯線編號、標題、等寬字備註／大小、圓形箭咀）；
+    份數多（`books--dense`，例如 DSE 試卷庫）自動變三欄密排。
+  - 閱讀器 `.reader`：墨線框＋紙色按鈕（主要掣黑底珊瑚陰影、其餘墨線外框）。
+  - `study-core.js`：`renderFooter()` 只喺有 `#masthead` 嘅暖紙專區頁用 `footer__inner`，
+    未改版子頁維持舊版頁尾；有 `#masthead` 嘅頁面會初始化 masthead 下拉／手機選單（`initHubUi`）。
+  - `zone-paper.js`：只喺暖紙專區頁載入，負責計 issue 細線（`Zone 03 — History Notes`）、
+    份數、01 目錄說明同右邊註腳（級別數／合共 MB）；刻意唔加入 `study-core.js`，避免 study.html 白下載。
 
 ### DSE 倒計時（溫習專區最上面）
 
