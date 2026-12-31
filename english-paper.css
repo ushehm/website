@@ -1,0 +1,458 @@
+/* ============================================================================
+   english-paper.css — 英文專區（english.html）暖紙版面覆蓋層
+   ----------------------------------------------------------------------------
+   只喺 english.html 載入，排喺 style.css、study-paper.css、zone-paper.css 之後。
+   只改外觀：sync 列、主題晶片、進度條、拼寫卡、輸入／提交、正誤復盤、寫作升級卡；
+   DOM 同 english.js 功能完全不變。
+   ========================================================================== */
+
+/* ── 同步列 ──────────────────────────────────────────────── */
+#eng-sync{margin:0 0 14px}
+#eng-sync .sync{justify-content:flex-start;gap:10px;margin:0}
+#eng-sync .sync__status{
+  font-family:var(--mono);
+  font-size:9.5px;
+  letter-spacing:.06em;
+  color:var(--ink-3);
+}
+#eng-sync .sync__status.is-ok{color:var(--olive)}
+#eng-sync .sync__status.is-warn{color:var(--gold)}
+#eng-sync .sync__status.is-error{color:var(--coral)}
+#eng-sync .sync__input{
+  width:150px;
+  height:34px;
+  padding:0 10px;
+  font-family:var(--sans);
+  font-size:12px;
+  color:var(--ink);
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  outline:none;
+}
+#eng-sync .sync__input:focus{border-color:var(--coral);box-shadow:3px 3px 0 var(--coral)}
+#eng-sync .sync__btn{
+  height:34px;
+  padding:0 14px;
+  font-family:var(--sans);
+  font-size:12px;
+  font-weight:700;
+  color:var(--paper-3);
+  background:var(--ink);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:3px 3px 0 var(--coral);
+  cursor:pointer;
+  transition:background .16s,border-color .16s,transform .16s,box-shadow .16s;
+}
+#eng-sync .sync__btn:hover{background:var(--coral);border-color:var(--coral);transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--ink)}
+#eng-sync .sync__btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ── 01 主題與進度 ─────────────────────────────────────────── */
+#sec-topics{margin-top:14px}
+.eng-filter{margin:0}
+.eng-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.eng-chip{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:7px 13px;
+  font-family:var(--sans);
+  font-size:12px;
+  font-weight:700;
+  color:var(--ink-2);
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:3px 3px 0 var(--ink);
+  cursor:pointer;
+  transition:transform .16s,box-shadow .16s,background .16s,color .16s,border-color .16s;
+}
+.eng-chip:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--coral)}
+.eng-chip.is-active{background:var(--ink);color:var(--paper-3);box-shadow:4px 4px 0 var(--coral)}
+
+.eng-progress{
+  padding:16px 18px 15px;
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:5px 5px 0 var(--ink);
+}
+.eng-progress__head{
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:4px 12px;
+  margin-bottom:9px;
+}
+.eng-progress__head .daily__kicker{
+  margin:0;
+  font-family:var(--mono);
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--ink-3);
+}
+.eng-progress__pct{
+  margin-left:auto;
+  text-align:right;
+  font-family:var(--mono);
+  font-size:10.5px;
+  letter-spacing:.02em;
+  color:var(--ink-2);
+  font-variant-numeric:tabular-nums;
+}
+.eng-progress__track{
+  height:12px;
+  background:var(--paper-2);
+  border:1px solid var(--ink);
+  border-radius:0;
+  overflow:hidden;
+}
+.eng-progress__fill{
+  height:100%;
+  background:repeating-linear-gradient(135deg,var(--coral) 0 7px,var(--coral-2) 7px 14px);
+  border-radius:0;
+  box-shadow:none;
+  transition:width .4s ease;
+}
+
+/* ── 02 拼寫特訓卡 ─────────────────────────────────────────── */
+#sec-drill{margin-top:42px}
+#eng-drill .daily{
+  padding:22px 24px;
+  background:var(--paper-3);
+  border:1px dashed var(--line-2);
+  border-radius:0;
+}
+#eng-drill .daily__title{
+  margin:0 0 6px;
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:23px;
+  color:var(--ink);
+}
+
+.eng-card{
+  padding:24px 26px 22px;
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:8px 8px 0 var(--ink);
+}
+.eng-card__top{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:10px;
+  margin-bottom:14px;
+}
+.eng-topic{
+  display:inline-flex;
+  align-items:center;
+  padding:3px 9px;
+  background:var(--ink);
+  color:var(--paper-3);
+  font-family:var(--mono);
+  font-size:8.5px;
+  font-weight:700;
+  letter-spacing:.12em;
+  border-radius:0;
+}
+.eng-status{
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.08em;
+  color:var(--ink-3);
+}
+.eng-status.is-mastered{color:var(--olive);font-weight:700}
+
+.eng-meaning{
+  display:flex;
+  align-items:baseline;
+  flex-wrap:wrap;
+  gap:8px 10px;
+  margin-bottom:16px;
+}
+.eng-pos{
+  font-family:var(--serif);
+  font-style:italic;
+  font-size:15px;
+  color:var(--gold);
+}
+.eng-zh{
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:28px;
+  line-height:1.35;
+  color:var(--ink);
+}
+
+.eng-example{
+  margin:0 0 16px;
+  padding:14px 16px;
+  font-family:var(--serif);
+  font-size:19px;
+  line-height:1.75;
+  color:var(--ink);
+  background:var(--paper);
+  border-left:3px solid var(--coral);
+  border-radius:0;
+}
+.eng-blank{
+  display:inline-block;
+  min-width:90px;
+  text-align:center;
+  color:var(--coral);
+  border-bottom:2px dashed var(--coral);
+  letter-spacing:.1em;
+}
+
+.eng-speak-row{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.eng-speak,.eng-rate{
+  font-family:var(--sans);
+  font-size:11.5px;
+  font-weight:700;
+  padding:7px 12px;
+  color:var(--ink);
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  cursor:pointer;
+  transition:background .16s,color .16s,border-color .16s;
+}
+.eng-speak:hover,.eng-rate:hover{color:var(--coral);border-color:var(--coral)}
+.eng-rate{color:var(--ink-3)}
+.eng-rate.is-active{
+  background:var(--ink);
+  border-color:var(--ink);
+  color:var(--paper-3);
+  font-weight:700;
+}
+
+.eng-answer-row{display:flex;gap:8px}
+.eng-input{
+  flex:1;
+  min-width:0;
+  height:48px;
+  padding:0 14px;
+  font-family:var(--serif);
+  font-size:22px;
+  letter-spacing:.02em;
+  color:var(--ink);
+  background:var(--paper);
+  border:1px solid var(--ink);
+  border-radius:0;
+  outline:none;
+  transition:box-shadow .16s,border-color .16s;
+}
+.eng-input::placeholder{
+  font-family:var(--sans);
+  font-size:12.5px;
+  letter-spacing:0;
+  color:var(--ink-3);
+}
+.eng-input:focus{border-color:var(--coral);box-shadow:4px 4px 0 var(--coral)}
+.eng-submit{
+  flex:none;
+  height:48px;
+  padding:0 18px;
+  font-family:var(--sans);
+  font-size:13px;
+  font-weight:700;
+  color:var(--paper-3);
+  background:var(--ink);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:4px 4px 0 var(--coral);
+  cursor:pointer;
+  transition:background .16s,border-color .16s,transform .16s,box-shadow .16s;
+}
+.eng-submit:hover{background:var(--coral);border-color:var(--coral);transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+
+.eng-hint-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-top:10px}
+.eng-hint{
+  font-family:var(--sans);
+  font-size:11.5px;
+  font-weight:700;
+  padding:6px 12px;
+  color:var(--ink-2);
+  background:transparent;
+  border:1px dashed var(--line-2);
+  border-radius:0;
+  cursor:pointer;
+  transition:color .16s,border-color .16s;
+}
+.eng-hint:hover{color:var(--coral);border-color:var(--coral)}
+.eng-hint-area{
+  margin:0;
+  font-family:var(--mono);
+  font-size:10px;
+  letter-spacing:.04em;
+  color:var(--ink-2);
+}
+.eng-keyhint{
+  margin:12px 0 0;
+  font-family:var(--mono);
+  font-size:9px;
+  letter-spacing:.04em;
+  color:var(--ink-3);
+}
+
+/* 正誤復盤 */
+.eng-feedback{
+  margin-top:16px;
+  padding:16px 18px;
+  background:var(--paper);
+  border:1px solid var(--ink);
+  border-left-width:4px;
+  border-radius:0;
+}
+.eng-feedback.is-correct{border-left-color:var(--olive)}
+.eng-feedback.is-wrong{border-left-color:var(--coral)}
+.eng-feedback__title{
+  margin:0 0 6px;
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:20px;
+  color:var(--ink);
+}
+.is-correct .eng-feedback__title{color:var(--olive)}
+.is-wrong .eng-feedback__title{color:var(--coral)}
+.eng-feedback__sub{margin:6px 0 0;font-size:12.5px;line-height:1.7;color:var(--ink-2)}
+
+.eng-diff{display:flex;flex-wrap:wrap;gap:3px;margin:10px 0}
+.eng-diff__ch{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:22px;
+  height:30px;
+  padding:0 4px;
+  font-family:var(--mono);
+  font-size:15px;
+  font-weight:700;
+  border-radius:0;
+}
+.eng-diff__ch.is-ok{color:var(--ink);background:var(--paper-2)}
+.eng-diff__ch.is-wrong,.eng-diff__ch.is-extra{color:var(--paper-3);background:var(--coral)}
+.eng-diff__ch.is-missing{color:var(--coral);background:rgba(221,82,48,.12);border:1px dashed var(--coral)}
+
+.eng-next{
+  display:inline-flex;
+  align-items:center;
+  height:40px;
+  margin-top:14px;
+  padding:0 18px;
+  font-family:var(--sans);
+  font-size:12.5px;
+  font-weight:700;
+  color:var(--paper-3);
+  background:var(--ink);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:4px 4px 0 var(--coral);
+  cursor:pointer;
+  transition:background .16s,border-color .16s,transform .16s,box-shadow .16s;
+}
+.eng-next:hover:not(:disabled){background:var(--coral);border-color:var(--coral);transform:translate(-2px,-2px);box-shadow:6px 6px 0 var(--ink)}
+.eng-next:disabled{
+  opacity:.55;
+  cursor:not-allowed;
+  background:var(--paper-2);
+  color:var(--ink-3);
+  border-color:var(--line-2);
+  box-shadow:none;
+}
+.eng-input:disabled,.eng-submit:disabled{opacity:.5;cursor:not-allowed}
+
+/* 寫作升級復盤卡 */
+#eng-review .daily{
+  margin-top:26px;
+  padding:20px 22px;
+  background:var(--paper-3);
+  border:1px solid var(--ink);
+  border-radius:0;
+  box-shadow:6px 6px 0 var(--ink);
+}
+#eng-review .daily__kicker{
+  margin:0;
+  font-family:var(--mono);
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.16em;
+  text-transform:uppercase;
+  color:var(--coral);
+}
+#eng-review .daily__title{
+  display:flex;
+  align-items:baseline;
+  gap:8px;
+  margin:5px 0 0;
+  font-family:var(--serif-cn);
+  font-weight:900;
+  font-size:23px;
+  line-height:1.35;
+  color:var(--ink);
+}
+#eng-review .daily__icon{font-size:17px}
+.eng-review-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(220px,1fr));
+  gap:12px;
+  margin-top:14px;
+}
+.eng-review-block{
+  padding:14px 16px;
+  background:var(--paper);
+  border:1px solid var(--ink);
+  border-left-width:3px;
+  border-radius:0;
+}
+.eng-review-block.is-blue{border-left-color:var(--coral)}
+.eng-review-block.is-gold{border-left-color:var(--gold)}
+.eng-review-block.is-red{border-left-color:var(--plum)}
+.eng-review-title{
+  margin:0 0 8px;
+  font-family:var(--mono);
+  font-size:9px;
+  font-weight:700;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--ink-2);
+}
+.eng-review-list{
+  margin:0;
+  padding-left:16px;
+  font-size:13px;
+  line-height:1.9;
+  color:var(--ink-2);
+}
+.eng-review-word{font-family:var(--serif);font-size:15px;color:var(--ink);font-weight:400}
+.eng-review-zh{font-size:11.5px;color:var(--ink-3)}
+
+/* ── RESPONSIVE ─────────────────────────────────────────── */
+@media (max-width:720px){
+  #sec-drill{margin-top:36px}
+  .eng-chips{gap:7px}
+  .eng-chip{padding:6px 11px;font-size:11.5px}
+  .eng-progress{padding:14px 14px 13px;box-shadow:4px 4px 0 var(--ink)}
+  .eng-progress__pct{font-size:9.5px}
+  .eng-card{padding:18px 15px 16px;box-shadow:5px 5px 0 var(--ink)}
+  .eng-zh{font-size:23px}
+  .eng-example{font-size:16.5px;padding:12px 13px}
+  .eng-speak,.eng-rate{font-size:11px;padding:7px 10px}
+  .eng-answer-row{flex-direction:column}
+  .eng-input{height:46px;font-size:20px}
+  .eng-submit{width:100%;height:44px}
+  #eng-review .daily{padding:16px 15px;box-shadow:5px 5px 0 var(--ink)}
+  #eng-review .daily__title{font-size:19px}
+  .eng-feedback{padding:14px 14px}
+  .eng-feedback__title{font-size:18px}
+}
+@media (prefers-reduced-motion:reduce){
+  .eng-chip,.eng-progress__fill,.eng-speak,.eng-rate,.eng-submit,.eng-next,
+  #eng-sync .sync__btn{transition:none}
+}

@@ -33,7 +33,7 @@ const PAGE_BUDGETS_KB = {
   'custom-task.html': 84, /* v21 加可選學習時間 UI 同打卡佇列（+約 1.5 KB gz） */
   'rest.html': 84, /* v25 休息區唔再載入 data-study.js（−20.9 KB gz）＋封面轉 WebP；實測 78.1 */
   'workspace.html': 93,
-  'english.html': 72,
+  'english.html': 90, /* v30 暖紙版面：+study-paper.css／english-paper.css；實測 83.3 */
   'dse.html': 88, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 83.9 */
   'chinese.html': 88, /* v30 實測 83.9 */
   'history.html': 90, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 85.0 */

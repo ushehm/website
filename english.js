@@ -241,14 +241,56 @@
     const back = document.getElementById('eng-back');
     if (back) back.textContent = '← 回到溫習';
 
+    /* 暖紙版面：issue 細線（Zone 02 — Active Recall）＋單字數＋01 右邊註腳 */
+    const subs = (D && D.study && D.study.subjects) || [];
+    let idx = -1;
+    subs.forEach(function (s, i) { if (s.key === 'english') idx = i; });
+    const issue = document.getElementById('eng-issue');
+    if (issue) issue.textContent = (idx >= 0 ? 'Zone ' + (idx < 9 ? '0' : '') + (idx + 1) + ' — ' : '') + (CFG.subtitle || 'English');
+    const cnt = document.getElementById('eng-count');
+    if (cnt) cnt.textContent = WORDS.length + ' 個單字';
+    const tc = document.getElementById('eng-topic-count');
+    if (tc) tc.textContent = WORDS.length + ' 個單字・' + TOPICS.length + ' 個主題';
+
     const f = document.getElementById('eng-footer');
     if (f) {
-      f.appendChild(el('p', { class: 'footer__credits', text: '題庫與進度只存放在這部裝置及你的雲端。' }));
-      f.appendChild(el('p', { class: 'footer__row' }, [
-        el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
-        el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
+      f.appendChild(el('div', { class: 'footer__inner' }, [
+        el('div', { class: 'footer__brand' }, [
+          el('b', { text: 'ciallo' }),
+          el('span', { html: 'Playlog<br>遊戲手帖' })
+        ]),
+        el('div', { class: 'footer__note' }, [
+          el('p', { text: '題庫與進度只存放在這部裝置及你的雲端。' }),
+          el('p', { text: '英文專區共 ' + WORDS.length + ' 個單字，僅供個人溫習使用。' })
+        ]),
+        el('div', { class: 'footer__meta' }, [
+          el('span', { text: '© ' + new Date().getFullYear() + ' ciallo' }),
+          el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁 ↗' }),
+          el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
+        ])
       ]));
     }
+  }
+
+  /* 手機選單（暖紙 masthead；同 study-core.js initHubUi 一樣嘅開關行為） */
+  function initMasthead() {
+    const btn = document.getElementById('menu-btn');
+    const menu = document.getElementById('mobile-menu');
+    if (!btn || !menu) return;
+    function set(open) {
+      menu.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      set(menu.hidden);
+    });
+    document.addEventListener('click', function (ev) {
+      if (!menu.hidden && !menu.contains(ev.target) && !btn.contains(ev.target)) set(false);
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') set(false);
+    });
   }
 
   let syncStatus = null;
@@ -590,6 +632,7 @@
   /* ── 啟動 ───────────────────────────────────────────────────────────── */
   async function init() {
     renderHeader();
+    initMasthead();
     renderSync();
     await loadProgress();
     renderFilter();

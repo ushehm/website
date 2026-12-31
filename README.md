@@ -40,6 +40,7 @@ D:\My website\
 ├─ study-paper.css         ← 溫習中轉頁暖紙《溫習手帖》主題（只 study.html 載入，排喺 style.css 之後）
 ├─ zone-paper.css          ← 專區子頁暖紙版面（歷史／中文／…；排喺 style.css、study-paper.css 之後）
 ├─ zone-paper.js           ← 專區子頁 hero 細線／目錄註腳（只暖紙專區頁載入，唔加重 study.html）
+├─ english-paper.css       ← 英文專區暖紙版面（只 english.html 載入：同步列／主題晶片／拼寫卡／復盤卡）
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
 │   └─ music\              ← ★ 冷戰時期歷史音樂（獨立分頁，自己帶 4 個檔案）
@@ -1064,7 +1065,11 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   - `zone-paper.js`：只喺暖紙專區頁載入，負責計 issue 細線（`Zone 03 — History Notes`）、
     份數、01 目錄說明同右邊註腳（級別數／合共 MB）；刻意唔加入 `study-core.js`，避免 study.html 白下載。
 - **已改暖紙版面嘅專區**：歷史（`history.html`）、中文（`chinese.html`）、DSE 試卷庫（`dse.html`）、
-  時間表（`timetable.html`）；其餘（英文／Study Room／休息區／工作區／自訂任務）逐步跟住改。
+  時間表（`timetable.html`）、英文（`english.html`）；其餘（Study Room／休息區／工作區／自訂任務）逐步跟住改。
+  - 英文專區：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `english-paper.css`
+    （同步列、主題晶片、進度條、拼寫卡、發音／語速按鈕、輸入框與提交掣、逐字母 diff、寫作升級復盤卡）。
+    `english.js` 嘅 `renderHeader()` 輸出 issue 細線（`ZONE 02 — ACTIVE RECALL`）／字数／註腳／新頁尾，
+    另加 `initMasthead()` 開關手機選單；四大模組邏輯不變，亦唔再載入 `erosion-boot.js`。
   - DSE 試卷庫：
 
 ```css
