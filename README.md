@@ -42,6 +42,7 @@ D:\My website\
 ├─ zone-paper.js           ← 專區子頁 hero 細線／目錄註腳（只暖紙專區頁載入，唔加重 study.html）
 ├─ english-paper.css       ← 英文專區暖紙版面（只 english.html 載入：同步列／主題晶片／拼寫卡／復盤卡）
 ├─ study-room-paper.css    ← Study Room 暖紙版面（只 study-room.html 載入：計時卡／任務欄／打卡紀錄／彈窗）
+├─ rest-paper.css          ← 休息區暖紙版面（只 rest.html 載入：深色紙面板播放器／歌詞面板／暖光背景）
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
 │   └─ music\              ← ★ 冷戰時期歷史音樂（獨立分頁，自己帶 4 個檔案）
@@ -1066,8 +1067,8 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   - `zone-paper.js`：只喺暖紙專區頁載入，負責計 issue 細線（`Zone 03 — History Notes`）、
     份數、01 目錄說明同右邊註腳（級別數／合共 MB）；刻意唔加入 `study-core.js`，避免 study.html 白下載。
 - **已改暖紙版面嘅專區**：歷史（`history.html`）、中文（`chinese.html`）、DSE 試卷庫（`dse.html`）、
-  時間表（`timetable.html`）、英文（`english.html`）、Study Room（`study-room.html`）；
-  其餘（休息區／工作區／自訂任務）逐步跟住改。
+  時間表（`timetable.html`）、英文（`english.html`）、Study Room（`study-room.html`）、休息區（`rest.html`）；
+  其餘（工作區／自訂任務）逐步跟住改。
   - 英文專區：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `english-paper.css`
     （同步列、主題晶片、進度條、拼寫卡、發音／語速按鈕、輸入框與提交掣、逐字母 diff、寫作升級復盤卡）。
     `english.js` 嘅 `renderHeader()` 輸出 issue 細線（`ZONE 02 — ACTIVE RECALL`）／字数／註腳／新頁尾，
@@ -1078,6 +1079,11 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
     hero issue 細線右邊顯示「今日 X・連續 N 日」（`study-room.js` 嘅 `renderLog()` 更新 `#sr-today`）。
     `study-core.js`：`renderFooter()` 對 `PAGE === 'room'` 同樣輸出 `footer__inner`，`init()` 會初始化 masthead 手機選單。
     任務欄同彈窗嘅 DOM／class 全部不變，只係換成暖紙墨線；≤720px 任務欄 grid 改單欄、≤560px masthead 只留「自訂任務」連結＋選單掣（避免窄屏溢出）。
+  - 休息區：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `rest-paper.css`
+    （沿用首頁 `paper.css` 嘅深色紙面板播放器，加暖紙底柔和暖光；歌詞面板／模式掣／睡眠定時一律沿用原本 `music-player.js` 結構）。
+    hero issue 細線顯示「Zone 04 — Rest Area／4 張專輯 · 10 首」（`rest.js` 由 `data.js` 計），
+    `rest.js` 保留 `create()` 設定（`sleepTimer`／`spaceKey`／`restoreProgress`／`persistKey: 'ciallo:rest:v1'`）不變；
+    `study-header.js` 嘅 `el()` 支援 `html`，有 `#masthead` 嘅頁面自動輸出 `footer__inner`。
   - DSE 試卷庫：
 
 ```css

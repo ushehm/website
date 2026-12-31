@@ -1,0 +1,142 @@
+/* ============================================================================
+   rest-paper.css — 休息區（rest.html）暖紙版面《點唱機》
+   ----------------------------------------------------------------------------
+   排喺 style.css、study-paper.css、zone-paper.css 之後，只喺 rest.html 載入。
+   播放器核心由 music-player.js 產生（.music／.track／.music__lyrics），
+   呢度沿用首頁 paper.css 嘅「深色紙面板＋珊瑚錯位陰影」外觀（主頁 #sec-music 同款），
+   再補休息區獨有嘅版面：暖紙底柔和暖光、點唱機區塊、提示文字、響應式。
+   DOM 同 class 名稱全部不變。
+   ========================================================================== */
+
+/* ── 暖紙底：取代深色版嘅藍色柔光（原本跟 --rest-accent 專輯色）── */
+body[data-study-page="rest"]::before{
+  content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(58% 44% at 50% 0%, rgba(221,82,48,.09), transparent 72%),
+    radial-gradient(52% 42% at 100% 100%, rgba(190,136,43,.08), transparent 74%);
+  opacity:1;transition:none;
+}
+#top,#sub-footer{position:relative;z-index:1}
+
+/* ── 01 點唱機 ─────────────────────────────────────────────────── */
+#rest-music{margin:36px 0 0}
+#rest-music .sec-head{margin-bottom:20px}
+#rest-music > #music-content{position:relative}
+.rest__hint{
+  margin:16px 2px 0;text-align:center;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;line-height:1.9;
+  color:var(--ink-3);
+}
+
+/* ── 音樂播放器（同首頁 paper.css 一致：深色紙面板＋珊瑚色錯位陰影）──── */
+.music{
+  --album-accent:#EE6A45 !important; /* 蓋過 music-player.js 的內聯專輯色，統一用珊瑚色 */
+  position:relative;overflow:hidden;
+  padding:30px 32px;gap:22px;
+  background:#211E1A;color:#F3EDE1;
+  border:0;border-radius:3px;
+  box-shadow:12px 12px 0 rgba(221,82,48,.9);
+}
+.music::before{
+  content:'';position:absolute;left:auto;right:-120px;top:-160px;
+  width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(221,82,48,.22),transparent 65%);
+  opacity:1;pointer-events:none;transition:background .55s ease;
+}
+.music__stage{position:relative;z-index:1;grid-template-columns:300px minmax(0,1fr);gap:30px;align-items:center}
+.music__left{grid-template-columns:30px minmax(0,1fr) 30px;gap:8px}
+.music__nav{
+  width:30px;height:30px;border-radius:50%;
+  background:transparent;border:1px solid rgba(243,237,225,.24);color:#F3EDE1;
+  transition:background .18s,color .18s,border-color .18s;
+}
+.music__nav svg{width:13px;height:13px}
+.music__nav:hover,.music__nav:focus-visible{background:#F3EDE1;color:var(--ink);border-color:#F3EDE1;box-shadow:none}
+.music__nav:active{transform:none}
+.music__cover-wrap{border-radius:2px}
+.music__cover{background:#17140f}
+.music__tags{padding:24px 10px 10px;background:linear-gradient(180deg,transparent,rgba(15,13,10,.92))}
+.music__tag{border-radius:2px;background:rgba(15,13,10,.72);border-color:var(--album-accent);color:#F3EDE1;font-family:var(--mono);font-size:9px;letter-spacing:.04em}
+.music__right{gap:12px}
+.music__album{font-family:var(--serif-cn);font-weight:800;font-size:26px;line-height:1.25;letter-spacing:.01em;color:#FBF7EF}
+.music__meta{font-size:12.5px;color:rgba(243,237,225,.62)}
+.music__tracks{gap:6px;margin-top:2px}
+.track__btn{padding:8px 12px;gap:10px;background:rgba(243,237,225,.05);border:1px solid transparent;border-radius:2px;color:#F3EDE1}
+.track__btn:hover,.track__btn:focus-visible{background:rgba(243,237,225,.11);border-color:rgba(243,237,225,.28);transform:none;box-shadow:none}
+.track__num{font-family:var(--mono);font-size:10px;color:rgba(243,237,225,.5)}
+.track__title{font-size:13px}
+.track__hint{font-size:10px;color:rgba(243,237,225,.45);font-family:var(--mono)}
+.track.is-current .track__btn{background:rgba(243,237,225,.1);border-color:var(--album-accent)}
+.track.is-current .track__title{color:#FBF7EF}
+.track.is-current .track__hint{color:var(--album-accent)}
+
+.music__player{
+  position:relative;z-index:1;
+  gap:14px;padding:12px 16px;
+  background:rgba(0,0,0,.28);border:1px solid rgba(243,237,225,.14);border-radius:2px;
+}
+.music__play{width:46px;height:46px;background:#F3EDE1;color:var(--ink);box-shadow:none}
+.music__play svg{width:20px;height:20px}
+.music__play:hover{background:var(--coral-2);color:#fff;box-shadow:none;transform:none}
+.music__play.is-playing{animation:none}
+.music__now-title{font-family:var(--serif-cn);font-size:14.5px;font-weight:700;color:#FBF7EF}
+.music__now-album{font-size:10.5px;color:rgba(243,237,225,.55)}
+.music__bar{height:3px;border:0;border-radius:0;background:rgba(243,237,225,.22)}
+.music__bar:hover,.music__bar:focus-visible,.music__bar.is-scrubbing{height:5px}
+.music__bar-fill{border-radius:0;background:var(--coral-2)}
+.music__bar-knob{width:10px;height:10px;margin-left:-5px;background:#F3EDE1;box-shadow:0 0 0 4px rgba(238,106,69,.25)}
+.music__time{font-family:var(--mono);font-size:10px;color:rgba(243,237,225,.55)}
+.music__vol-icon{color:rgba(243,237,225,.6)}
+.music__vol-range{height:3px;background:rgba(243,237,225,.22)}
+.music__vol-range::-webkit-slider-thumb{width:11px;height:11px;background:#F3EDE1;box-shadow:none}
+.music__vol-range::-moz-range-thumb{width:11px;height:11px;background:#F3EDE1}
+.music__mode{width:32px;height:32px;border-radius:50%;background:transparent;border:1px solid rgba(243,237,225,.22);color:rgba(243,237,225,.65)}
+.music__mode:hover,.music__mode:focus-visible{color:#fff;border-color:#F3EDE1}
+.music__mode.is-on{color:var(--coral-2);border-color:var(--coral-2);background:rgba(238,106,69,.12);box-shadow:none}
+.music__sleep-menu{background:#17140f;border:1px solid rgba(243,237,225,.2);border-radius:2px;box-shadow:6px 6px 0 rgba(0,0,0,.4)}
+.music__sleep-item{border-radius:2px;color:#F3EDE1}
+.music__sleep-item:hover,.music__sleep-item:focus-visible{background:rgba(243,237,225,.1);color:#fff}
+
+/* ── 歌詞面板 ─────────────────────────────────────────────────── */
+.music__lyrics{
+  position:relative;z-index:1;
+  border:1px solid rgba(243,237,225,.14);border-radius:2px;
+  background:rgba(0,0,0,.22);
+}
+.lyrics__head{border-bottom:1px solid rgba(243,237,225,.1);color:rgba(243,237,225,.6);font-family:var(--mono)}
+.lyrics__label em{color:var(--coral-2);opacity:1}
+.lyrics__status{color:rgba(243,237,225,.55)}
+.lyrics__lang{border:1px solid rgba(243,237,225,.22);background:transparent}
+.lyrics__lang-btn{color:rgba(243,237,225,.55)}
+.lyrics__lang-btn:hover{color:#FBF7EF}
+.lyrics__lang-btn.is-active{background:#F3EDE1;color:var(--ink)}
+.lyrics__line{font-family:var(--serif-cn);color:rgba(243,237,225,.36)}
+.lyrics__line:hover{color:rgba(243,237,225,.8)}
+.lyrics__line.is-past{color:rgba(243,237,225,.22)}
+.lyrics__line.is-next{color:rgba(243,237,225,.84)}
+.lyrics__line.is-current{color:#FBF7EF;text-shadow:0 0 18px rgba(238,106,69,.45)}
+.lyrics__empty{color:rgba(243,237,225,.55)}
+
+/* ── 響應式 ────────────────────────────────────────────────────── */
+@media (max-width:1080px){
+  .music{grid-template-columns:1fr}
+  .music__stage{grid-template-columns:260px minmax(0,1fr);gap:24px}
+}
+@media (max-width:820px){
+  .music{padding:24px 20px}
+  .music__stage{grid-template-columns:1fr;gap:20px}
+  .music__left{max-width:300px;margin:0 auto}
+}
+@media (max-width:720px){
+  #rest-music{margin-top:30px}
+  .music{gap:18px;padding:22px 18px 24px;box-shadow:8px 8px 0 rgba(221,82,48,.9)}
+  .music__album{font-size:23px}
+  .music__player{padding:12px;gap:10px}
+  .rest__hint{font-size:9px;letter-spacing:.02em}
+}
+@media (max-width:380px){
+  .music{padding:18px 14px 20px;box-shadow:6px 6px 0 rgba(221,82,48,.9)}
+}
+@media (prefers-reduced-motion:reduce){
+  .music::before,.music__nav,.music__mode{transition:none}
+}

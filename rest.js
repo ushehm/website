@@ -35,6 +35,17 @@
       hint.textContent = (isTouchLike() && REST.hintTouch) ? REST.hintTouch : (REST.hint || '');
     }
 
+    /* 暖紙 hero 嘅 issue 細線／右註腳：由 data.js 數專輯同曲目 */
+    if (CFG && Array.isArray(CFG.albums)) {
+      let n = 0;
+      CFG.albums.forEach(function (a) { n += (a.tracks || []).length; });
+      const label = CFG.albums.length + ' 張專輯 · ' + n + ' 首';
+      ['rest-count', 'rest-note'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = label;
+      });
+    }
+
     if (!D || !CFG || !window.MusicPlayer || !((CFG.albums || []).length)) {
       const box = document.getElementById('music-content');
       if (box) {

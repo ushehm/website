@@ -47,6 +47,7 @@
         if (v === null || v === undefined || v === false) continue;
         if (k === 'class') n.className = v;
         else if (k === 'text') n.textContent = v;
+        else if (k === 'html') n.innerHTML = v;
         else n.setAttribute(k, v);
       }
     }
@@ -80,11 +81,33 @@
 
     const f = document.getElementById('sub-footer');
     if (f) {
-      f.appendChild(el('p', { class: 'footer__credits', text: page.credits }));
-      f.appendChild(el('p', { class: 'footer__row' }, [
-        el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
-        el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
-      ]));
+      if (document.getElementById('masthead')) {
+        /* 暖紙版面（有 masthead 嘅新骨架）：同 study.html 同一套 footer__inner */
+        const year = new Date().getFullYear();
+        const updated = D && D.meta && D.meta.lastUpdated;
+        f.appendChild(el('div', { class: 'footer__inner' }, [
+          el('div', { class: 'footer__brand' }, [
+            el('b', { text: 'ciallo' }),
+            el('span', { html: 'Playlog<br>遊戲手帖' })
+          ]),
+          el('div', { class: 'footer__note' }, [
+            el('p', { text: page.credits })
+          ]),
+          el('div', { class: 'footer__meta' }, [
+            el('span', { text: '© ' + year + ' ciallo' }),
+            el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁 ↗' }),
+            el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' }),
+            updated ? el('span', { text: '最後更新 ' + updated }) : null
+          ])
+        ]));
+      } else {
+        /* 未改版（深色）頁面：保留舊版頁尾 */
+        f.appendChild(el('p', { class: 'footer__credits', text: page.credits }));
+        f.appendChild(el('p', { class: 'footer__row' }, [
+          el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
+          el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
+        ]));
+      }
     }
   }
 
