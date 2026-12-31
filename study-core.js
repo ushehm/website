@@ -240,6 +240,10 @@
     subjects.forEach(function (s, i) {
       const conf = D[s.key];
       let count = (conf && conf.books) ? conf.books.length : 0;
+      /* 英文專區冇 books：直接數字庫入面嘅單字數 */
+      if (s.key === 'english' && D.english && D.english.words) {
+        count = D.english.words.length;
+      }
       /* 休息區冇 books，數量直接數 music 的曲目 */
       if (s.key === 'rest' && D.music && D.music.albums) {
         count = D.music.albums.reduce(function (sum, a) {

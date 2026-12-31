@@ -741,7 +741,7 @@ function buildDseWeeklyItems() {
         seal: '時',
         page: 'study-room.html',
         description: '讀書計時、每日任務、打卡紀錄。',
-        unit: '個功能'
+        meta: '3 個功能'
       },
       {
         key: 'customtask',
