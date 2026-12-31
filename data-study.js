@@ -702,6 +702,7 @@ function buildDseWeeklyItems() {
       missingText: '找不到這個專區的資料。',
       emptyText: '這個專區的試卷清單還沒加入。'
     },
+    // seal：暖紙目錄（study.html）印章入面嘅字；唔填就用返 icon。
     subjects: [
       {
         key: 'chinese',
@@ -737,6 +738,7 @@ function buildDseWeeklyItems() {
         key: 'studyroom',
         name: 'Study Room',
         icon: '⏱',
+        seal: '時',
         page: 'study-room.html',
         description: '讀書計時、每日任務、打卡紀錄。',
         unit: '個功能'
@@ -745,6 +747,7 @@ function buildDseWeeklyItems() {
         key: 'customtask',
         name: '自訂任務',
         icon: '📷',
+        seal: '記',
         page: 'custom-task.html',
         description: '上載相片憑證（可選打字說明），AI 自動寫低文字紀錄。',
         meta: '可選打字'
@@ -753,6 +756,7 @@ function buildDseWeeklyItems() {
         key: 'rest',
         name: '休息區',
         icon: '♪',
+        seal: '音',
         page: 'rest.html',
         description: '聽 My Favorite Music 放鬆一下，乜都唔好諗。',
         unit: '首音樂'
@@ -761,6 +765,7 @@ function buildDseWeeklyItems() {
         key: 'workspace',
         name: '工作區',
         icon: '⚒',
+        seal: '具',
         page: 'workspace.html',
         description: '香港公共交通實時到站預報、CS2 經驗值計算器。',
         meta: '2 個工具'

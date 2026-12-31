@@ -6,7 +6,9 @@
  *  只有 study-room.html 會載入，其餘溫習頁唔使下載 160KB 任務程式碼。
  *
  *  用 <body> 上的 data 屬性區分頁面：
- *    data-study-page="hub"                 → 溫習中轉頁（study.html）
+ *    data-study-page="hub"                 → 溫習中轉頁（study.html；方向 B 暖紙版面，
+ *                                            8 格專區＋倒數剪報卡＋考試日程，由下面
+ *                                            renderHubHero／renderCountdown／renderHub 產生）
  *    data-study-page="subject" data-subject="history" → 專區頁 / DSE 試卷庫
  *    data-study-page="room"                → Study Room（只畫頁首；任務欄交畀 study-tasks.js）
  *
@@ -70,6 +72,21 @@
 
   function fmtMB(bytes) {
     return (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function esc(str) {
+    return String(str == null ? '' : str).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  /* 內聯 SVG sprite 圖示（study.html 的 <symbol id="i-...">） */
+  function icon(name) {
+    return '<svg class="ico" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
   }
 
   /* ── 頁首（兩種頁面共用）──────────────────────────────────────────────── */
@@ -142,20 +159,85 @@
     markCurrent(null);
   }
 
-  /* ── 中轉頁：列出所有專區 ─────────────────────────────────────────────── */
+  /* ── 中轉頁：hero 標語（issue 細線、引言、meta、按鈕）────────────────── */
+  function renderHubHero(cfg) {
+    const box = document.getElementById('banner-content');
+    if (!box) return;
+
+    const dc = (D && D.dseCountdown) || {};
+    const target = dc.targetISO ? new Date(dc.targetISO) : null;
+    const hasTarget = !!(target && !isNaN(target.getTime()));
+    const subjects = (cfg && cfg.subjects) || [];
+    const exams = (dc.exams || []).filter(function (e) {
+      return e && e.date && !isNaN(new Date(e.date).getTime());
+    });
+
+    /* Issue 細線：期數／月份年份／距開考天數（天數由 renderCountdown 的 tick 更新） */
+    const issue = el('div', { class: 'issue-line' }, [
+      el('span', { text: 'Issue 01 — Study Log' }),
+      el('span', { text: new Date().toLocaleString('en-US', { month: 'short', year: 'numeric' }) })
+    ]);
+    if (hasTarget) {
+      const ms = target.getTime() - Date.now();
+      issue.appendChild(el('span', {
+        id: 'hero-days',
+        text: ms <= 0 ? '已開考' : '距開考 ' + Math.max(0, Math.floor(ms / DAY)) + ' 天'
+      }));
+    }
+
+    /* 引言：cfg.description，將「筆記」兩個字用珊瑚色螢光筆間低 */
+    const desc = (cfg && cfg.description) || '選一科進去，筆記都在裡面。';
+    const quote = el('p', { class: 'hero__quote' });
+    if (desc.indexOf('筆記') >= 0) quote.innerHTML = esc(desc).replace('筆記', '<em>筆記</em>');
+    else quote.textContent = desc;
+
+    /* meta：年份 HKDSE 考生／應考科目數／專區數（全部由 data-study.js 計出嚟） */
+    const meta = el('div', { class: 'hero__meta' });
+    const items = [];
+    const yearMatch = /(20\d{2})/.exec(dc.title || '') || (hasTarget ? /(20\d{2})/.exec(dc.targetISO) : null);
+    if (yearMatch) items.push({ on: true, text: yearMatch[1] + ' HKDSE 考生' });
+    if (exams.length) {
+      const names = [];
+      exams.forEach(function (e) { if (names.indexOf(e.subject) < 0) names.push(e.subject); });
+      items.push({ text: names.length + ' 個應考科目' });
+    }
+    if (subjects.length) items.push({ text: subjects.length + ' 個溫習專區' });
+    items.forEach(function (it, i) {
+      if (i) meta.appendChild(el('i', { class: 'dot' }));
+      meta.appendChild(el('span', null, [it.on ? el('i', { class: 'on' }) : null, it.text]));
+    });
+
+    /* 按鈕 */
+    const actions = el('div', { class: 'hero__actions' }, [
+      el('a', { class: 'btn-ink', href: '#sec-zones', html: '從學科開始 ' + icon('down') }),
+      exams.length ? el('a', { class: 'link-underline', href: '#sec-schedule', text: '考試日程 →' }) : null
+    ]);
+
+    box.innerHTML = '';
+    box.appendChild(issue);
+    box.appendChild(quote);
+    if (items.length) box.appendChild(meta);
+    box.appendChild(actions);
+  }
+
+  /* ── 中轉頁：專區目錄（8 格等比例；前 4 格學科、後 4 格工具與休息）────────── */
+  const HUB_SUBJECT_KEYS = { chinese: 1, english: 1, history: 1, dse: 1 };
+
   function renderHub() {
     const box = document.getElementById('study-list');
     if (!box) return;
 
     const cfg = D && D.study;
     const subjects = (cfg && cfg.subjects) || [];
+    box.innerHTML = '';
     if (!subjects.length) {
-      box.appendChild(el('p', { class: 'reader__hint', text: 'data.js 裡沒有 study.subjects。' }));
+      box.appendChild(el('p', { class: 'noscript-note', text: 'data.js 裡沒有 study.subjects。' }));
       return;
     }
 
-    const grid = el('div', { class: 'subjects' });
-    subjects.forEach(function (s) {
+    let nSubject = 0, nTool = 0;
+
+    subjects.forEach(function (s, i) {
       const conf = D[s.key];
       let count = (conf && conf.books) ? conf.books.length : 0;
       /* 休息區冇 books，數量直接數 music 的曲目 */
@@ -164,23 +246,76 @@
           return sum + ((a.tracks || []).length);
         }, 0);
       }
-      // 單位詞可以各自設定（筆記 / 試卷…），沒設定就用「份筆記」
       const unit = s.unit || '份筆記';
-      const meta = s.meta || (count > 0 ? (count + ' ' + unit) : (s.emptyMeta || '尚未加入'));
+      const isSoon = count === 0 && !s.meta;
+      const metaText = s.meta || (count > 0 ? (count + ' ' + unit) : (s.emptyMeta || '尚未加入'));
+      const group = HUB_SUBJECT_KEYS[s.key] ? 'subject' : 'tool';
+      if (group === 'subject') nSubject++; else nTool++;
 
-      const card = el('a', { class: 'subject', href: s.page || '#' }, [
-        el('span', { class: 'subject__icon', 'aria-hidden': 'true', text: s.icon || '書' }),
-        el('span', { class: 'subject__body' }, [
-          el('span', { class: 'subject__name', text: s.name || s.key }),
-          el('span', { class: 'subject__desc', text: s.description || '' }),
-          el('span', { class: 'subject__meta', text: meta })
+      /* 底部狀態：珊瑚大數字（12 份筆記）／虛線「尚未加入」／實線文字標籤（可選打字） */
+      let metaEl;
+      const num = /^(\d+)\s*(.*)$/.exec(metaText);
+      if (isSoon) metaEl = el('span', { class: 'zone__soon', text: metaText });
+      else if (num) metaEl = el('span', { class: 'zone__count' }, [el('b', { text: num[1] }), num[2]]);
+      else metaEl = el('span', { class: 'zone__tag', text: metaText });
+
+      const glyph = s.seal || s.icon || '書';
+      const latin = /^[A-Za-z]$/.test(glyph);
+
+      box.appendChild(el('a', {
+        class: 'zone' + (isSoon ? ' zone--soon' : ''),
+        href: s.page || '#',
+        dataset: { group: group }
+      }, [
+        el('span', { class: 'zone__top' }, [
+          el('span', { class: 'zone__seal' + (latin ? ' zone__seal--latin' : ''), 'aria-hidden': 'true', text: glyph }),
+          el('span', { class: 'zone__no', text: pad2(i + 1) })
         ]),
-        el('span', { class: 'subject__go', 'aria-hidden': 'true', text: '▸' })
-      ]);
-      grid.appendChild(card);
+        el('span', { class: 'zone__name', text: s.name || s.key }),
+        el('span', { class: 'zone__desc', text: s.description || '' }),
+        el('span', { class: 'zone__foot' }, [
+          metaEl,
+          el('span', { class: 'zone__go', 'aria-hidden': 'true', html: icon('arrow') })
+        ])
+      ]));
     });
 
-    box.appendChild(grid);
+    /* tabs 數目與說明文字跟資料更新 */
+    const tabs = document.getElementById('zone-filter');
+    if (tabs) {
+      [['all', subjects.length], ['subject', nSubject], ['tool', nTool]].forEach(function (pair) {
+        const em = tabs.querySelector('button[data-filter="' + pair[0] + '"] em');
+        if (em) em.textContent = String(pair[1]);
+      });
+    }
+    const zd = document.getElementById('zones-desc');
+    if (zd) {
+      zd.textContent = '共 ' + subjects.length + ' 個專區，一格一個：前 ' + nSubject +
+        ' 格是學科筆記與試卷庫，後 ' + nTool + ' 格是工具與休息。';
+    }
+
+    initZoneFilter();
+  }
+
+  /* 篩選 tabs：全部／學科／工具與休息 —— 只係隱藏唔符合的格仔 */
+  function initZoneFilter() {
+    const tabs = document.getElementById('zone-filter');
+    if (!tabs) return;
+    const cards = document.querySelectorAll('#study-list .zone');
+    const btns = tabs.querySelectorAll('button[data-filter]');
+    Array.prototype.forEach.call(btns, function (btn) {
+      btn.addEventListener('click', function () {
+        const f = btn.getAttribute('data-filter');
+        Array.prototype.forEach.call(btns, function (b) {
+          const on = b === btn;
+          b.classList.toggle('is-on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        Array.prototype.forEach.call(cards, function (c) {
+          c.hidden = !(f === 'all' || c.getAttribute('data-group') === f);
+        });
+      });
+    });
   }
 
   /* ── 專區頁：書單 ─────────────────────────────────────────────────────── */
@@ -262,8 +397,23 @@
     if (!f) return;
 
     if (PAGE === 'hub') {
-      const n = (D && D.study && D.study.subjects) ? D.study.subjects.length : 0;
-      f.appendChild(el('p', { class: 'footer__credits', text: '目前有 ' + n + ' 個專區。' }));
+      const year = new Date().getFullYear();
+      const updated = D && D.meta && D.meta.lastUpdated;
+      f.appendChild(el('div', { class: 'footer__inner' }, [
+        el('div', { class: 'footer__brand' }, [
+          el('b', { text: 'ciallo' }),
+          el('span', { html: 'Playlog<br>遊戲手帖' })
+        ]),
+        el('div', { class: 'footer__note' }, [
+          el('p', { text: '溫習專區只供個人溫習使用，筆記與試卷版權歸原作者所有。' }),
+          el('p', { text: 'Study Room 的計時與打卡紀錄只存在這部裝置的瀏覽器。' })
+        ]),
+        el('div', { class: 'footer__meta' }, [
+          el('span', { text: '© ' + year + ' ciallo' }),
+          el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁 ↗' }),
+          updated ? el('span', { text: '最後更新 ' + updated }) : null
+        ])
+      ]));
     } else if (PAGE === 'room') {
       f.appendChild(el('p', { class: 'footer__credits', text: '讀書紀錄只存放在這部裝置的瀏覽器。' }));
     } else if (SUBJECT) {
@@ -272,14 +422,19 @@
         text: (SUBJECT.title || '') + '共 ' + SUBJECT.books.length + ' 份資料，僅供個人溫習使用。'
       }));
     }
-    f.appendChild(el('p', { class: 'footer__row' }, [
-      el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
-      el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
-    ]));
+    /* 中轉頁的頁尾已經自成一組（.footer__inner），唔使再加舊版「回到主頁／回到溫習」列 */
+    if (PAGE !== 'hub') {
+      f.appendChild(el('p', { class: 'footer__row' }, [
+        el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
+        el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
+      ]));
+    }
   }
 
-  /* ── DSE 倒計時 ───────────────────────────────────────────────────────── */
+  /* ── DSE 倒數（hero 右邊剪報卡）＋ 考試日程（02）───────────────────────── */
   const DAY = 86400000;
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
 
   function renderCountdown() {
     const box = document.getElementById('dse-countdown');
@@ -287,121 +442,129 @@
 
     const cfg = (D && D.dseCountdown) || null;
     const target = cfg && cfg.targetISO ? new Date(cfg.targetISO) : null;
-    if (!cfg || !target || isNaN(target.getTime())) return;   /* 沒設定就不顯示 */
+    const schedSec = document.getElementById('sec-schedule');
+    const list = document.getElementById('exam-schedule');
 
-    const units = cfg.units || ['天', '時', '分', '秒'];
-
-    /* ── 外框 ── */
-    const wrap = el('div', { class: 'quest' });
-
-    /* 左：標題 */
-    const head = el('div', { class: 'quest__head' });
-    head.appendChild(el('p', { class: 'quest__kicker', text: cfg.kicker || 'MAIN QUEST' }));
-    head.appendChild(el('h2', { class: 'quest__title' }, [
-      el('span', { class: 'quest__icon', 'aria-hidden': 'true', text: cfg.icon || '⚔️' }),
-      el('span', { text: cfg.title || 'DSE 倒數' })
-    ]));
-    head.appendChild(el('p', { class: 'quest__slogan', id: 'quest-slogan' }));
-
-    /* 中：倒數 */
-    const clock = el('div', { class: 'quest__clock' });
-    const cells = [];
-    units.forEach(function (u, i) {
-      const num = el('span', { class: 'quest__num', text: '--' });
-      cells.push(num);
-      clock.appendChild(el('div', { class: 'quest__cell' }, [
-        num,
-        el('span', { class: 'quest__unit', text: u })
-      ]));
-    });
-    /* 螢幕閱讀器用的一句話（每秒更新會很吵，所以用 aria-live 只在分鐘變動時更新） */
-    const sr = el('p', { class: 'visually-hidden', id: 'quest-sr', 'aria-live': 'polite' });
-
-    /* 右：下一科 */
-    const side = el('div', { class: 'quest__side' });
-    const nextBox = el('div', { class: 'quest__next' });
-    nextBox.appendChild(el('p', { class: 'quest__next-label', text: '下一科' }));
-    const nextName = el('p', { class: 'quest__next-name', id: 'quest-next' });
-    const nextWhen = el('p', { class: 'quest__next-when', id: 'quest-next-when' });
-    nextBox.appendChild(nextName);
-    nextBox.appendChild(nextWhen);
-    side.appendChild(nextBox);
-
-    wrap.appendChild(head);
-    wrap.appendChild(clock);
-    wrap.appendChild(side);
-
-    /* ── Boss 血條 / 任務進度條 ──
-     * 進度 = (現在 - 起點) / (終點 - 起點)
-     * 起點是中六開學（2026-09-01），終點是第一科開考（2027-04-08）。
-     */
-    const startDate = cfg.startISO ? new Date(cfg.startISO) : null;
-    const hasBar = !!(startDate && !isNaN(startDate.getTime()) && startDate.getTime() < target.getTime());
-    let barFill = null, barPct = null, barFoot = null, barTrack = null;
-    if (hasBar) {
-      const bar = el('div', { class: 'quest__bar' }, [
-        el('div', { class: 'quest__bar-head' }, [
-          el('span', { class: 'quest__bar-label', text: cfg.progressLabel || 'QUEST PROGRESS' }),
-          el('span', { class: 'quest__bar-right' }, [
-            el('span', { class: 'quest__bar-pct', id: 'quest-pct', text: '--%' }),
-            el('span', { class: 'quest__bar-suffix', text: cfg.progressSuffix || '' })
-          ])
-        ]),
-        el('div', {
-          class: 'quest__bar-track',
-          id: 'quest-bar',
-          role: 'progressbar',
-          'aria-label': '由中六開學到 DSE 開考的時間進度',
-          'aria-valuemin': '0',
-          'aria-valuemax': '100',
-          'aria-valuenow': '0'
-        }, [
-          el('div', { class: 'quest__bar-fill', id: 'quest-fill' })
-        ]),
-        el('p', { class: 'quest__bar-foot', id: 'quest-bar-foot' })
-      ]);
-      wrap.appendChild(bar);
-      /* ⚠ 這裡不能用 document.getElementById —— wrap 還沒插進文件，
-         要從 wrap 自己找。 */
-      barFill = wrap.querySelector('#quest-fill');
-      barPct = wrap.querySelector('#quest-pct');
-      barFoot = wrap.querySelector('#quest-bar-foot');
-      barTrack = wrap.querySelector('#quest-bar');
+    if (!cfg || !target || isNaN(target.getTime())) {
+      if (schedSec) schedSec.hidden = true;   /* 沒設定就不顯示 */
+      return;
     }
 
-    box.appendChild(wrap);
-    box.appendChild(sr);
-
-    /* ── 任務清單 ── */
+    const units = cfg.units || ['天', '時', '分', '秒'];
     const exams = (cfg.exams || []).map(function (e) {
       return { date: new Date(e.date), subject: e.subject, paper: e.paper };
     }).filter(function (e) { return !isNaN(e.date.getTime()); });
 
-    let list = null;
-    if (exams.length) {
-      list = el('ol', { class: 'quests' });
-      exams.forEach(function (e) {
-        const li = el('li', { class: 'quest-item', dataset: {} }, [
-          el('span', { class: 'quest-item__date', text: fmtDate(e.date) }),
-          el('span', { class: 'quest-item__subject', text: e.subject + (e.paper ? '・' + e.paper : '') }),
-          el('span', { class: 'quest-item__left' })
-        ]);
-        list.appendChild(li);
-        e.el = li;
-      });
-      wrap.appendChild(list);   /* 放進 banner 裡面，跟其他內容同一張卡 */
+    const startDate = cfg.startISO ? new Date(cfg.startISO) : null;
+    const hasBar = !!(startDate && !isNaN(startDate.getTime()) && startDate.getTime() < target.getTime());
+
+    function fmtDot(d) { return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()); }
+    function fmtMD(d) { return (d.getMonth() + 1) + ' 月 ' + d.getDate() + ' 日'; }
+
+    /* ── 剪報卡 ── */
+    box.innerHTML = '';
+
+    const sloganEl = el('p', { class: 'qc__slogan', id: 'quest-slogan' });
+    const daysEl = el('b', { text: '--' });
+    const clock = el('div', { class: 'qc__clock' }, [
+      el('div', { class: 'qc__big' }, [daysEl, el('span', { text: units[0] || '天' })]),
+      el('div', { class: 'qc__units' }, units.slice(1, 4).map(function (u) {
+        return el('div', { class: 'qc__unit' }, [el('b', { text: '--' }), el('span', { text: u })]);
+      }))
+    ]);
+    const unitEls = clock.querySelectorAll('.qc__unit b');
+
+    box.appendChild(el('span', { class: 'qc__tape', 'aria-hidden': 'true' }));
+    box.appendChild(el('div', { class: 'qc__top' }, [
+      el('span', { class: 'qc__kicker', text: 'DSE Countdown / 倒數' }),
+      el('span', { class: 'qc__span', text: hasBar ? fmtDot(startDate) + ' — ' + fmtDot(target) : fmtDot(target) })
+    ]));
+    box.appendChild(el('h2', { class: 'qc__title', text: cfg.title || 'DSE 倒數' }));
+    box.appendChild(sloganEl);
+    box.appendChild(clock);
+
+    /* 進度條：已過時間 = (現在 - 開學) / (開考 - 開學) */
+    let barFill = null, barTrack = null, footEls = null;
+    if (hasBar) {
+      barFill = el('div', { class: 'qc__fill' });
+      barTrack = el('div', {
+        class: 'qc__track', id: 'quest-bar', role: 'progressbar',
+        'aria-label': '由中六開學到 DSE 開考的時間進度',
+        'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0'
+      }, [barFill]);
+      footEls = [el('span'), el('span', { class: 'is-key' }), el('span')];
+      box.appendChild(el('div', { class: 'qc__prog' }, [
+        el('div', { class: 'qc__prog-head' }, [
+          el('span', { class: 'qc__prog-label', text: '已過時間・Time elapsed' }),
+          el('span', { class: 'qc__pct' }, [el('span', { id: 'quest-pct', text: '--' }), el('small', { text: '%' })])
+        ]),
+        barTrack,
+        el('div', { class: 'qc__prog-foot' }, footEls)
+      ]));
     }
 
-    /* ── 更新 ── */
-    const sloganEl = document.getElementById('quest-slogan');
+    /* 下一科 */
+    const nextName = el('b', { text: '—' });
+    const nextWhen = el('span', { class: 'qc__next-when' });
+    box.appendChild(el('div', { class: 'qc__next' }, [
+      el('span', { class: 'qc__next-label', text: '下一科' }),
+      nextName,
+      nextWhen
+    ]));
+
+    /* 螢幕閱讀器一句（每分鐘更新一次，唔好每秒嘈住） */
+    const sr = el('p', { class: 'visually-hidden', id: 'quest-sr', 'aria-live': 'polite' });
+    box.appendChild(sr);
+
+    /* ── 考試日程 ── */
+    if (list) {
+      list.innerHTML = '';
+      exams.forEach(function (e) {
+        e.leftEl = el('span', { class: 'sched__left' });
+        e.tagEl = el('span', { class: 'sched__tag', text: WD[e.date.getDay()] });
+        e.el = el('li', { class: 'sched__item' }, [
+          e.tagEl,
+          el('span', { class: 'sched__date' }, [
+            el('b', { text: (e.date.getMonth() + 1) + '/' + e.date.getDate() }),
+            el('em', { text: MON[e.date.getMonth()] + ' ' + pad2(e.date.getDate()) })
+          ]),
+          el('span', { class: 'sched__name', text: e.subject }),
+          el('span', { class: 'sched__paper', text: e.paper || '—' }),
+          e.leftEl
+        ]);
+        list.appendChild(e.el);
+      });
+      if (!exams.length && schedSec) schedSec.hidden = true;
+
+      /* 日程標題與右邊註腳都由資料計出嚟 */
+      const descEl = document.getElementById('exam-schedule-desc');
+      const noteEl = document.getElementById('exam-schedule-note');
+      if (exams.length && descEl) {
+        const a = exams[0], z = exams[exams.length - 1];
+        descEl.textContent = exams.length + ' 場考試，由 ' + fmtMD(a.date) + a.subject +
+          '開始，到 ' + fmtMD(z.date) + z.subject + '結束。';
+      }
+      if (exams.length && noteEl) {
+        const sameMonth = exams.every(function (e) {
+          return e.date.getFullYear() === exams[0].date.getFullYear() &&
+            e.date.getMonth() === exams[0].date.getMonth();
+        });
+        noteEl.textContent = sameMonth
+          ? '全部在 ' + exams[0].date.getFullYear() + ' 年 ' + (exams[0].date.getMonth() + 1) + ' 月・共 ' + exams.length + ' 場'
+          : '共 ' + exams.length + ' 場';
+      }
+    }
+
+    /* ── 每秒更新 ── */
+    const heroDays = document.getElementById('hero-days');
     let lastMinute = -1;
 
     function pickSlogan(daysLeft) {
-      const s = (cfg.slogans || []).slice().sort(function (a, b) { return a.untilDays - b.untilDays; });
-      for (let i = 0; i < s.length; i++) {
-        if (daysLeft <= s[i].untilDays) return s[i].text;
+      const sl = (cfg.slogans || []).slice().sort(function (a, b) { return a.untilDays - b.untilDays; });
+      for (let i = 0; i < sl.length; i++) {
+        if (daysLeft <= sl[i].untilDays) return sl[i].text;
       }
-      return s.length ? s[s.length - 1].text : '';
+      return sl.length ? sl[sl.length - 1].text : '';
     }
 
     function tick() {
@@ -409,94 +572,140 @@
       const ms = target.getTime() - now;
 
       if (ms <= 0) {
-        cells.forEach(function (c) { c.textContent = '00'; });
-        if (sloganEl) sloganEl.textContent = cfg.doneText || '';
-        if (nextName) nextName.textContent = '—';
-        if (nextWhen) nextWhen.textContent = '';
+        daysEl.textContent = '00';
+        unitEls.forEach(function (c) { c.textContent = '00'; });
+        sloganEl.textContent = cfg.doneText || '';
+        if (heroDays) heroDays.textContent = '已開考';
       } else {
-        const d = Math.floor(ms / DAY);
+        const daysLeft = Math.floor(ms / DAY);
         const h = Math.floor(ms % DAY / 3600000);
         const m = Math.floor(ms % 3600000 / 60000);
         const s = Math.floor(ms % 60000 / 1000);
-        const vals = [d, h, m, s];
-        cells.forEach(function (c, i) {
-          const v = vals[i];
-          c.textContent = i === 0 ? String(v) : String(v).padStart(2, '0');
-        });
-        if (sloganEl) sloganEl.textContent = pickSlogan(d);
+        daysEl.textContent = String(daysLeft);
+        const small = [h, m, s];
+        unitEls.forEach(function (c, i) { if (small[i] !== undefined) c.textContent = pad2(small[i]); });
+        sloganEl.textContent = pickSlogan(daysLeft);
+        if (heroDays) heroDays.textContent = '距開考 ' + daysLeft + ' 天';
 
         /* 螢幕閱讀器：每分鐘更新一次就好 */
         const minute = Math.floor(ms / 60000);
         if (minute !== lastMinute) {
           lastMinute = minute;
           sr.textContent = '距離 ' + (cfg.targetLabel || '') + ' 開考還有 ' +
-            d + ' 天 ' + h + ' 小時 ' + m + ' 分鐘。';
+            daysLeft + ' 天 ' + h + ' 小時 ' + m + ' 分鐘。';
         }
       }
 
-      /* ── Boss 血條：由中六開學到今天，佔全程的幾成 ── */
-      if (barFill && barPct && startDate) {
-        const t0 = startDate.getTime();
-        const t1 = target.getTime();
+      /* 進度條 */
+      if (barFill && startDate) {
+        const t0 = startDate.getTime(), t1 = target.getTime();
         const total = t1 - t0;
         const elapsed = Math.max(0, Math.min(total, now - t0));
         const ratio = total > 0 ? elapsed / total : 0;
-
         barFill.style.width = (ratio * 100).toFixed(2) + '%';
-        barPct.textContent = (Math.round(ratio * 1000) / 10) + '%';
+        const pctNum = box.querySelector('#quest-pct');
+        if (pctNum) pctNum.textContent = String(Math.round(ratio * 1000) / 10);
         if (barTrack) barTrack.setAttribute('aria-valuenow', String(Math.round(ratio * 100)));
-        if (barFoot) {
-          /* 天數用 floor，跟大倒數一致 */
+        if (footEls) {
           const totalDays = Math.round(total / DAY);
           const elapsedDays = Math.floor(elapsed / DAY);
           const leftDays = Math.max(0, Math.floor((t1 - now) / DAY));
-          barFoot.textContent = '已過 ' + elapsedDays + ' 天　・　剩 ' + leftDays +
-            ' 天　・　全程 ' + totalDays + ' 天';
+          footEls[0].textContent = '已過 ' + elapsedDays + ' 天';
+          footEls[1].textContent = '剩 ' + leftDays + ' 天';
+          footEls[2].textContent = '全程 ' + totalDays + ' 天';
         }
       }
 
-      /* 任務清單：跟大倒數用同一種算法（floor），天數才會一致 */
-      if (list) {
-        let next = null;
-        exams.forEach(function (e) {
-          const start = e.date.getTime();
-          const left = Math.floor((start - now) / DAY);
-          const done = now >= start + DAY;      /* 整日考完之後才算「已考」 */
-          const span = e.el.querySelector('.quest-item__left');
-          if (done) {
-            e.el.classList.add('is-done');
-            e.el.classList.remove('is-today');
-            span.textContent = '已考';
-          } else if (left <= 0) {
-            e.el.classList.remove('is-done');
-            e.el.classList.add('is-today');
-            span.textContent = '今天';
-            if (!next) next = { e: e, left: 0 };
-          } else {
-            e.el.classList.remove('is-done');
-            e.el.classList.remove('is-today');
-            span.textContent = left + ' 天';
-            if (!next) next = { e: e, left: left };
-          }
-        });
-        if (next) {
-          if (nextName) nextName.textContent = next.e.subject + (next.e.paper ? '・' + next.e.paper : '');
-          if (nextWhen) nextWhen.textContent = fmtDate(next.e.date) + '　' +
-            (next.left === 0 ? '就是今天' : '還有 ' + next.left + ' 天');
+      /* 日程每一場：已考／今天／還有 N 天；第一個未考嘅做「下一科」 */
+      let next = null;
+      exams.forEach(function (e, i) {
+        const start = e.date.getTime();
+        const left = Math.floor((start - now) / DAY);
+        const done = now >= start + DAY;
+        if (done) {
+          e.el.classList.add('is-done');
+          e.el.classList.remove('is-today', 'is-next');
+          e.leftEl.textContent = '已考';
+          e.tagEl.textContent = WD[e.date.getDay()];
+        } else if (left <= 0) {
+          e.el.classList.remove('is-done');
+          e.el.classList.add('is-today');
+          e.leftEl.textContent = '今天';
+          if (!next) next = { e: e, left: 0, idx: i };
         } else {
-          if (nextName) nextName.textContent = '全部考完 ✓';
-          if (nextWhen) nextWhen.textContent = '';
+          e.el.classList.remove('is-done', 'is-today');
+          e.leftEl.innerHTML = '還有 <b>' + left + '</b> 天';
+          if (!next) next = { e: e, left: left, idx: i };
         }
+      });
+      if (next) {
+        exams.forEach(function (e, i) { e.el.classList.toggle('is-next', i === next.idx); });
+        exams[next.idx].tagEl.textContent = '下一科・' + WD[exams[next.idx].date.getDay()];
+        nextName.textContent = next.e.subject + (next.e.paper ? '・' + next.e.paper : '');
+        nextWhen.innerHTML = fmtMD(next.e.date) + '・' + (next.left === 0 ? '就是今天' : '還有 <b>' + next.left + '</b> 天');
+      } else if (exams.length) {
+        exams.forEach(function (e) { e.el.classList.remove('is-next'); });
+        nextName.textContent = '全部考完 ✓';
+        nextWhen.textContent = '';
       }
-    }
-
-    function fmtDate(d) {
-      return (d.getMonth() + 1) + '/' + d.getDate();
     }
 
     tick();
     /* 每秒更新；分頁在背景時瀏覽器會自動減慢，不影響正確性 */
     setInterval(tick, 1000);
+  }
+
+  /* ── 中轉頁：masthead 互動（「更多」下拉、手機選單）─────────────────────── */
+  function initHubUi() {
+    const head = document.getElementById('masthead');
+    const moreBtn = document.getElementById('nav-more-btn');
+    const morePanel = document.getElementById('nav-more');
+    const menuBtn = document.getElementById('menu-btn');
+    const menu = document.getElementById('mobile-menu');
+
+    function setMore(open) {
+      if (!morePanel || !moreBtn) return;
+      morePanel.hidden = !open;
+      moreBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    function setMenu(open) {
+      if (!menu || !menuBtn) return;
+      menu.hidden = !open;
+      menuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    if (moreBtn && morePanel) {
+      moreBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const open = morePanel.hidden;
+        setMenu(false);
+        setMore(open);
+      });
+    }
+    if (menuBtn && menu) {
+      menuBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        const open = menu.hidden;
+        setMore(false);
+        setMenu(open);
+      });
+      menu.addEventListener('click', function (ev) {
+        if (ev.target && ev.target.closest && ev.target.closest('a')) setMenu(false);
+      });
+    }
+    document.addEventListener('click', function (ev) {
+      if (morePanel && !morePanel.hidden) {
+        const inside = morePanel.contains(ev.target) || (moreBtn && moreBtn.contains(ev.target));
+        if (!inside) setMore(false);
+      }
+      if (menu && !menu.hidden && head && !head.contains(ev.target)) setMenu(false);
+    });
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Escape') { setMore(false); setMenu(false); }
+    });
+    window.addEventListener('resize', function () {
+      if (window.innerWidth > 960) { setMore(false); setMenu(false); }
+    });
   }
 
   /* ── DSE 試卷庫：左側科目欄 + 搜尋／年份篩選 ───────────────────────────── */
@@ -633,8 +842,10 @@
     if (PAGE === 'hub') {
       const cfg = (D && D.study) || { title: '溫習' };
       renderHeader(cfg, 'index.html', '← 回到主頁');
+      renderHubHero(cfg);
       renderCountdown();
       renderHub();
+      initHubUi();
     } else if (PAGE === 'room') {
       const cfg = (D && D.studyRoom) || { title: 'Study Room' };
       renderHeader(cfg, 'study.html', '← 回到溫習');

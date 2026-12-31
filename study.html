@@ -1,65 +1,210 @@
 <!DOCTYPE html>
+<!--
+  study.html — 溫習中轉頁（方向 B「溫習手帖 / STUDY LOG」）
+  ---------------------------------------------------------------------------
+  主題：暖紙編輯風（study-paper.css，只喺呢一頁載入，排喺 style.css 之後）。
+  其他溫習子頁（chinese / english / history / dse / study-room / rest / workspace /
+  timetable）暫時仍然用 style.css 深色主題。
+
+  版面：
+    masthead（同首頁一致，靜態；「更多」下拉與手機選單由 study-core.js 控制開關）
+    hero     ：左邊標語（issue 細線、引言、meta、按鈕）＋右邊 DSE 倒數剪報卡
+    01 專區  ：8 格等比例（4×2），由 study-core.js 的 renderHub() 依 data-study.js 產生
+    02 日程  ：7 場考試一行／窄屏變 7 行，由 renderCountdown() 產生
+    頁尾     ：同主頁同一套 footer
+
+  載入：style.css + study-paper.css、data.js、data-study.js、study-core.js。
+  刻意唔載入 erosion-boot.js（溫習頁唔再出現「解除侵蝕 PURGE」浮動掣同墨漬特效）。
+  傳統 <script>（非 module）令直接雙擊檔案（file://）都行得通。
+-->
 <html lang="zh-Hant">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>溫習 — ciallo</title>
-<meta name="description" content="溫習專區：中文、歷史科的筆記，可以直接在網頁上看。">
-<meta name="theme-color" content="#171a21">
-<meta name="color-scheme" content="dark">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>溫習 — ciallo</title>
+  <meta name="description" content="溫習手帖：2027 HKDSE 倒數、考試日程，以及中文、英文、歷史、DSE 試卷庫、Study Room 等溫習專區。">
+  <meta name="author" content="ciallo">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F3EDE1">
+  <link rel="canonical" href="https://website.ciall0.workers.dev/study">
 
-<!--
-  溫習中轉頁
-  ----------------------------------------------------------------------------
-  主頁導覽列最右邊那一項「溫習」會開這一頁。
-  這一頁只列出 data.js 的 study.subjects 裡的專區，點進去各自的頁面。
+  <!-- 分享卡片（同首頁同一張橫幅圖） -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ciallo 的遊戲手帖">
+  <meta property="og:title" content="溫習手帖 — ciallo">
+  <meta property="og:description" content="2027 HKDSE 倒數、考試日程，以及中文、英文、歷史、DSE 試卷庫、Study Room 等溫習專區。">
+  <meta property="og:url" content="https://website.ciall0.workers.dev/study">
+  <meta property="og:image" content="https://website.ciall0.workers.dev/images/banner.jpg">
+  <meta property="og:image:width" content="800">
+  <meta property="og:image:height" content="450">
+  <meta property="og:image:alt" content="ciallo 的遊戲手帖橫幅">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="溫習手帖 — ciallo">
+  <meta name="twitter:description" content="2027 HKDSE 倒數、考試日程，以及中文、英文、歷史、DSE 試卷庫、Study Room 等溫習專區。">
+  <meta name="twitter:image" content="https://website.ciall0.workers.dev/images/banner.jpg">
 
-  只載入 style.css + data.js + data-study.js + study-core.js。
--->
+  <link rel="icon" href="images/favicon.ico" sizes="any">
+  <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
-<link rel="icon" href="images/favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
-<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
+  <!-- 字體：非阻塞載入（media=print → onload 切返 all），同首頁一致 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap"></noscript>
+
+  <!-- style.css：全站共用（其他頁面的深色主題）；study-paper.css：本頁方向 B 主題（要排最後） -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="study-paper.css">
 </head>
 <body data-study-page="hub">
 
-<div class="page">
+  <!-- 小圖示 sprite（inline SVG symbols；給 .ico 用） -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  </svg>
 
-  <header class="subhead">
-    <div class="subhead__top">
-      <a class="subhead__back" id="sub-back" href="index.html">← 回到主頁</a>
-      <!-- 時間表 / Study Room（獨立分頁，帶離開本頁的箭頭）-->
-      <a class="subhead__action" href="timetable.html">
-        <span aria-hidden="true">📅</span> 時間表 <span class="subhead__action-arrow" aria-hidden="true">↗</span>
+  <!-- ── MASTHEAD（同首頁同一套；導覽連返主頁各區）── -->
+  <header class="masthead" id="masthead">
+    <div class="masthead__inner">
+      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
+        <span class="logo__mark">ciallo</span>
+        <span class="logo__sub">Playlog<br>遊戲手帖</span>
       </a>
-      <a class="subhead__action" href="study-room.html">
-        <span aria-hidden="true">⏱️</span> Study Room <span class="subhead__action-arrow" aria-hidden="true">↗</span>
-      </a>
+      <nav id="section-nav" class="nav" aria-label="主導覽">
+        <a href="index.html#sec-favorites">遊戲</a>
+        <a href="index.html#sec-recent">近況</a>
+        <a href="index.html#sec-perfect">成就</a>
+        <a href="index.html#sec-wishlist">願望</a>
+        <a href="index.html#sec-music">音樂</a>
+        <a href="index.html#sec-about">關於</a>
+        <button class="nav__more" id="nav-more-btn" type="button" aria-expanded="false" aria-controls="nav-more">更多 <svg class="ico"><use href="#i-chev"/></svg></button>
+        <div class="nav__more-panel" id="nav-more" hidden>
+          <a href="index.html#sec-links"><span class="nav__more-num">01</span>其他連結</a>
+          <a href="index.html#sec-guestbook"><span class="nav__more-num">02</span>留言板</a>
+          <a href="index.html#sec-buywish"><span class="nav__more-num">03</span>購買清單</a>
+          <a href="index.html#sec-comic"><span class="nav__more-num">04</span>隨機漫畫</a>
+          <a href="index.html#sec-novel"><span class="nav__more-num">05</span>小說</a>
+          <a href="index.html#sec-ai"><span class="nav__more-num">06</span>AI 助手</a>
+          <a href="index.html#sec-thanks"><span class="nav__more-num">07</span>特別鳴謝</a>
+        </div>
+      </nav>
+      <div class="masthead__right">
+        <a class="study" href="timetable.html" title="時間表（獨立頁面）">時間表 ↗</a>
+        <a class="member-btn" id="sub-back" href="index.html">← 回到主頁</a>
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
+          <svg class="ico"><use href="#i-menu"/></svg>
+        </button>
+      </div>
     </div>
-    <h1 class="subhead__title" id="sub-title"></h1>
-    <p class="subhead__sub" id="sub-sub"></p>
-    <p class="subhead__desc" id="sub-desc"></p>
+    <!-- 手機選單（靜態；開關由 study-core.js 的 initHubUi() 負責） -->
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <div class="mnav__group">
+        <span class="mnav__label">目錄</span>
+        <div class="mnav__links">
+          <a class="mnav__link" href="index.html#sec-favorites">遊戲</a>
+          <a class="mnav__link" href="index.html#sec-recent">近況</a>
+          <a class="mnav__link" href="index.html#sec-perfect">成就</a>
+          <a class="mnav__link" href="index.html#sec-wishlist">願望</a>
+          <a class="mnav__link" href="index.html#sec-music">音樂</a>
+          <a class="mnav__link" href="index.html#sec-about">關於</a>
+        </div>
+      </div>
+      <div class="mnav__group">
+        <span class="mnav__label">更多</span>
+        <div class="mnav__links">
+          <a class="mnav__link" href="index.html#sec-links">其他連結</a>
+          <a class="mnav__link" href="index.html#sec-guestbook">留言板</a>
+          <a class="mnav__link" href="index.html#sec-buywish">購買清單</a>
+          <a class="mnav__link" href="index.html#sec-comic">隨機漫畫</a>
+          <a class="mnav__link" href="index.html#sec-novel">小說</a>
+          <a class="mnav__link" href="index.html#sec-ai">AI 助手</a>
+          <a class="mnav__link" href="index.html#sec-thanks">特別鳴謝</a>
+        </div>
+      </div>
+      <div class="mnav__group">
+        <span class="mnav__label">頁面</span>
+        <div class="mnav__links">
+          <a class="mnav__link mnav__link--page" href="index.html">回到主頁</a>
+          <a class="mnav__link mnav__link--page" href="timetable.html">時間表 <small>↗</small></a>
+        </div>
+      </div>
+    </div>
   </header>
 
-  <main>
+  <main class="wrap" id="top">
 
-    <!-- DSE 倒計時（內容由 study-core.js 從 data-study.js 的 dseCountdown 產生）-->
-    <section id="dse-countdown" aria-label="DSE 倒計時"></section>
+    <!-- 頁面真正嘅 H1（視覺上隱藏：版面用引言代替大標題） -->
+    <h1 class="visually-hidden" id="sub-title">溫習</h1>
 
-    <div id="study-list"></div>
+    <!-- ── HERO：左邊標語 ＋ 右邊 DSE 倒數剪報卡（內容由 study-core.js 依 data-study.js 重建）── -->
+    <header class="hero" id="banner">
+      <div class="hero__copy" id="banner-content">
+        <div class="issue-line">
+          <span>Issue 01 — Study Log</span>
+          <span>Dec 2026</span>
+          <span id="hero-days">距開考 97 天</span>
+        </div>
+        <p class="hero__quote">選一科進去，<em>筆記</em>都在裡面。</p>
+        <div class="hero__meta">
+          <span><i class="on"></i>2027 HKDSE 考生</span>
+          <i class="dot"></i>
+          <span>6 個應考科目</span>
+          <i class="dot"></i>
+          <span>8 個溫習專區</span>
+        </div>
+        <div class="hero__actions">
+          <a class="btn-ink" href="#sec-zones">從學科開始 <svg class="ico"><use href="#i-down"/></svg></a>
+          <a class="link-underline" href="#sec-schedule">考試日程 →</a>
+        </div>
+      </div>
+      <aside class="qc" id="dse-countdown" aria-label="DSE 倒數"></aside>
+    </header>
 
-    <noscript>
-      <p class="reader__hint">這個頁面需要 JavaScript 才能列出專區。請開啟 JavaScript 後重新整理。</p>
-    </noscript>
+    <!-- ── 01 專區目錄：8 格等比例（前 4 格學科、後 4 格工具與休息）── -->
+    <section class="section" id="sec-zones">
+      <div class="sec-head">
+        <div class="sec-num">01</div>
+        <div class="sec-titles">
+          <span class="sec-label">Zones / 專區目錄</span>
+          <h2>選一科開始</h2>
+          <p class="sec-desc" id="zones-desc">共 8 個專區，一格一個：前 4 格是學科筆記與試卷庫，後 4 格是工具與休息。</p>
+        </div>
+        <div class="sec-right">
+          <div class="text-tabs" id="zone-filter" role="group" aria-label="篩選專區">
+            <button type="button" class="is-on" data-filter="all" aria-pressed="true">全部 <em>8</em></button>
+            <button type="button" data-filter="subject" aria-pressed="false">學科 <em>4</em></button>
+            <button type="button" data-filter="tool" aria-pressed="false">工具與休息 <em>4</em></button>
+          </div>
+        </div>
+      </div>
+      <div class="zones" id="study-list"></div>
+      <noscript><p class="noscript-note">這個頁面需要 JavaScript 才能列出專區。請開啟 JavaScript 後重新整理。</p></noscript>
+    </section>
+
+    <!-- ── 02 考試日程：桌面一行 7 格、窄屏變 7 行 ── -->
+    <section class="section" id="sec-schedule">
+      <div class="sec-head">
+        <div class="sec-num">02</div>
+        <div class="sec-titles">
+          <span class="sec-label">Exam Schedule / 日程</span>
+          <h2>考試日程</h2>
+          <p class="sec-desc" id="exam-schedule-desc">7 場考試，由 4 月 8 日中文開始，到 4 月 28 日旅遊與款待結束。</p>
+        </div>
+        <div class="sec-right"><span class="sec-note" id="exam-schedule-note">全部在 2027 年 4 月・共 7 場</span></div>
+      </div>
+      <ol class="sched" id="exam-schedule"></ol>
+    </section>
+
   </main>
 
   <footer class="footer" id="sub-footer"></footer>
-</div>
 
-<script src="data.js"></script>
-<script src="data-study.js"></script>
-<script src="study-core.js"></script>
-<script src="erosion-boot.js"></script>
+  <script src="data.js"></script>
+  <script src="data-study.js"></script>
+  <script src="study-core.js"></script>
 </body>
 </html>
