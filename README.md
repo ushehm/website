@@ -44,6 +44,7 @@ D:\My website\
 ├─ study-room-paper.css    ← Study Room 暖紙版面（只 study-room.html 載入：計時卡／任務欄／打卡紀錄／彈窗）
 ├─ rest-paper.css          ← 休息區暖紙版面（只 rest.html 載入：深色紙面板播放器／歌詞面板／暖光背景）
 ├─ workspace-paper.css     ← 工作區暖紙版面（只 workspace.html 載入：分頁紙卡／CS2 XP 表單／到站預報全部元件）
+├─ custom-task-paper.css   ← 自訂任務暖紙版面（只 custom-task.html 載入：三張紙卡 01/02/03／輸入／拖放區／待辨識／紀錄時間線）
 ├─ chinese\                ← ★ 中文科的 PDF
 ├─ history\                ← ★ 歷史科的 PDF（12 本，109.1 MB）
 │   └─ music\              ← ★ 冷戰時期歷史音樂（獨立分頁，自己帶 4 個檔案）
@@ -1069,7 +1070,7 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
     份數、01 目錄說明同右邊註腳（級別數／合共 MB）；刻意唔加入 `study-core.js`，避免 study.html 白下載。
 - **已改暖紙版面嘅專區**：歷史（`history.html`）、中文（`chinese.html`）、DSE 試卷庫（`dse.html`）、
   時間表（`timetable.html`）、英文（`english.html`）、Study Room（`study-room.html`）、休息區（`rest.html`）、
-  工作區（`workspace.html`）；其餘（自訂任務）逐步跟住改。
+  工作區（`workspace.html`）、自訂任務（`custom-task.html`）——全站溫習相關頁面全部已轉暖紙版面。
   - 英文專區：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `english-paper.css`
     （同步列、主題晶片、進度條、拼寫卡、發音／語速按鈕、輸入框與提交掣、逐字母 diff、寫作升級復盤卡）。
     `english.js` 嘅 `renderHeader()` 輸出 issue 細線（`ZONE 02 — ACTIVE RECALL`）／字数／註腳／新頁尾，
@@ -1091,6 +1092,11 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
     hero issue 細線「Zone 05 — Workspace／2 個工具」，按鈕「打開工具箱」＋「到站預報」「CS2 XP 計算器」直接跳 `#bus`／`#cs2` 深鏈；
     `workspace.js`／`hkbus-eta.js`／`cs2-xp.js` 邏輯完全不變，DOM 只加新骨架（`#wk-tools`／`#wk-count`／`#wk-note`／`.wk__intro`），
     masthead 手機選單用一小段 inline script 開關；≤560px 只留一個連結＋選單掣，≤420px CS2 欄位單欄、下拉 `min-width:0`（避免 320 溢出）。
+  - 自訂任務：同其他專區共用 `study-paper.css`＋`zone-paper.css`，另加 `custom-task-paper.css`
+    （登入狀態列紙色條；`#custom-task-app` 內三張 `.ct-card` 用 CSS counter 顯示 01／02／03，標題 emoji 隱藏換成襯線珊瑚大編號；
+    打字說明／學習時間輸入、快速晶片、拖放區、相片預覽、按鈕、待辨識列、文字紀錄左墨線紙卡＋說明 highlight＋標籤全部暖紙色）。
+    hero issue 細線「Zone 06 — Custom Task／Photo Proof · 相片憑證／AI 辨識後即刪相」，按鈕直跳 `#ct-upload-title`／`#ct-pending-title`／`#ct-records-title`；
+    `custom-task.js` **完全冇改**（上載、API、佇列、刪除確認全部照舊，只靠現有 class 換皮），masthead 手機選單同樣用 inline script 開關。
   - DSE 試卷庫：
 
 ```css

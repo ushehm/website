@@ -1,9 +1,11 @@
 /* ============================================================================
-   study-paper.css — 溫習中轉頁（study.html）方向 B「溫習手帖 / STUDY LOG」
+   study-paper.css — 溫習專區共用暖紙主題「溫習手帖 / STUDY LOG」
    ----------------------------------------------------------------------------
-   只喺 study.html 載入，而且要排喺 style.css 之後（同樣做法見首頁 paper.css）。
-   其他溫習子頁（chinese / english / history / dse / study-room / rest / workspace /
-   timetable）暫時仍然用 style.css 深色主題，唔受影響。
+   所有溫習相關頁面（study / study-room / chinese / english / history / dse /
+   timetable / rest / workspace / custom-task）都載入呢個檔打底，排喺 style.css
+   之後（同樣做法見首頁 paper.css）；各專區再按需要加 zone-paper.css／
+   english-paper.css／study-room-paper.css／rest-paper.css／workspace-paper.css／
+   custom-task-paper.css。淨係 study.html 本身唔使再加其他覆蓋檔。
 
    版面：masthead（同首頁一致）→ hero（標語＋倒數剪報卡）→ 01 專區 8 格等比例
    → 02 考試日程 → 頁尾。全部文字由 data-study.js 嘅 dseCountdown / study.subjects 產生。

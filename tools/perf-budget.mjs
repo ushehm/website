@@ -30,7 +30,7 @@ const PAGE_BUDGETS_KB = {
   'index.html': 132, /* v30 實測 125.5（paper.css 首頁改版） */
   'study.html': 98, /* v30 實測 92.8（study-paper.css 溫習中轉頁改版） */
   'study-room.html': 160, /* v30 暖紙版面：+study-paper.css／zone-paper.css／study-room-paper.css；實測 151.0 */
-  'custom-task.html': 84, /* v21 加可選學習時間 UI 同打卡佇列（+約 1.5 KB gz） */
+  'custom-task.html': 96, /* v30 暖紙版面：+study-paper.css／zone-paper.css／custom-task-paper.css；實測 88.2 */
   'rest.html': 98, /* v30 暖紙版面：+study-paper.css／zone-paper.css／rest-paper.css；實測 90.4 */
   'workspace.html': 104, /* v30 暖紙版面：+study-paper.css／zone-paper.css／workspace-paper.css；實測 96.7 */
   'english.html': 90, /* v30 暖紙版面：+study-paper.css／english-paper.css；實測 83.3 */
