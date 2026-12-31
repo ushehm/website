@@ -1,0 +1,1006 @@
+/* ============================================================================
+   study-room-paper.css — Study Room 暖紙版面《自習室》
+   ----------------------------------------------------------------------------
+   排喺 style.css、study-paper.css、zone-paper.css 之後，只喺 study-room.html 載入。
+   重用 study-paper.css 嘅紙色變數、masthead、.btn-ink、.footer 同 zone-paper.css 嘅 .zhead。
+   呢度把 study-room.js（計時器／打卡紀錄）同 study-tasks.js（任務欄）產生嘅深色 DOM
+   改畫成暖紙墨線風格；DOM 結構、class 名稱同所有功能一律不變。
+
+     01 計時    #focus-timer
+     02 任務欄  #daily-tasks（每日懸賞／主線／支線／每週／里程碑）
+     03 打卡    #study-log（統計／山峰圖／連續環／每日詳情／每日列表）
+     彈窗       .qb-overlay（結算／詳情／揀懸賞，掛喺 body）
+   ========================================================================== */
+
+/* ── 版面：三個區塊＋大編號（01 / 02 / 03）────────────────────── */
+body{counter-reset:srsec}
+#focus-timer,#daily-tasks,#study-log{position:relative;margin-top:42px;scroll-margin-top:88px}
+#focus-timer > *, #daily-tasks > *, #study-log > *{margin-top:0}
+
+/* 區塊標題：大編號（珊瑚色襯線）＋英文小標（等寬字）＋中文大標（襯線）*/
+#focus-timer .daily__title,
+#daily-tasks > .daily > .daily__head .daily__title,
+#study-log > .daily > .daily__title{
+  display:flex;align-items:baseline;gap:14px;margin:0;
+  font-family:var(--serif-cn);font-weight:900;font-size:34px;line-height:1.16;
+  letter-spacing:.01em;color:var(--ink);
+}
+#focus-timer .daily__title{counter-increment:srsec}
+#daily-tasks .daily__head .daily__title{counter-increment:srsec}
+#study-log > .daily > .daily__title{counter-increment:srsec}
+#focus-timer .daily__title::before,
+#daily-tasks .daily__head .daily__title::before,
+#study-log > .daily > .daily__title::before{
+  content:counter(srsec,decimal-leading-zero);
+  flex:none;font-family:var(--serif);font-weight:400;font-size:58px;line-height:.78;
+  letter-spacing:-1px;color:var(--coral);
+}
+#focus-timer .daily__icon,
+#daily-tasks .daily__head .daily__icon,
+#study-log .daily__icon{display:none}
+#focus-timer .daily__kicker{text-align:left}
+
+#focus-timer .daily__kicker,
+#daily-tasks .daily__kicker,
+#study-log .daily__kicker{
+  margin:0 0 3px;font-family:var(--mono);font-size:9.5px;font-weight:700;
+  letter-spacing:.16em;text-transform:uppercase;color:var(--ink-3);
+}
+#daily-tasks > .daily > .daily__head{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#study-log > .daily > .daily__kicker,
+#study-log > .daily > .daily__title{margin-bottom:0}
+#study-log > .daily > .daily__title{margin-bottom:16px}
+#study-log .reader__hint{margin:14px 0 0;font-size:12.5px;color:var(--ink-3);font-family:var(--mono);letter-spacing:.02em}
+
+/* SVG 圖表文字用返紙色 */
+#study-log svg text{fill:var(--ink)}
+
+/* ── 同步登入列（hero 之後一行）────────────────────────────────── */
+main > .sync{
+  display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;
+  margin:12px 0 0;
+}
+main > .sync .sync__status{font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;color:var(--ink-3)}
+main > .sync .sync__status.is-ok{color:var(--olive)}
+main > .sync .sync__status.is-warn{color:var(--gold)}
+main > .sync .sync__status.is-error{color:var(--danger)}
+main > .sync .sync__status.is-loading{color:var(--coral)}
+main > .sync .sync__input{
+  font-family:var(--sans);font-size:12px;font-weight:500;padding:6px 10px;width:140px;
+  color:var(--ink);background:var(--paper-3);border:1px solid var(--ink);border-radius:2px;
+}
+main > .sync .sync__input::placeholder{color:var(--ink-3)}
+main > .sync .sync__btn{
+  font-family:var(--sans);font-size:12px;font-weight:700;padding:6px 13px;
+  color:var(--paper-3);background:var(--ink);border:1px solid var(--ink);border-radius:2px;cursor:pointer;
+  transition:background .16s,color .16s,transform .16s,box-shadow .16s;
+}
+main > .sync .sync__btn:hover:not(:disabled){background:var(--coral);border-color:var(--coral);transform:translate(-1px,-1px);box-shadow:3px 3px 0 var(--ink)}
+main > .sync .sync__btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ── 01 計時器（剪報卡）────────────────────────────────────────── */
+#focus-timer > .focus{
+  position:relative;margin-top:14px;padding:26px 24px 22px;text-align:center;
+  background:var(--paper-3);border:1px solid var(--ink);border-radius:0;
+  box-shadow:10px 10px 0 var(--ink);
+  transition:box-shadow .2s,border-color .2s;
+}
+#focus-timer .focus.is-running{border-color:var(--coral);box-shadow:10px 10px 0 var(--coral)}
+#focus-timer .focus__row{justify-content:center;gap:12px;margin:14px 0 4px}
+#focus-timer .focus__label{
+  font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;color:var(--ink-3);
+}
+#focus-timer .focus__select{
+  font-family:var(--sans);font-size:13px;font-weight:600;padding:7px 12px;
+  color:var(--ink);background:var(--paper);border:1px solid var(--ink);border-radius:2px;cursor:pointer;
+}
+#focus-timer .focus__select:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+#focus-timer .focus__clock{
+  margin:12px 0 16px;font-family:var(--serif);font-weight:400;
+  font-size:clamp(3.6rem,11vw,6.2rem);line-height:1;letter-spacing:.01em;
+  color:var(--ink);font-variant-numeric:tabular-nums;text-shadow:none;
+}
+#focus-timer .focus.is-running .focus__clock{color:var(--coral);text-shadow:none}
+#focus-timer .focus__actions{gap:10px}
+#focus-timer .focus__btn{
+  font-family:var(--sans);font-size:13px;font-weight:700;padding:10px 18px;
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink);
+  cursor:pointer;transition:background .16s,color .16s,transform .16s,box-shadow .16s;
+}
+#focus-timer .focus__btn:hover:not(:disabled){filter:none;transform:translate(-1px,-1px)}
+#focus-timer .focus__btn:active:not(:disabled){transform:translate(0,0)}
+#focus-timer .focus__btn:disabled{opacity:.32;cursor:not-allowed}
+#focus-timer .focus__btn--start{background:var(--ink);border-color:var(--ink);color:var(--paper-3);box-shadow:4px 4px 0 var(--coral)}
+#focus-timer .focus__btn--start:hover:not(:disabled){background:var(--coral);border-color:var(--coral);box-shadow:5px 5px 0 var(--ink)}
+#focus-timer .focus__btn--pause{background:var(--gold);border-color:var(--ink);color:var(--ink);box-shadow:4px 4px 0 rgba(31,28,24,.18)}
+#focus-timer .focus__btn--finish{background:var(--coral);border-color:var(--ink);color:var(--paper-3);box-shadow:4px 4px 0 var(--ink)}
+#focus-timer .focus__btn--reset{background:transparent;color:var(--ink-2);box-shadow:none}
+#focus-timer .focus__btn--reset:hover:not(:disabled){background:var(--paper-2);border-color:var(--ink)}
+#focus-timer .focus__status{
+  margin:14px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--ink-3);
+}
+
+/* ── 02 任務欄：外觀（卡片、XP、懸賞槽）──────────────────────────── */
+#daily-tasks > .daily{margin:0}
+body[data-study-page="room"] #daily-tasks .daily__desc{
+  margin-top:6px;max-width:78ch;font-size:12.5px;line-height:1.75;color:var(--ink-2);
+}
+body[data-study-page="room"] #daily-tasks .qb-head__top{align-items:flex-end;gap:12px 18px}
+body[data-study-page="room"] #daily-tasks .qb-head__right{gap:8px}
+
+/* 錢包／同步／音效 */
+body[data-study-page="room"] #daily-tasks .qb__wallet{
+  border:1px solid var(--ink);border-radius:2px;padding:5px 12px;
+  background:var(--paper-3);color:var(--ink);
+  box-shadow:2px 2px 0 var(--gold);font-weight:700;
+}
+body[data-study-page="room"] #daily-tasks .qb__wallet-label{color:var(--ink-3);font-family:var(--mono);font-size:9px;letter-spacing:.06em}
+body[data-study-page="room"] #daily-tasks .qb-sync{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-3);font-family:var(--mono);font-size:9px;letter-spacing:.04em;
+}
+body[data-study-page="room"] #daily-tasks .qb-sync.is-ok{border-color:var(--olive);background:rgba(95,122,75,.07);color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-sync.is-syncing{border-color:var(--coral);color:var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-sync.is-error{border-color:var(--danger);color:var(--danger)}
+body[data-study-page="room"] #daily-tasks .qb-sound{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--sans);font-size:11px;font-weight:600;padding:5px 11px;
+}
+body[data-study-page="room"] #daily-tasks .qb-sound:hover{border-color:var(--coral);color:var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-sound.is-off{color:var(--ink-3);border-color:var(--line-2)}
+
+/* XP 條 */
+body[data-study-page="room"] #daily-tasks .qb-xp{
+  margin:12px 0 16px;padding:13px 16px;border:1px solid var(--ink);border-radius:0;
+  background:var(--paper-3);box-shadow:4px 4px 0 rgba(31,28,24,.14);
+}
+body[data-study-page="room"] #daily-tasks .qb-xp.is-surge{border-color:var(--coral);box-shadow:4px 4px 0 var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-xp__head{margin-bottom:8px}
+body[data-study-page="room"] #daily-tasks .qb-xp__lv{
+  font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--coral);
+}
+body[data-study-page="room"] #daily-tasks .qb-xp__lv b{
+  font-family:var(--serif);font-weight:400;font-size:22px;line-height:1;letter-spacing:0;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-xp__label{
+  font-family:var(--mono);font-size:9px;letter-spacing:.16em;color:var(--ink-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-xp__nums{font-family:var(--mono);font-size:9.5px;color:var(--ink-2)}
+body[data-study-page="room"] #daily-tasks .qb-xp__track{
+  height:12px;border-radius:0;border:1px solid var(--ink);background:var(--paper-2);
+}
+body[data-study-page="room"] #daily-tasks .qb-xp__fill{
+  border-radius:0;background:repeating-linear-gradient(135deg,var(--coral) 0 7px,var(--coral-2) 7px 14px);
+  box-shadow:none;
+}
+body[data-study-page="room"] #daily-tasks .qb-xp.is-surge .qb-xp__fill{box-shadow:none}
+body[data-study-page="room"] #daily-tasks .qb-xp__float{
+  color:var(--coral);text-shadow:none;font-family:var(--serif);font-weight:400;font-size:18px;
+}
+
+/* 任務組卡片 */
+body[data-study-page="room"] #daily-tasks .daily__grid{gap:16px}
+body[data-study-page="room"] #daily-tasks .daily__group,
+body[data-study-page="room"] #daily-tasks .daily__group.qb-bounty{
+  padding:20px 22px;border:1px solid var(--ink);border-radius:0;
+  background:var(--paper-3);box-shadow:5px 5px 0 rgba(31,28,24,.14);
+}
+body[data-study-page="room"] #daily-tasks .daily__group.is-complete{border-color:var(--olive);box-shadow:5px 5px 0 var(--olive)}
+body[data-study-page="room"] #daily-tasks .daily__group-title{
+  margin:2px 0 6px;font-family:var(--serif-cn);font-weight:900;font-size:19px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .daily__group-title .daily__icon{display:inline-block;font-size:14px}
+body[data-study-page="room"] #daily-tasks .daily__bar{margin:10px 0 14px}
+body[data-study-page="room"] #daily-tasks .daily__bar-head{margin-bottom:6px}
+body[data-study-page="room"] #daily-tasks .daily__bar-label{
+  font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--ink-3);
+}
+body[data-study-page="room"] #daily-tasks .daily__pct{
+  font-family:var(--mono);font-size:9.5px;font-weight:700;color:var(--ink-2);
+}
+body[data-study-page="room"] #daily-tasks .daily__track{
+  height:10px;border-radius:0;border:1px solid var(--ink);background:var(--paper-2);box-shadow:none;
+}
+body[data-study-page="room"] #daily-tasks .daily__fill{border-radius:0;box-shadow:none}
+body[data-study-page="room"] #daily-tasks .daily__fill::after{display:none}
+body[data-study-page="room"] #daily-tasks .daily__group.is-complete .daily__fill{animation:none;box-shadow:none}
+body[data-study-page="room"] #daily-tasks .daily__hint,
+body[data-study-page="room"] #daily-tasks .qb-desc,
+body[data-study-page="room"] #daily-tasks .qb-note{color:var(--ink-2);font-size:11.5px;line-height:1.7}
+
+/* 每日懸賞：3 個槽位 */
+body[data-study-page="room"] #daily-tasks .qb-slots{gap:10px}
+body[data-study-page="room"] #daily-tasks .qb-slot{
+  border:1px solid var(--ink);border-radius:0;background:var(--paper);min-height:62px;
+}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-empty{border-style:dashed;border-color:var(--line-2);opacity:.85}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-done{opacity:1;border-color:var(--olive);background:rgba(95,122,75,.06)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-unlocked{border-color:var(--coral);background:rgba(221,82,48,.04)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-unlocked.is-done{border-color:var(--olive);background:rgba(95,122,75,.06)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-repeat{border-color:var(--plum)}
+body[data-study-page="room"] #daily-tasks .qb-slot__no{
+  border:1px solid var(--line-2);border-radius:2px;color:var(--ink-3);
+  font-family:var(--mono);font-size:8.5px;
+}
+body[data-study-page="room"] #daily-tasks .qb-slot__state{
+  font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.02em;color:var(--gold);
+}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-locked .qb-slot__state{color:var(--gold)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-done .qb-slot__state{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-repeat .qb-slot__state{color:var(--plum)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-unlocked .qb-slot__state{color:var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-unlocked.is-done .qb-slot__state{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-slot.is-done .daily__text{color:var(--ink-3)}
+body[data-study-page="room"] #daily-tasks .qb-slot__empty{color:var(--ink-3);font-family:var(--mono);font-size:10px}
+body[data-study-page="room"] #daily-tasks .qb-slot__drop{
+  border:1px solid var(--line-2);border-radius:2px;background:transparent;color:var(--ink-3);
+  font-size:10px;
+}
+body[data-study-page="room"] #daily-tasks .qb-slot__drop:hover:not(:disabled){border-color:var(--danger);color:var(--danger)}
+body[data-study-page="room"] #daily-tasks .qb-badge{
+  border-radius:2px;border:1px solid currentColor;font-size:10px;
+}
+body[data-study-page="room"] #daily-tasks .qb-badge--bounty{color:var(--gold);background:rgba(190,136,43,.1);box-shadow:none}
+body[data-study-page="room"] #daily-tasks .qb-badge--main{color:var(--coral);background:rgba(221,82,48,.08)}
+body[data-study-page="room"] #daily-tasks .qb-badge--side{color:var(--plum);background:rgba(74,61,107,.08)}
+body[data-study-page="room"] #daily-tasks .qb-tag{
+  border:1px solid rgba(221,82,48,.32);border-radius:2px;background:rgba(221,82,48,.06);
+  color:var(--coral);font-family:var(--mono);font-size:8.5px;line-height:1.7;
+}
+body[data-study-page="room"] #daily-tasks .qb-repeat{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--mono);font-size:8.5px;
+}
+body[data-study-page="room"] #daily-tasks .qb-repeat.is-on{border-color:var(--olive);background:rgba(95,122,75,.07);color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-reward{
+  border:1px solid var(--gold);border-radius:2px;background:rgba(190,136,43,.08);
+  color:var(--gold);font-family:var(--mono);font-size:9px;
+}
+body[data-study-page="room"] #daily-tasks .qb-count{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+
+/* 狀態條 */
+body[data-study-page="room"] #daily-tasks .qb-status{
+  border:1px dashed var(--line-2);border-radius:2px;background:var(--paper);
+  color:var(--ink-2);font-size:11.5px;line-height:1.7;
+}
+body[data-study-page="room"] #daily-tasks .qb-status.is-full{
+  color:var(--ink);border-color:var(--gold);background:rgba(190,136,43,.06);
+}
+
+/* 按鈕：交付（墨底）／已鎖定／長按接取（金）／更換（紙白）／重抽 */
+body[data-study-page="room"] #daily-tasks .qb-deliver{
+  border:1px solid var(--ink);border-radius:2px;background:var(--ink);color:var(--paper-3);
+  font-family:var(--sans);font-size:11px;font-weight:700;padding:5px 13px;
+  box-shadow:2px 2px 0 rgba(31,28,24,.18);
+  transition:background .16s,border-color .16s,transform .16s,box-shadow .16s;
+}
+body[data-study-page="room"] #daily-tasks .qb-deliver:hover{background:var(--coral);border-color:var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-deliver--repeat{
+  background:var(--paper-3);border-color:var(--ink);color:var(--ink);
+  box-shadow:2px 2px 0 var(--coral);
+}
+body[data-study-page="room"] #daily-tasks .qb-deliver--repeat:hover{background:var(--paper-2);border-color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-locked{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper);
+  color:var(--ink-3);font-family:var(--mono);font-size:8.5px;font-weight:700;
+}
+body[data-study-page="room"] #daily-tasks .qb-locked--sm{color:var(--ink-3);border-color:var(--line-2);background:transparent}
+body[data-study-page="room"] #daily-tasks .qb-hold{
+  border:1px solid var(--gold);border-radius:2px;background:rgba(190,136,43,.08);
+  color:var(--ink);font-size:10.5px;font-weight:700;
+}
+body[data-study-page="room"] #daily-tasks .qb-hold:hover{background:rgba(190,136,43,.16);border-color:var(--gold)}
+body[data-study-page="room"] #daily-tasks .qb-hold.is-holding{background:rgba(190,136,43,.24);box-shadow:2px 2px 0 var(--gold)}
+body[data-study-page="room"] #daily-tasks .qb-hold.is-done{border-color:var(--olive);background:rgba(95,122,75,.1);color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-ring__track{stroke:rgba(190,136,43,.25)}
+body[data-study-page="room"] #daily-tasks .qb-ring__bar{stroke:var(--gold)}
+body[data-study-page="room"] #daily-tasks .qb-hold.is-done .qb-ring__bar{stroke:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-replace{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper-3);color:var(--ink);
+  font-family:var(--sans);font-size:10.5px;font-weight:700;padding:4px 10px;
+  box-shadow:2px 2px 0 rgba(31,28,24,.16);
+}
+body[data-study-page="room"] #daily-tasks .qb-replace:hover{background:var(--ink);color:var(--paper-3);border-color:var(--ink)}
+
+/* 清單項目（主線／支線）*/
+body[data-study-page="room"] #daily-tasks .daily__list{gap:7px}
+body[data-study-page="room"] #daily-tasks .daily__item{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper);
+}
+body[data-study-page="room"] #daily-tasks .daily__item:hover{border-color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .daily__item.is-done{opacity:1;border-color:var(--olive);background:rgba(95,122,75,.05)}
+body[data-study-page="room"] #daily-tasks .daily__item.is-done .daily__text{color:var(--ink-3);text-decoration-color:var(--ink-3)}
+body[data-study-page="room"] #daily-tasks .daily__text{font-size:13px;color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .daily__box{border:1.5px solid var(--ink-2);border-radius:2px;background:var(--paper-3)}
+body[data-study-page="room"] #daily-tasks .daily__check:checked + .daily__box{background:var(--olive);border-color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .daily__check:checked + .daily__box::after{border-color:var(--paper-3)}
+body[data-study-page="room"] #daily-tasks .daily__check:focus-visible + .daily__box{outline:2px solid var(--coral);outline-offset:2px}
+body[data-study-page="room"] #daily-tasks .daily__done{
+  border:1px solid var(--gold);border-radius:2px;
+  background:repeating-linear-gradient(135deg,rgba(190,136,43,.07) 0 10px,transparent 10px 20px),var(--paper);
+}
+body[data-study-page="room"] #daily-tasks .daily__done-title{font-family:var(--serif-cn);font-weight:900;color:var(--gold);text-shadow:none}
+body[data-study-page="room"] #daily-tasks .daily__done-text{color:var(--ink-2)}
+body[data-study-page="room"] #daily-tasks .daily__streak{
+  border:1px solid var(--gold);border-radius:2px;background:rgba(190,136,43,.08);
+  color:var(--gold);font-family:var(--mono);font-size:9.5px;
+}
+
+/* 主線清單（一列一個「詳情」按鈕）*/
+body[data-study-page="room"] #daily-tasks .qb-mainlist{gap:10px}
+body[data-study-page="room"] #daily-tasks .qb-mainrow{
+  border:1px solid var(--ink);border-radius:0;background:var(--paper-3);
+  box-shadow:3px 3px 0 rgba(31,28,24,.12);color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-mainrow:hover{border-color:var(--coral);background:var(--paper-3);box-shadow:3px 3px 0 var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-mainrow.is-done{border-color:var(--olive);background:rgba(95,122,75,.05);box-shadow:3px 3px 0 rgba(95,122,75,.35)}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__title{
+  font-family:var(--serif-cn);font-weight:800;font-size:14.5px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-mainrow.is-done .qb-mainrow__title{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__go{
+  border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;padding:3px 9px;
+}
+body[data-study-page="room"] #daily-tasks .qb-mainrow.is-done .qb-mainrow__go{border-color:var(--olive);background:transparent;color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__bar{
+  height:8px;border-radius:0;background:var(--paper-2);border:1px solid var(--ink);overflow:hidden;
+}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__fill{border-radius:0;box-shadow:none}
+body[data-study-page="room"] #daily-tasks .qb-mainrow.is-done .qb-mainrow__fill{box-shadow:none}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__meta{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.02em;color:var(--ink-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__count{color:var(--ink);font-weight:700}
+body[data-study-page="room"] #daily-tasks .qb-mainrow__src{color:var(--ink-3)}
+
+/* 懸賞池 / 分類篩選 */
+body[data-study-page="room"] #daily-tasks .qb-pool__title{
+  font-family:var(--serif-cn);font-weight:800;font-size:14px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-filters{gap:6px}
+body[data-study-page="room"] #daily-tasks .qb-filter{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper);
+  color:var(--ink-2);font-family:var(--sans);font-size:10.5px;padding:3px 10px;
+}
+body[data-study-page="room"] #daily-tasks .qb-filter:hover{border-color:var(--ink);color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-filter.is-active{
+  border-color:var(--ink);background:var(--ink);color:var(--paper-3);font-weight:700;
+}
+body[data-study-page="room"] #daily-tasks .qb-pool__cat{
+  border-bottom:1px dashed var(--line-2);color:var(--ink-3);
+  font-family:var(--mono);font-size:9px;letter-spacing:.08em;
+}
+body[data-study-page="room"] #daily-tasks .qb-pool__item{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-pool__item.is-accepted{opacity:1;border-color:var(--olive);background:rgba(95,122,75,.05)}
+body[data-study-page="room"] #daily-tasks .qb-pool__text{font-size:12px;color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-take{
+  border:1px solid var(--gold);border-radius:2px;background:rgba(190,136,43,.08);
+  color:var(--gold);font-size:10.5px;font-weight:700;padding:3px 10px;
+}
+body[data-study-page="room"] #daily-tasks .qb-take:hover:not(:disabled){background:rgba(190,136,43,.18);border-color:var(--gold)}
+body[data-study-page="room"] #daily-tasks .qb-take:disabled{color:var(--ink-3);border-color:var(--line-2);background:transparent}
+
+/* 模式切換（隨機／自選）＋ 權重說明 */
+body[data-study-page="room"] #daily-tasks .qb-mode__label{
+  font-family:var(--mono);font-size:9px;letter-spacing:.08em;color:var(--ink-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-mode__switch{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper-3);padding:2px;gap:2px;
+}
+body[data-study-page="room"] #daily-tasks .qb-mode__btn{
+  border-radius:2px;color:var(--ink-3);font-family:var(--sans);font-size:10.5px;font-weight:700;padding:4px 11px;
+}
+body[data-study-page="room"] #daily-tasks .qb-mode__btn:hover{color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-mode__btn.is-active{
+  background:var(--ink);color:var(--paper-3);box-shadow:none;
+}
+body[data-study-page="room"] #daily-tasks .qb-mode__reroll{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper-3);color:var(--ink);
+  font-family:var(--sans);font-size:10.5px;font-weight:700;padding:4px 11px;
+  box-shadow:2px 2px 0 rgba(31,28,24,.16);
+}
+body[data-study-page="room"] #daily-tasks .qb-mode__reroll:hover{background:var(--ink);color:var(--paper-3)}
+body[data-study-page="room"] #daily-tasks .qb-weight{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper);padding:11px 13px;
+}
+body[data-study-page="room"] #daily-tasks .qb-weight__title{
+  font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-weight__desc,
+body[data-study-page="room"] #daily-tasks .qb-weight__hint{font-size:10.5px;line-height:1.7;color:var(--ink-2)}
+body[data-study-page="room"] #daily-tasks .qb-weight__hint{opacity:1;color:var(--ink)}
+
+/* 每週任務（可收合）＋ 總時數面板 ＋ 科目分組 */
+body[data-study-page="room"] #daily-tasks .qb-weekly__toggle{
+  border:1px solid var(--ink);border-radius:0;background:var(--paper-3);
+  box-shadow:4px 4px 0 rgba(31,28,24,.14);padding:11px 14px;
+}
+body[data-study-page="room"] #daily-tasks .qb-weekly__toggle:hover{border-color:var(--coral);background:var(--paper-3);box-shadow:4px 4px 0 var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-weekly__name{
+  font-family:var(--serif-cn);font-weight:900;font-size:18px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-weekly__hint{
+  border:1px solid var(--ink);border-radius:2px;background:transparent;color:var(--ink);
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;padding:3px 9px;
+}
+body[data-study-page="room"] #daily-tasks .qb-weekly__summary{font-size:11px;color:var(--ink-2);font-family:var(--mono)}
+body[data-study-page="room"] #daily-tasks .qb-weekly__body{margin-top:12px}
+
+body[data-study-page="room"] #daily-tasks .qb-hours{
+  border:1px solid var(--ink);border-radius:0;background:var(--paper);padding:14px 16px;
+}
+body[data-study-page="room"] #daily-tasks .qb-hours__label{
+  font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--ink-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-hours__total{
+  font-family:var(--serif);font-weight:400;font-size:32px;line-height:1.1;color:var(--ink);text-shadow:none;
+}
+body[data-study-page="room"] #daily-tasks .qb-hours__sub{font-family:var(--mono);font-size:9.5px;color:var(--ink-2)}
+body[data-study-page="room"] #daily-tasks .qb-hours__cell{
+  border:1px solid var(--line);border-radius:0;background:var(--paper-3);
+  color:var(--ink-3);font-size:9.5px;line-height:1.5;
+}
+body[data-study-page="room"] #daily-tasks .qb-hours__cell b{
+  font-family:var(--serif);font-weight:400;font-size:17px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-hours__cell em{color:var(--ink-2);font-family:var(--mono);font-size:9px}
+body[data-study-page="room"] #daily-tasks .qb-hours__cell.is-done{border-color:var(--olive);background:rgba(95,122,75,.06)}
+body[data-study-page="room"] #daily-tasks .qb-hours__cell.is-done b{color:var(--olive)}
+
+body[data-study-page="room"] #daily-tasks .qb-subjchip{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-size:10px;padding:4px 9px;
+}
+body[data-study-page="room"] #daily-tasks .qb-subjchip b{color:var(--ink);font-size:10.5px}
+body[data-study-page="room"] #daily-tasks .qb-subjchip em{color:var(--coral);font-family:var(--mono);font-size:9.5px}
+body[data-study-page="room"] #daily-tasks .qb-subjchip.is-done{border-color:var(--olive);background:rgba(95,122,75,.07)}
+body[data-study-page="room"] #daily-tasks .qb-subjchip.is-done b,
+body[data-study-page="room"] #daily-tasks .qb-subjchip.is-done em{color:var(--olive)}
+
+body[data-study-page="room"] #daily-tasks .qb-wsec{
+  border:1px solid var(--line-2);border-radius:0;background:var(--paper-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-wsec__head{
+  color:var(--ink);font-family:var(--serif-cn);font-weight:800;font-size:13.5px;padding:11px 13px;
+}
+body[data-study-page="room"] #daily-tasks .qb-wsec__head::before{color:var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-wsec__meta{font-family:var(--mono);font-size:8.5px;font-weight:400;color:var(--ink-3)}
+body[data-study-page="room"] #daily-tasks .qb-wsec--done{border-color:var(--olive);background:rgba(95,122,75,.05)}
+body[data-study-page="room"] #daily-tasks .qb-wsec--done > .qb-wsec__head{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-wsec--done > .qb-wsec__head::before{color:var(--olive)}
+
+/* 每週任務列 */
+body[data-study-page="room"] #daily-tasks .qb-weekrow{
+  border:1px solid var(--line);border-radius:0;background:var(--paper);
+}
+body[data-study-page="room"] #daily-tasks .qb-weekrow__top{gap:10px;padding:10px 12px}
+body[data-study-page="room"] #daily-tasks .qb-weekrow .daily__text{
+  font-family:var(--sans);font-size:12.5px;font-weight:600;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-item__caret{color:var(--coral)}
+body[data-study-page="room"] #daily-tasks .qb-chip{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--mono);font-size:8.5px;font-weight:700;padding:2px 7px;
+}
+body[data-study-page="room"] #daily-tasks .qb-chip--subj{border-color:var(--ink);background:var(--paper);color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-chip--time{color:var(--ink-2)}
+body[data-study-page="room"] #daily-tasks .qb-chip--week{border-color:var(--gold);background:rgba(190,136,43,.08);color:var(--gold)}
+body[data-study-page="room"] #daily-tasks .qb-weekrow.is-delivered{
+  border:1px solid var(--olive);border-left:3px solid var(--olive);
+  background:rgba(95,122,75,.07);box-shadow:none;
+}
+body[data-study-page="room"] #daily-tasks .qb-weekrow.is-delivered .daily__text{color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-weekrow.is-delivered .qb-item__caret{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-weekrow.is-delivered .qb-chip--time{color:var(--olive);border-color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-inline{
+  margin:0 12px 12px;border:1px solid var(--line);border-radius:0;background:var(--paper-2);padding:11px 12px;
+}
+body[data-study-page="room"] #daily-tasks .qb-inline__k{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.04em;color:var(--ink-3);
+}
+body[data-study-page="room"] #daily-tasks .qb-inline__v{color:var(--ink);font-size:12px}
+body[data-study-page="room"] #daily-tasks .qb-inline__hist{color:var(--ink-2)}
+body[data-study-page="room"] #daily-tasks .qb-inline__proof{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-inline__hint{color:var(--ink-3)}
+
+/* 終極任務：里程碑面板 */
+body[data-study-page="room"] #daily-tasks .qb-mile{
+  border:1px solid var(--ink);border-radius:0;background:var(--paper);padding:14px 15px 15px;
+}
+body[data-study-page="room"] #daily-tasks .qb-mile__kicker{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.14em;font-weight:700;color:var(--gold);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile__title{
+  font-family:var(--serif-cn);font-weight:900;font-size:15px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile__count{
+  border:1px solid var(--gold);border-radius:2px;background:rgba(190,136,43,.08);
+  color:var(--gold);font-family:var(--mono);font-size:9.5px;font-weight:700;
+}
+body[data-study-page="room"] #daily-tasks .qb-mile__desc{color:var(--ink-2);font-size:10.5px;line-height:1.7}
+body[data-study-page="room"] #daily-tasks .qb-mile__hint{color:var(--ink-3);font-size:9.5px;line-height:1.7}
+body[data-study-page="room"] #daily-tasks .qb-mile__tick{font-family:var(--mono);font-size:8px;color:var(--ink-3)}
+body[data-study-page="room"] #daily-tasks .qb-mile__tick.is-done{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj{
+  border:1px solid var(--line-2);border-radius:0;background:var(--paper-3);color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj:hover{border-color:var(--coral);background:var(--paper-3)}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj.is-complete{
+  border-color:var(--olive);background:rgba(95,122,75,.06);box-shadow:none;
+}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__name{
+  font-family:var(--serif-cn);font-weight:800;font-size:13.5px;color:var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__nums{
+  font-family:var(--mono);font-size:9px;font-weight:700;color:var(--gold);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj.is-complete .qb-mile-subj__name,
+body[data-study-page="room"] #daily-tasks .qb-mile-subj.is-complete .qb-mile-subj__nums{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__bar{
+  height:8px;border-radius:0;background:var(--paper-2);box-shadow:inset 0 0 0 1px var(--ink);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__fill{border-radius:0;box-shadow:none}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj.is-complete .qb-mile-subj__fill{box-shadow:none}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__tick{background:rgba(31,28,24,.28)}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__meta{color:var(--ink-2);font-size:9.5px;line-height:1.6}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj__go{
+  font-family:var(--mono);font-size:8.5px;font-weight:700;color:var(--coral);
+}
+body[data-study-page="room"] #daily-tasks .qb-mile-subj.is-complete .qb-mile-subj__go{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-milestage{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--mono);font-size:8px;padding:3px 7px;
+}
+body[data-study-page="room"] #daily-tasks .qb-milestage b{color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-milestage.is-done{
+  border-color:var(--olive);background:rgba(95,122,75,.08);color:var(--olive);
+}
+body[data-study-page="room"] #daily-tasks .qb-milestage.is-done b{color:var(--olive)}
+body[data-study-page="room"] #daily-tasks .qb-milestage.is-next{
+  border-color:var(--gold);background:rgba(190,136,43,.08);color:var(--gold);
+}
+body[data-study-page="room"] #daily-tasks .qb-milestage.is-next b{color:var(--gold)}
+
+/* 任務交付計入溫習時數（任務欄同彈窗都有）*/
+body[data-study-page="room"] #daily-tasks .qb-study-credit,
+body[data-study-page="room"] .qb-modal .qb-study-credit{
+  border:1px solid rgba(95,122,75,.5);border-radius:2px;background:rgba(95,122,75,.07);
+  color:var(--olive);font-size:11px;line-height:1.7;
+}
+body[data-study-page="room"] #daily-tasks .qb-study-credit strong,
+body[data-study-page="room"] .qb-modal .qb-study-credit strong{color:var(--ink)}
+body[data-study-page="room"] #daily-tasks .qb-study-credit.is-off,
+body[data-study-page="room"] .qb-modal .qb-study-credit.is-off{
+  border-color:var(--line-2);background:var(--paper);color:var(--ink-3);
+}
+
+/* ── 彈窗（掛喺 body）：結算／詳情／揀懸賞／里程碑 ─────────────── */
+body[data-study-page="room"] .qb-overlay{
+  background:rgba(31,28,24,.55);
+  -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);
+}
+body[data-study-page="room"] .qb-modal{
+  border:1px solid var(--ink);border-radius:0;background:var(--paper-3);
+  box-shadow:10px 10px 0 var(--ink);color:var(--ink);
+}
+body[data-study-page="room"] .qb-modal__title{
+  font-family:var(--serif-cn);font-weight:900;font-size:20px;color:var(--ink);
+}
+body[data-study-page="room"] .qb-modal .daily__kicker{
+  font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.16em;color:var(--ink-3);
+}
+body[data-study-page="room"] .qb-modal__close{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink-2);
+}
+body[data-study-page="room"] .qb-modal__close:hover{border-color:var(--coral);color:var(--coral)}
+body[data-study-page="room"] .qb-modal__task{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper);
+}
+body[data-study-page="room"] .qb-modal__quest{
+  font-family:var(--serif-cn);font-weight:800;color:var(--ink);
+}
+body[data-study-page="room"] .qb-field__label{
+  font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--ink-2);
+}
+body[data-study-page="room"] .qb-field__count,
+body[data-study-page="room"] .qb-field__unit,
+body[data-study-page="room"] .qb-field__hint,
+body[data-study-page="room"] .qb-detail__note,
+body[data-study-page="room"] .qb-detail__source,
+body[data-study-page="room"] .qb-detail__req,
+body[data-study-page="room"] .qb-detail__meta,
+body[data-study-page="room"] .qb-pick__cur{color:var(--ink-3);font-size:10.5px;line-height:1.7}
+body[data-study-page="room"] .qb-field__numwrap{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);
+}
+body[data-study-page="room"] .qb-field__numwrap:focus-within{border-color:var(--coral);box-shadow:none}
+body[data-study-page="room"] .qb-field__input{color:var(--ink)}
+body[data-study-page="room"] .qb-field__area{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink);
+}
+body[data-study-page="room"] .qb-field__area:focus{border-color:var(--coral);box-shadow:none}
+body[data-study-page="room"] .qb-xp-preview{
+  border:1px solid var(--coral);border-radius:2px;background:rgba(221,82,48,.07);
+  color:var(--coral);font-family:var(--mono);font-size:10px;font-weight:700;
+}
+body[data-study-page="room"] .qb-quick__chip{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper);color:var(--ink-2);
+  font-size:11px;font-weight:600;
+}
+body[data-study-page="room"] .qb-quick__chip:hover{border-color:var(--ink);color:var(--ink)}
+body[data-study-page="room"] .qb-quick__chip.is-on{
+  border-color:var(--coral);background:rgba(221,82,48,.08);color:var(--coral);box-shadow:none;
+}
+body[data-study-page="room"] .qb-drop{
+  border:1px dashed var(--line-2);border-radius:2px;background:var(--paper);color:var(--ink-3);
+}
+body[data-study-page="room"] .qb-drop:hover,
+body[data-study-page="room"] .qb-drop.is-over{border-color:var(--coral);background:rgba(221,82,48,.05);color:var(--ink)}
+body[data-study-page="room"] .qb-drop__preview{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper);
+}
+body[data-study-page="room"] .qb-drop__img{border-radius:2px;border:1px solid var(--ink)}
+body[data-study-page="room"] .qb-drop__remove{
+  border:1px solid var(--line-2);border-radius:2px;color:var(--ink-3);
+}
+body[data-study-page="room"] .qb-drop__remove:hover{border-color:var(--danger);color:var(--danger)}
+body[data-study-page="room"] .qb-modal__err{
+  border:1px solid var(--danger);border-radius:2px;background:rgba(192,57,43,.07);color:var(--danger);
+}
+body[data-study-page="room"] .qb-modal__foot{
+  color:var(--ink-3);font-family:var(--mono);font-size:9px;letter-spacing:.02em;
+}
+
+/* 右滑交付 */
+body[data-study-page="room"] .qb-slide{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper-2);
+}
+body[data-study-page="room"] .qb-slide__fill{
+  background:linear-gradient(90deg,rgba(190,136,43,.10),rgba(190,136,43,.32));
+}
+body[data-study-page="room"] .qb-slide__hint{
+  color:var(--ink-3);font-family:var(--mono);font-size:10px;letter-spacing:.14em;
+}
+body[data-study-page="room"] .qb-slide.is-ready{border-color:var(--gold);box-shadow:none}
+body[data-study-page="room"] .qb-slide.is-ready .qb-slide__hint{color:var(--gold);text-shadow:none}
+body[data-study-page="room"] .qb-slide__knob{
+  border-radius:2px;background:linear-gradient(180deg,#E7B34A,#BE882B);color:var(--ink);
+  box-shadow:2px 2px 0 var(--ink);
+}
+body[data-study-page="room"] .qb-slide.is-ready .qb-slide__knob{
+  background:linear-gradient(180deg,#F0C25A,#D9A323);box-shadow:2px 2px 0 var(--ink);
+}
+body[data-study-page="room"] .qb-slide.is-complete{
+  border-color:var(--olive);background:rgba(95,122,75,.14);
+}
+body[data-study-page="room"] .qb-slide.is-complete .qb-slide__knob{
+  background:linear-gradient(180deg,#7C9A62,#5F7A4B);box-shadow:2px 2px 0 var(--ink);
+}
+body[data-study-page="room"] .qb-slide.is-complete .qb-slide__hint{color:var(--olive)}
+
+/* 彈窗入面重用嘅進度條／里程碑 chips（原本只喺任務欄範圍）*/
+body[data-study-page="room"] .qb-modal .daily__track{
+  height:12px;border-radius:0;border:1px solid var(--ink);background:var(--paper-2);box-shadow:none;
+}
+body[data-study-page="room"] .qb-modal .daily__fill{border-radius:0;box-shadow:none}
+body[data-study-page="room"] .qb-modal .daily__fill::after{display:none}
+body[data-study-page="room"] .qb-modal .qb-milestage{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--mono);font-size:8.5px;padding:3px 8px;
+}
+body[data-study-page="room"] .qb-modal .qb-milestage b{color:var(--ink)}
+body[data-study-page="room"] .qb-modal .qb-milestage.is-done{
+  border-color:var(--olive);background:rgba(95,122,75,.08);color:var(--olive);
+}
+body[data-study-page="room"] .qb-modal .qb-milestage.is-done b{color:var(--olive)}
+body[data-study-page="room"] .qb-modal .qb-milestage.is-next{
+  border-color:var(--gold);background:rgba(190,136,43,.08);color:var(--gold);
+}
+body[data-study-page="room"] .qb-modal .qb-milestage.is-next b{color:var(--gold)}
+body[data-study-page="room"] .qb-modal .qb-mile{margin-top:0;border:0;background:transparent;padding:0}
+body[data-study-page="room"] .qb-detail__listwrap,
+body[data-study-page="room"] .qb-pick__list,
+body[data-study-page="room"] #daily-tasks .qb-pool__list{scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
+
+/* 詳情視窗（主線 / 里程碑）＋ 揀懸賞清單 */
+body[data-study-page="room"] .qb-detail__progress{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper);
+}
+body[data-study-page="room"] .qb-detail__big{
+  font-family:var(--serif);font-weight:400;font-size:22px;color:var(--ink);
+}
+body[data-study-page="room"] .qb-detail__pct{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+body[data-study-page="room"] .qb-detail__item{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper-3);
+}
+body[data-study-page="room"] .qb-detail__item.is-done{border-color:var(--olive);background:rgba(95,122,75,.06)}
+body[data-study-page="room"] .qb-detail__mark{
+  border:1px solid var(--line-2);color:var(--ink-3);
+}
+body[data-study-page="room"] .qb-detail__item.is-done .qb-detail__mark{
+  border-color:var(--olive);background:var(--olive);color:var(--paper-3);
+}
+body[data-study-page="room"] .qb-detail__text{font-size:12px;color:var(--ink)}
+body[data-study-page="room"] .qb-detail__item:not(.is-done) .qb-detail__text{color:var(--ink-2)}
+
+body[data-study-page="room"] .qb-pick__rand{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink);
+  font-family:var(--sans);font-size:11.5px;font-weight:700;box-shadow:2px 2px 0 rgba(31,28,24,.16);
+}
+body[data-study-page="room"] .qb-pick__rand:hover{background:var(--ink);color:var(--paper-3);border-color:var(--ink)}
+body[data-study-page="room"] .qb-pick__cat{
+  border-bottom:1px dashed var(--line-2);color:var(--ink-3);
+  font-family:var(--mono);font-size:9px;letter-spacing:.08em;
+}
+body[data-study-page="room"] .qb-pick__item{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper);
+}
+body[data-study-page="room"] .qb-pick__text{color:var(--ink);font-size:12px}
+body[data-study-page="room"] .qb-pick__meta{color:var(--ink-3);font-family:var(--mono);font-size:9px}
+body[data-study-page="room"] .qb-pick__btn{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper-3);color:var(--ink);
+  font-family:var(--sans);font-size:10.5px;font-weight:700;
+}
+body[data-study-page="room"] .qb-pick__btn:hover{background:var(--ink);color:var(--paper-3);border-color:var(--ink)}
+body[data-study-page="room"] .qb-pick__btn.is-current{background:var(--ink);color:var(--paper-3);border-color:var(--ink)}
+body[data-study-page="room"] .qb-pick__err{color:var(--danger)}
+body[data-study-page="room"] .qb-pick__empty{
+  border:1px dashed var(--line-2);border-radius:2px;color:var(--ink-3);font-size:11.5px;
+}
+
+/* ── 03 打卡紀錄 ───────────────────────────────────────────────── */
+#study-log > .daily{margin:0}
+#study-log .focus__stats{gap:12px;margin:0 0 16px}
+#study-log .focus__stat{
+  padding:14px 10px;border:1px solid var(--ink);border-radius:0;background:var(--paper-3);
+  box-shadow:4px 4px 0 rgba(31,28,24,.14);
+}
+#study-log .focus__stat-label{
+  margin-bottom:5px;font-family:var(--mono);font-size:9px;font-weight:700;
+  letter-spacing:.14em;text-transform:uppercase;color:var(--ink-3);
+}
+#study-log .focus__stat-value{
+  font-family:var(--serif);font-weight:400;font-size:26px;line-height:1.1;color:var(--coral);
+}
+#study-log .focus__visual{gap:16px;margin:0 0 16px}
+
+/* 山峰圖 */
+#study-log .mtn{
+  padding:15px 16px;border:1px solid var(--ink);border-radius:0;background:var(--paper-3);
+  box-shadow:4px 4px 0 rgba(31,28,24,.14);
+}
+#study-log .mtn__head .daily__kicker{
+  font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--ink-3);
+}
+#study-log .mtn__peak{font-family:var(--mono);font-size:9px;color:var(--gold)}
+#study-log .mtn__bars{height:96px;border-bottom:1px solid var(--ink);gap:3px}
+#study-log .mtn__bar{border-radius:0;background:var(--coral)}
+#study-log .mtn__col:hover .mtn__bar:not(.is-empty){filter:brightness(1.08)}
+#study-log .mtn__bar.is-empty{height:2px;background:var(--line-2)}
+#study-log .mtn__col.is-selected .mtn__bar{background:var(--ink);box-shadow:none}
+#study-log .mtn__col.is-selected .mtn__bar.is-empty{background:var(--ink)}
+#study-log .mtn__cap{font-family:var(--mono);font-size:8.5px;color:var(--ink-3)}
+#study-log .mtn__col.is-selected .mtn__cap{color:var(--ink);font-weight:700}
+#study-log .mtn__label{font-family:var(--mono);font-size:8.5px;color:var(--ink-3)}
+#study-log .mtn__col:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+
+/* 連續環 */
+#study-log .streak{
+  padding:12px 8px;border:1px solid var(--ink);border-radius:0;background:var(--paper-3);
+  box-shadow:4px 4px 0 rgba(31,28,24,.14);
+}
+#study-log .streak__track{stroke:var(--paper-2)}
+#study-log .streak__fill{stroke:var(--coral);filter:none}
+#study-log .streak__num{fill:var(--ink);font-family:var(--serif);font-size:30px;font-weight:400}
+#study-log .streak__unit{fill:var(--ink-3);font-size:10px}
+#study-log .streak__label{font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.08em;color:var(--coral)}
+#study-log .streak__goal{font-family:var(--mono);font-size:8.5px;color:var(--ink-3)}
+
+/* 每日詳情（揀日子）*/
+#study-log .day{
+  margin:0 0 16px;padding:18px 20px 18px;border:1px solid var(--ink);border-radius:0;
+  background:var(--paper-3);box-shadow:4px 4px 0 rgba(31,28,24,.14);
+}
+#study-log .day__kicker{font-family:var(--mono);font-size:9px;letter-spacing:.14em;color:var(--ink-3)}
+#study-log .day__date{
+  font-family:var(--serif-cn);font-weight:900;color:var(--ink);
+}
+#study-log .day__rel{
+  font-family:var(--mono);font-size:8.5px;font-weight:700;letter-spacing:.04em;
+  color:var(--gold);background:transparent;border:1px solid var(--gold);
+  border-radius:2px;padding:1px 7px;
+}
+#study-log .day__navbtn{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink-2);
+  font-family:var(--mono);font-size:9.5px;
+}
+#study-log .day__navbtn:hover:not(:disabled){border-color:var(--coral);color:var(--coral)}
+#study-log .day__navbtn:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+#study-log .day__summary{gap:10px;margin-top:12px}
+#study-log .day__cell{
+  padding:10px 12px;border:1px solid var(--line);border-radius:0;background:var(--paper);
+}
+#study-log .day__cell-label{
+  font-family:var(--mono);font-size:8.5px;letter-spacing:.08em;color:var(--ink-3);
+}
+#study-log .day__cell-value{font-family:var(--serif);font-size:18px;font-weight:400;color:var(--ink)}
+#study-log .day-sec + .day-sec{border-top:1px dashed var(--line-2)}
+#study-log .day-sec__title{
+  font-family:var(--serif-cn);font-weight:800;color:var(--ink);
+}
+#study-log .day-sec__title .daily__icon{display:none}
+#study-log .day-sec__meta{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+#study-log .day-empty{font-size:11.5px;color:var(--ink-3);font-family:var(--mono)}
+#study-log .day-err{color:var(--danger)}
+#study-log .day-retry{
+  border:1px solid var(--ink);border-radius:2px;background:var(--paper);color:var(--ink);
+  font-family:var(--sans);font-size:10.5px;font-weight:700;
+}
+#study-log .day-retry:hover{border-color:var(--coral);color:var(--coral)}
+
+/* 科目時間分佈 */
+#study-log .day-sub{font-size:11.5px}
+#study-log .day-sub__name{color:var(--ink)}
+#study-log .day-sub__track{height:8px;border-radius:0;background:var(--paper-2);border:1px solid var(--line)}
+#study-log .day-sub__fill{border-radius:0}
+#study-log .day-sub__val{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+
+/* 逐節時間線 */
+#study-log .day-row{
+  border:1px solid var(--line);border-left:3px solid var(--coral);border-radius:0;
+  background:var(--paper);font-size:12px;color:var(--ink);
+}
+#study-log .day-row.is-task{border-left-color:var(--gold)}
+#study-log .day-row.is-custom{border-left-color:var(--plum)}
+#study-log .day-row__time{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+#study-log .day-row__subject{color:var(--ink);font-family:var(--serif-cn);font-weight:800}
+#study-log .day-row__dur{color:var(--olive);font-family:var(--mono);font-size:10px}
+#study-log .day-row__del{color:var(--ink-3);border-radius:2px}
+#study-log .day-row__del:hover,
+#study-log .day-row__del:focus-visible{color:var(--danger);border-color:var(--danger);background:rgba(192,57,43,.06)}
+#study-log .day-tag{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--mono);font-size:8.5px;padding:1px 7px;
+}
+#study-log .day-tag--task{color:var(--gold);border-color:var(--gold);background:rgba(190,136,43,.07)}
+#study-log .day-tag--timer{color:var(--coral);border-color:var(--coral);background:rgba(221,82,48,.06)}
+#study-log .day-tag--custom{color:var(--plum);border-color:var(--plum);background:rgba(74,61,107,.07)}
+#study-log .day-chip{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper-3);
+  color:var(--ink-2);font-family:var(--mono);font-size:8.5px;padding:1px 7px;
+}
+#study-log .day-chip--bounty{color:var(--gold);border-color:var(--gold)}
+#study-log .day-chip--side{color:var(--olive);border-color:var(--olive)}
+#study-log .day-chip--weekly{color:var(--coral);border-color:var(--coral)}
+
+/* 當日完成任務 */
+#study-log .day-task{
+  padding:9px 11px;border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:0;
+  background:var(--paper);font-size:12px;color:var(--ink);
+}
+#study-log .day-task__time{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+#study-log .day-task__title{color:var(--ink);font-family:var(--serif-cn);font-weight:800}
+#study-log .day-task__n{color:var(--ink-2);font-family:var(--mono);font-size:10px}
+#study-log .day-task__xp{color:var(--olive);font-family:var(--mono);font-size:10px;font-weight:700}
+#study-log .day-task__coin{color:var(--gold);font-family:var(--mono);font-size:10px;font-weight:700}
+#study-log .day-task__note{color:var(--ink-2);font-size:11.5px;line-height:1.7}
+#study-log .day-task__note--muted{color:var(--ink-3)}
+
+/* 自訂任務文字紀錄 */
+#study-log .day-crec{
+  padding:9px 11px;border:1px solid var(--line);border-left:3px solid var(--plum);border-radius:0;
+  background:var(--paper);font-size:12px;color:var(--ink);
+}
+#study-log .day-crec__time{font-family:var(--mono);font-size:9.5px;color:var(--ink-3)}
+#study-log .day-crec__tag{color:var(--plum);font-family:var(--serif-cn);font-weight:800}
+#study-log .day-crec__note{color:var(--gold);font-size:11.5px}
+#study-log .day-crec__note-k{color:var(--ink-3)}
+#study-log .day-crec__text{color:var(--ink);font-size:12.5px;line-height:1.8}
+#study-log .day-crec__more{color:var(--coral);font-size:11px;text-decoration-color:var(--coral)}
+
+/* 每日列表 */
+#study-log .day-list{margin-top:18px}
+#study-log .day-list__title{
+  font-family:var(--serif-cn);font-weight:900;font-size:16px;color:var(--ink);
+}
+#study-log .day-list__title small{font-family:var(--mono);font-size:9px;font-weight:400;color:var(--ink-3)}
+#study-log .dayrow{
+  border:1px solid var(--line);border-radius:2px;background:var(--paper-3);
+  color:var(--ink);font-size:12.5px;padding:9px 12px;
+}
+#study-log .dayrow:hover{border-color:var(--coral);background:var(--paper-3)}
+#study-log .dayrow:focus-visible{outline:2px solid var(--coral);outline-offset:1px}
+#study-log .dayrow.is-selected{border-color:var(--ink);background:var(--paper-2);box-shadow:3px 3px 0 var(--ink)}
+#study-log .dayrow__date strong{font-family:var(--serif);font-size:16px;font-weight:400;color:var(--ink)}
+#study-log .dayrow__date small{font-family:var(--mono);font-size:8.5px;color:var(--ink-3)}
+#study-log .dayrow__rel{
+  border-radius:2px;background:var(--ink);color:var(--paper-3);
+  font-family:var(--mono);font-size:8px;font-weight:700;
+}
+#study-log .dayrow__chip{
+  border:1px solid var(--line-2);border-radius:2px;background:var(--paper);
+  color:var(--ink-2);font-family:var(--mono);font-size:8.5px;
+}
+#study-log .dayrow__chip--task{color:var(--gold);border-color:var(--gold)}
+#study-log .dayrow__meta{font-family:var(--mono);font-size:9px;color:var(--ink-3)}
+#study-log .dayrow__dur{color:var(--olive);font-family:var(--mono);font-size:10px}
+#study-log .dayrow__caret{color:var(--ink-3)}
+#study-log .dayrow.is-selected .dayrow__caret{color:var(--coral)}
+#study-log .day-list__more{
+  border:1px dashed var(--ink);border-radius:2px;background:transparent;color:var(--ink);
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;
+}
+#study-log .day-list__more:hover{border-color:var(--coral);background:rgba(221,82,48,.05);color:var(--coral)}
+#study-log .focus__clear{
+  border:1px solid var(--danger);border-radius:2px;background:transparent;color:var(--danger);
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;
+}
+#study-log .focus__clear:hover{background:rgba(192,57,43,.07)}
+
+/* ── 響應式 ────────────────────────────────────────────────────── */
+@media (max-width:1080px){
+  #focus-timer .daily__title,
+  #daily-tasks .daily__head .daily__title,
+  #study-log > .daily > .daily__title{font-size:30px}
+  #focus-timer .daily__title::before,
+  #daily-tasks .daily__head .daily__title::before,
+  #study-log > .daily > .daily__title::before{font-size:50px}
+}
+@media (max-width:860px){
+  body[data-study-page="room"] #daily-tasks .daily__group,
+  body[data-study-page="room"] #daily-tasks .daily__group.qb-bounty{padding:16px 15px}
+  #study-log .day{padding:15px 14px}
+}
+@media (max-width:720px){
+  #focus-timer,#daily-tasks,#study-log{margin-top:34px;scroll-margin-top:76px}
+  /* 任務欄原本用 minmax(320px,1fr)，窄過 360 會撐爆版面 */
+  body[data-study-page="room"] #daily-tasks .daily__grid,
+  body[data-study-page="room"] #daily-tasks .qb-mile__grid,
+  body[data-study-page="room"] #daily-tasks .qb-side .daily__list{grid-template-columns:minmax(0,1fr)}
+  #focus-timer .daily__title,
+  #daily-tasks .daily__head .daily__title,
+  #study-log > .daily > .daily__title{font-size:26px;gap:10px}
+  #focus-timer .daily__title::before,
+  #daily-tasks .daily__head .daily__title::before,
+  #study-log > .daily > .daily__title::before{font-size:42px}
+  #focus-timer > .focus{padding:20px 16px 18px;box-shadow:6px 6px 0 var(--ink)}
+  #focus-timer .focus.is-running{box-shadow:6px 6px 0 var(--coral)}
+  #focus-timer .focus__actions{gap:8px}
+  #focus-timer .focus__btn{padding:9px 14px;font-size:12.5px}
+  #study-log .focus__stat-value{font-size:22px}
+  main > .sync{justify-content:flex-start}
+}
+@media (max-width:560px){
+  /* 320–420 窄屏：只留「自訂任務」連結＋選單掣（時間表喺手機選單入面）*/
+  body[data-study-page="room"] .masthead__right .study ~ .study{display:none}
+}
+@media (max-width:520px){
+  #focus-timer .daily__title,
+  #daily-tasks .daily__head .daily__title,
+  #study-log > .daily > .daily__title{font-size:23px}
+  #focus-timer .daily__title::before,
+  #daily-tasks .daily__head .daily__title::before,
+  #study-log > .daily > .daily__title::before{font-size:36px}
+  #focus-timer > .focus{padding:18px 12px 16px}
+  body[data-study-page="room"] #daily-tasks .daily__group,
+  body[data-study-page="room"] #daily-tasks .daily__group.qb-bounty{padding:14px 12px}
+  #study-log .focus__stat{padding:11px 8px}
+  #study-log .focus__stat-value{font-size:20px}
+  #study-log .day{padding:13px 11px}
+  body[data-study-page="room"] .qb-modal{padding:16px 14px 14px;box-shadow:6px 6px 0 var(--ink)}
+}
+@media (max-width:380px){
+  #focus-timer .daily__title,
+  #daily-tasks .daily__head .daily__title,
+  #study-log > .daily > .daily__title{font-size:21px;gap:8px}
+  #focus-timer .daily__title::before,
+  #daily-tasks .daily__head .daily__title::before,
+  #study-log > .daily > .daily__title::before{font-size:32px}
+}
+@media (prefers-reduced-motion:reduce){
+  #focus-timer .focus__btn, body[data-study-page="room"] #daily-tasks .qb-deliver{transition:none}
+}

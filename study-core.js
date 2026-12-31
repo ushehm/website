@@ -415,7 +415,25 @@
         ])
       ]));
     } else if (PAGE === 'room') {
-      f.appendChild(el('p', { class: 'footer__credits', text: '讀書紀錄只存放在這部裝置的瀏覽器。' }));
+      /* 暖紙版面：同 study.html 同一套 footer__inner */
+      const year = new Date().getFullYear();
+      const updated = D && D.meta && D.meta.lastUpdated;
+      f.appendChild(el('div', { class: 'footer__inner' }, [
+        el('div', { class: 'footer__brand' }, [
+          el('b', { text: 'ciallo' }),
+          el('span', { html: 'Playlog<br>遊戲手帖' })
+        ]),
+        el('div', { class: 'footer__note' }, [
+          el('p', { text: 'Study Room 的計時與打卡紀錄只存在這部裝置的瀏覽器；登入後同步到你的雲端。' }),
+          el('p', { text: '任務進度、每日懸賞與金幣同樣只供個人溫習使用。' })
+        ]),
+        el('div', { class: 'footer__meta' }, [
+          el('span', { text: '© ' + year + ' ciallo' }),
+          el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁 ↗' }),
+          el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' }),
+          updated ? el('span', { text: '最後更新 ' + updated }) : null
+        ])
+      ]));
     } else if (SUBJECT && document.getElementById('masthead')) {
       /* 暖紙版面專區（有 masthead 嘅新骨架）：同 study.html 同一套 footer__inner */
       const year = new Date().getFullYear();
@@ -443,8 +461,8 @@
         text: (SUBJECT.title || '') + '共 ' + SUBJECT.books.length + ' 份資料，僅供個人溫習使用。'
       }));
     }
-    /* 頁尾：中轉頁／暖紙專區用 .footer__inner；其他頁補返舊版連結列 */
-    if (PAGE !== 'hub' && !(SUBJECT && document.getElementById('masthead'))) {
+    /* 頁尾：中轉頁／暖紙專區／Study Room 用 .footer__inner；其他頁補返舊版連結列 */
+    if (PAGE !== 'hub' && PAGE !== 'room' && !(SUBJECT && document.getElementById('masthead'))) {
       f.appendChild(el('p', { class: 'footer__row' }, [
         el('a', { class: 'footer__link', href: 'index.html', text: '回到主頁' }),
         el('a', { class: 'footer__link', href: 'study.html', text: '回到溫習' })
@@ -870,6 +888,7 @@
     } else if (PAGE === 'room') {
       const cfg = (D && D.studyRoom) || { title: 'Study Room' };
       renderHeader(cfg, 'study.html', '← 回到溫習');
+      if (document.getElementById('masthead')) initHubUi();
       /* 任務欄同雲端同步由 study-tasks.js 接手 */
     } else {
       renderHeader(

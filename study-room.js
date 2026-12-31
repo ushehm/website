@@ -269,7 +269,8 @@
   let logSection = null;
   const TASK_STORE = 'ciallo:tasks:v2';
   const DAY_LIST_STEP = 30;
-  const SUBJECT_COLORS = ['#66c0f4', '#beee11', '#f5c542', '#ff9f6e', '#c39bf5', '#4dd0b1', '#f28ab2', '#9fb4c7'];
+  /* 暖紙色票（對應暖紙版面 study-room-paper.css 的墨／珊瑚／橄欖／金／梅紫）*/
+  const SUBJECT_COLORS = ['#DD5230', '#5F7A4B', '#BE882B', '#4A3D6B', '#2F6F7E', '#A9524B', '#8A6A3F', '#6B7A8F'];
   const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
   let selectedDay = null;      /* 'YYYY-MM-DD'；null = 自動揀（今日／最近有紀錄嘅一日）*/
@@ -1012,6 +1013,13 @@
       byDay[d].sort(function (a, b) { return a.start - b.start || a.ts - b.ts; });
     });
 
+    /* hero 的 issue 細線：今日時長＋連續日數 */
+    const heroToday = document.getElementById('sr-today');
+    if (heroToday) {
+      const stk = streakDays(totals);
+      heroToday.textContent = '今日 ' + fmtMinutes(todayMs) + (stk > 0 ? '・連續 ' + stk + ' 日' : '');
+    }
+
     if (!taskCatalog) taskCatalog = buildTaskCatalog();
     const tasksByDay = indexTaskProofs(taskCatalog);
     const daySet = {};
@@ -1088,7 +1096,7 @@
 
   /* ── 同步狀態列 / 登入 ─────────────────────────────────────────────── */
   function renderSyncBar() {
-    const sub = document.querySelector('.subhead');
+    const sub = document.querySelector('.subhead') || document.getElementById('banner');
     if (!sub) return;
 
     const bar = el('div', { class: 'sync' });
