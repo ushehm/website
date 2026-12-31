@@ -34,10 +34,10 @@ const PAGE_BUDGETS_KB = {
   'rest.html': 84, /* v25 休息區唔再載入 data-study.js（−20.9 KB gz）＋封面轉 WebP；實測 78.1 */
   'workspace.html': 93,
   'english.html': 72,
-  'dse.html': 76, /* v30 實測 73.6（study-core.js 暖紙頁尾分支） */
-  'chinese.html': 76, /* v30 實測 73.6 */
+  'dse.html': 88, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 83.9 */
+  'chinese.html': 88, /* v30 實測 83.9 */
   'history.html': 90, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 85.0 */
-  'timetable.html': 45
+  'timetable.html': 54 /* v30 暖紙版面：+study-paper.css／zone-paper.css＋字體連結；實測 50.3 */
 };
 
 /* 關鍵圖片預算（KB，原檔大小）。

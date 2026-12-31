@@ -1,72 +1,166 @@
 <!DOCTYPE html>
+<!--
+  timetable.html — 時間表（暖紙版面）
+  ---------------------------------------------------------------------------
+  由 study.html masthead 右邊「時間表 ↗」入嚟。
+  版面：masthead（logo＋回到溫習＋手機選單）→ hero（issue 細線、標題、按鈕）
+        → 01 時間表全圖（墨線紙框＋原圖／下載掣）→ 同一套 footer__inner。
+  圖片放 images/timetable.webp（原始檔放 user provide image，已複製入 repo）。
+  唔使 study-core.js：頁面內容係靜態，只有手機選單一小段 inline script。
+-->
 <html lang="zh-Hant">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>時間表 — ciallo</title>
-<meta name="description" content="上課時間表：第 1 至第 6 日，上午 8:00 至下午 3:45。">
-<meta name="theme-color" content="#171a21">
-<meta name="color-scheme" content="dark">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>時間表 — ciallo</title>
+  <meta name="description" content="上課時間表：第 1 至第 6 日，上午 8:00 至下午 3:45。">
+  <meta name="author" content="ciallo">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F3EDE1">
+  <link rel="canonical" href="https://website.ciall0.workers.dev/timetable">
 
-<!--
-  時間表
-  ----------------------------------------------------------------------------
-  從「溫習」專區右上角的「📅 時間表 ↗」按鈕進來。
+  <link rel="icon" href="images/favicon.ico" sizes="any">
+  <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
-  圖片放在 images/timetable.webp（原始檔是 user provide image 裡的 WhatsApp 照片，
-  已複製進來，因為 user provide image/ 被 .gitignore 和 .assetsignore 擋著，
-  放在那裡不會被上傳）。
+  <!-- 字體：非阻塞載入（同 study.html 一致） -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap"></noscript>
 
-  這一頁很單純，沒有 JavaScript，純 HTML + CSS。
--->
-
-<link rel="icon" href="images/favicon.ico">
-<link rel="icon" type="image/png" sizes="32x32" href="images/favicon.png">
-<link rel="apple-touch-icon" href="images/apple-touch-icon.png">
-<link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="study-paper.css">
+  <link rel="stylesheet" href="zone-paper.css">
 </head>
 <body>
 
-<div class="page">
+  <!-- 小圖示 sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+  </svg>
 
-  <header class="subhead">
-    <a class="subhead__back" href="study.html">← 回到溫習</a>
-    <h1 class="subhead__title">時間表</h1>
-    <p class="subhead__sub">Timetable</p>
-    <p class="subhead__desc">第 1 至第 6 日，上午 8:00 至下午 3:45。點圖片可以看原圖。</p>
+  <!-- ── MASTHEAD：logo＋「← 回到溫習」＋手機選單 ── -->
+  <header class="masthead" id="masthead">
+    <div class="masthead__inner">
+      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
+        <span class="logo__mark">ciallo</span>
+        <span class="logo__sub">Playlog<br>遊戲手帖</span>
+      </a>
+      <div class="masthead__right">
+        <span class="study" aria-current="page">時間表</span>
+        <a class="member-btn" href="study.html">← 回到溫習</a>
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
+          <svg class="ico"><use href="#i-menu"/></svg>
+        </button>
+      </div>
+    </div>
+    <div class="mobile-menu" id="mobile-menu" hidden>
+      <div class="mnav__group">
+        <span class="mnav__label">溫習</span>
+        <div class="mnav__links">
+          <a class="mnav__link mnav__link--page" href="study.html">回到溫習</a>
+          <a class="mnav__link mnav__link--page" href="index.html">回到主頁</a>
+        </div>
+      </div>
+    </div>
   </header>
 
-  <main>
-    <figure class="timetable">
-      <!-- 點圖片直接開原圖，手機上可以雙指放大看清楚 -->
-      <a class="timetable__link" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">
-        <img class="timetable__img"
-             src="images/timetable.webp"
-             alt="上課時間表：第 1 至第 6 日，由上午 8:00 至下午 3:45，列出每節的科目、老師和房間"
-             width="1179" height="1761"
-             loading="eager" decoding="async">
-      </a>
+  <main class="wrap" id="top">
 
-      <figcaption class="timetable__cap">
-        <a class="btn btn--primary" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">查看原圖 ↗</a>
-        <a class="btn btn--ghost" href="images/timetable.webp" download="timetable.webp">下載圖片</a>
-      </figcaption>
-    </figure>
+    <!-- ── HERO：全寬 issue 細線＋標題／描述／按鈕 ── -->
+    <header class="zhead" id="banner">
+      <div class="zhead__copy">
+        <div class="issue-line">
+          <span>Timetable — 時間表</span>
+          <span>Day 1 – Day 6</span>
+          <span>08:00 – 15:45</span>
+        </div>
+        <p class="zhead__kicker">Timetable</p>
+        <h1 class="zhead__title">時間表</h1>
+        <p class="zhead__desc">第 1 至第 6 日，上午 8:00 至下午 3:45。點圖片可以看原圖。</p>
+        <div class="zhead__actions">
+          <a class="btn-ink" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">查看原圖 <svg class="ico"><use href="#i-arrow"/></svg></a>
+          <a class="link-underline" href="images/timetable.webp" download="timetable.webp">下載圖片</a>
+        </div>
+      </div>
+    </header>
 
-    <p class="reader__hint">
-      手機上看不清楚的話，按「查看原圖 ↗」再雙指放大。
-    </p>
+    <!-- ── 01 時間表全圖 ── -->
+    <section class="section" id="sec-timetable">
+      <div class="sec-head">
+        <div class="sec-num">01</div>
+        <div class="sec-titles">
+          <span class="sec-label">Timetable / 上課時間表</span>
+          <h2>時間表全圖</h2>
+          <p class="sec-desc">列出每節的科目、老師和房間；點圖片可以直接開原圖，手機上可以雙指放大。</p>
+        </div>
+        <div class="sec-right"><span class="sec-note">1179 × 1761</span></div>
+      </div>
+
+      <figure class="tt">
+        <!-- 點圖片直接開原圖，手機上可以雙指放大看清楚 -->
+        <a class="tt__link" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">
+          <img class="tt__img"
+               src="images/timetable.webp"
+               alt="上課時間表：第 1 至第 6 日，由上午 8:00 至下午 3:45，列出每節的科目、老師和房間"
+               width="1179" height="1761"
+               loading="eager" decoding="async">
+        </a>
+        <figcaption class="tt__cap">
+          <span class="tt__hint">手機上看不清楚的話，按「查看原圖」再雙指放大。</span>
+          <span class="tt__btns">
+            <a class="btn-ink" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">查看原圖 <svg class="ico"><use href="#i-arrow"/></svg></a>
+            <a class="link-underline" href="images/timetable.webp" download="timetable.webp">下載圖片</a>
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
   </main>
 
+  <!-- 頁尾：同 study.html 同一套 footer__inner -->
   <footer class="footer">
-    <p class="footer__credits">時間表僅供個人參考，如有調動以學校公布為準。</p>
-    <p class="footer__row">
-      <a class="footer__link" href="study.html">回到溫習</a>
-      <a class="footer__link" href="index.html">回到主頁</a>
-    </p>
+    <div class="footer__inner">
+      <div class="footer__brand">
+        <b>ciallo</b>
+        <span>Playlog<br>遊戲手帖</span>
+      </div>
+      <div class="footer__note">
+        <p>時間表僅供個人參考，如有調動以學校公布為準。</p>
+        <p>手機上看不清楚的話，按「查看原圖」再雙指放大。</p>
+      </div>
+      <div class="footer__meta">
+        <span>© 2026 ciallo</span>
+        <a class="footer__link" href="index.html">回到主頁 ↗</a>
+        <a class="footer__link" href="study.html">回到溫習</a>
+      </div>
+    </div>
   </footer>
-</div>
 
-<script src="erosion-boot.js"></script>
+  <!-- 手機選單開關（同 study-core.js initHubUi 一樣嘅行為，慳返成個 study-core.js） -->
+  <script>
+    (function () {
+      var btn = document.getElementById('menu-btn');
+      var menu = document.getElementById('mobile-menu');
+      if (!btn || !menu) return;
+      function set(open) {
+        menu.hidden = !open;
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      }
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        set(menu.hidden);
+      });
+      document.addEventListener('click', function (ev) {
+        if (!menu.hidden && !menu.contains(ev.target) && !btn.contains(ev.target)) set(false);
+      });
+      document.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') set(false);
+      });
+    })();
+  </script>
 </body>
 </html>

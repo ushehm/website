@@ -1063,6 +1063,21 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
     未改版子頁維持舊版頁尾；有 `#masthead` 嘅頁面會初始化 masthead 下拉／手機選單（`initHubUi`）。
   - `zone-paper.js`：只喺暖紙專區頁載入，負責計 issue 細線（`Zone 03 — History Notes`）、
     份數、01 目錄說明同右邊註腳（級別數／合共 MB）；刻意唔加入 `study-core.js`，避免 study.html 白下載。
+- **已改暖紙版面嘅專區**：歷史（`history.html`）、中文（`chinese.html`）、DSE 試卷庫（`dse.html`）、
+  時間表（`timetable.html`）；其餘（英文／Study Room／休息區／工作區／自訂任務）逐步跟住改。
+  - DSE 試卷庫：
+
+```css
+/* zone-paper.css：左側科目欄變成紙色分頁卡（active 黑底＋珊瑚陰影） */
+.dse{grid-template-columns:208px minmax(0,1fr);gap:22px}
+.dse-tab{background:var(--paper-3);border:1px solid var(--ink);box-shadow:3px 3px 0 var(--ink)}
+.dse-tab.is-active{background:var(--ink);color:var(--paper-3);box-shadow:4px 4px 0 var(--coral)}
+/* ≤820px：科目欄變橫向分頁（position:static; display:flex; overflow-x:auto） */
+```
+
+  - 時間表：`timetable.html` 唔使 `study-core.js`（淨係一小段 inline script 開關手機選單）；
+    全圖放喺墨線紙框 `.tt__link`，hero 同頁尾同其他專區一致。
+  - `zone-paper.js` 嘅 `renderZoneMeta()` 對 DSE 有獨立文案（`4 科・2012–2026・合共 433.9 MB`）。
 
 ### DSE 倒計時（溫習專區最上面）
 

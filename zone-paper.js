@@ -33,6 +33,7 @@
 
   function renderZoneMeta(cfg) {
     const books = (cfg && cfg.books) || [];
+    const isDse = KEY === 'dse';
     const unit = (cfg && cfg.unit) || '份筆記';
 
     /* issue 細線：Zone 03 — History Notes／份數由資料計 */
@@ -49,21 +50,36 @@
       return;
     }
 
-    /* 按 level 分組：計級別數同總大小 */
-    const levels = [];
+    /* 計總大小（同各級別數） */
     let totalMB = 0;
+    books.forEach(function (b) { totalMB += parseMB(b.size); });
+
+    if (isDse) {
+      /* DSE 試卷庫：按科目分組（級別＝卷別，唔係年級），註腳顯示科目數同年份範圍 */
+      const subs = cfg.subjects || [];
+      const years = [];
+      books.forEach(function (b) {
+        const m = /^(20\d\d)/.exec(b.title || '');
+        if (m && years.indexOf(m[1]) < 0) years.push(m[1]);
+      });
+      years.sort();
+      const yText = years.length ? '・' + years[0] + (years.length > 1 ? '–' + years[years.length - 1] : '') : '';
+      setText('notes-desc', '共 ' + books.length + ' 份試卷，按科目分組；可以用搜尋框跨科搵年份、科目或卷別。');
+      setText('notes-note', subs.length + ' 科' + yText + (totalMB > 0 ? '・合共 ' + totalMB.toFixed(1) + ' MB' : ''));
+      return;
+    }
+
+    const levels = [];
     books.forEach(function (b) {
       const name = b.level || '筆記';
       if (levels.indexOf(name) < 0) levels.push(name);
-      totalMB += parseMB(b.size);
     });
-
     setText('notes-desc', '共 ' + books.length + ' 本，按級別分組；點書名可以直接在這裡看。');
     setText('notes-note', levels.length + ' 個級別' + (totalMB > 0 ? '・合共 ' + totalMB.toFixed(1) + ' MB' : ''));
   }
 
   function init() {
-    if (PAGE !== 'subject' || KEY === 'dse') return;
+    if (PAGE !== 'subject') return;
     renderZoneMeta(SUBJECT || {});
   }
 
