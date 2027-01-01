@@ -79,8 +79,6 @@ D:\My website\
 │   ├─ make-favicon.ps1    ← 從一張方形圖重新產生 favicon
 │   └─ steam-data.json     ← 抓下來的原始資料（給你參考，網站本身不讀它）
 ├─ question-framework\     ← 出題框架 v1.0（README 規格＋JSON Schema＋validate.mjs 驗證器＋example-pack.json；交俾其他 AI 出題用）
-├─ user provide image\     ← 你原本給我的素材（已複製到上面各位置，可以刪掉）
-├─ user provide music\     ← 同上，音訊原始檔（可以刪掉）
 ├─ context\                ← 小說的原始 .txt（沒有上傳，網站讀的是 novels.js）
 ├─ .assetsignore           ← ⚠ 部署時要排除哪些檔案，不要刪（見下面說明）
 ├─ update-website.bat      ← 雙擊就把變更推上 GitHub
@@ -662,7 +660,7 @@ YouTube 網址支援 `youtu.be/xxx`、`watch?v=xxx`、`/embed/xxx`、`/shorts/xx
 
 ## 分頁圖示（favicon）
 
-你的來源圖是「圓角方形圖示放在白色畫布上」。直接縮到 16px 會變成一個白方塊，
+你的來源圖（原始檔已於 2027-01-01 清理素材時刪除）是「圓角方形圖示放在白色畫布上」。直接縮到 16px 會變成一個白方塊，
 所以 `tools\make-favicon.ps1` 先用洪水填充把與外部相連的**精確純白**像素
 變透明（只認 255,255,255，所以圖內的女僕頭飾不會被誤刪），再輸出各種尺寸。
 
@@ -1676,8 +1674,8 @@ targetISO: '2027-04-08T00:00:00+08:00'
 `timetable.html`，顯示整張上課時間表。
 
 - 圖片在 **`images/timetable.webp`**（1179 × 1761，128 KB；v15 由 254 KB JPEG 轉 WebP）
-- 原始檔是 `user provide image/WhatsApp Image 2026-10-19 at 4.49.23 PM.jpeg`。
-  **必須複製進來**，因為 `user provide image/` 被 `.gitignore` 和 `.assetsignore`
+- 原始檔係你提供嘅時間表圖片（`user provide image/WhatsApp Image 2026-10-19 at 4.49.23 PM.jpeg`，原素材已於 2027-01-01 清理）。
+  當時**必須複製進來**，因為 `user provide image/` 被 `.gitignore` 和 `.assetsignore`
   擋著，放在那裡不會被上傳。
 - 頁面內容純 HTML + CSS（玩法、圖片同下載連結全部係靜態，唔使等 JS 載入）
 - 點圖片或「查看原圖 ↗」會開原圖，手機可以雙指放大
@@ -2567,7 +2565,7 @@ wrangler **不會上傳**符合裡面規則的檔案。
 | 排除的 | 為什麼 |
 | :-- | :-- |
 | `steam-api-key.txt` | 你的 API 金鑰。雲端 clone 不會有它，但**萬一你在本機直接跑 wrangler**，這行可以擋住它被上傳 |
-| `user provide image/`、`user provide music/`、`context/` | 你原本給我的素材，同樣是本機才有的 |
+| `context/` | 小說原稿（本機才有；原始圖片／音樂素材已於 2027-01-01 清理） |
 | `README.md`、`tools/` | 說明文件與抓資料的工具，不是網頁 |
 | `update-website.bat` / `.ps1` | 只有你自己電腦上用得到 |
 | `.gitignore`、`.assetsignore`、`wrangler.*` | 設定檔 |

@@ -10,7 +10,8 @@
 
   用法：
     powershell -ExecutionPolicy Bypass -File tools\make-favicon.ps1 `
-        -Source "user provide image\Favorite icon Image .jpeg"
+        -Source "path\to\square-icon.jpeg"
+    （原本嗰張來源圖放喺 user provide image\Favorite icon Image .jpeg，該素材資料夾已於 2027-01-01 清理；現有 images\favicon.* 係之前產生落嚟嘅成品。）
 
   產出（都放在 images\）：
     favicon.ico          16 / 32 / 48 三種尺寸，舊瀏覽器與書籤列用
