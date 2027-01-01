@@ -3,7 +3,7 @@
   dse.html — DSE 試卷庫（暖紙版面）
   ---------------------------------------------------------------------------
   同中文／歷史專區同一套暖紙骨架（zone-paper.css／zone-paper.js）：
-    masthead ：logo＋「時間表 ↗」＋「← 回到溫習」；手機選單由 study-core.js 控制開關
+    masthead ：左邊「← 回到溫習」＋右邊「時間表 ↗」；手機選單由 study-core.js 控制開關
     zhead    ：標題／英文副標／描述／按鈕（issue 細線、份數由 zone-paper.js 計）
     01 試卷  ：左側科目欄（手機變橫向分頁）＋搜尋／年份篩選＋三欄密排試卷卡
                （由 study-core.js renderDse() 產生，reader 喺清單下方）
@@ -49,16 +49,12 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   </svg>
 
-  <!-- ── MASTHEAD：logo＋「時間表 ↗」＋「← 回到溫習」 ── -->
+  <!-- ── MASTHEAD：左邊「← 回到溫習」＋右邊「時間表 ↗」 ── -->
   <header class="masthead" id="masthead">
     <div class="masthead__inner">
-      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
-        <span class="logo__mark">ciallo</span>
-        <span class="logo__sub">Playlog<br>遊戲手帖</span>
-      </a>
+      <a class="back-study" id="sub-back" href="study.html" aria-label="回到溫習專區">← 回到溫習</a>
       <div class="masthead__right">
         <a class="study" href="timetable.html" title="時間表（獨立頁面）">時間表 ↗</a>
-        <a class="member-btn" id="sub-back" href="study.html">← 回到溫習</a>
         <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
           <svg class="ico"><use href="#i-menu"/></svg>
         </button>

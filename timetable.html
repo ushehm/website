@@ -3,7 +3,7 @@
   timetable.html — 時間表（暖紙版面）
   ---------------------------------------------------------------------------
   由 study.html masthead 右邊「時間表 ↗」入嚟。
-  版面：masthead（logo＋回到溫習＋手機選單）→ hero（issue 細線、標題、按鈕）
+  版面：masthead（左邊「← 回到溫習」＋右邊「時間表」＋手機選單）→ hero（issue 細線、標題、按鈕）
         → 01 時間表全圖（墨線紙框＋原圖／下載掣）→ 同一套 footer__inner。
   圖片放 images/timetable.webp（原始檔放 user provide image，已複製入 repo）。
   唔使 study-core.js：頁面內容係靜態，只有手機選單一小段 inline script。
@@ -42,16 +42,12 @@
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
   </svg>
 
-  <!-- ── MASTHEAD：logo＋「← 回到溫習」＋手機選單 ── -->
+  <!-- ── MASTHEAD：左邊「← 回到溫習」＋右邊「時間表」＋手機選單 ── -->
   <header class="masthead" id="masthead">
     <div class="masthead__inner">
-      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
-        <span class="logo__mark">ciallo</span>
-        <span class="logo__sub">Playlog<br>遊戲手帖</span>
-      </a>
+      <a class="back-study" id="sub-back" href="study.html" aria-label="回到溫習專區">← 回到溫習</a>
       <div class="masthead__right">
         <span class="study" aria-current="page">時間表</span>
-        <a class="member-btn" href="study.html">← 回到溫習</a>
         <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
           <svg class="ico"><use href="#i-menu"/></svg>
         </button>

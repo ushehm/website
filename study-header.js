@@ -33,8 +33,8 @@
     },
     custom: {
       cfg: (D && D.customTask) || { title: '自訂任務' },
-      backHref: 'study-room.html',
-      backLabel: '← 回到 Study Room',
+      backHref: 'study.html',
+      backLabel: '← 回到溫習',
       credits: '相片只作 AI 辨識用，辨識後即刪；文字紀錄永久保留。'
     }
   };

@@ -1053,11 +1053,16 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
 ### 暖紙版面《溫習手帖》（study.html 中轉頁＋專區子頁）
 
 - **study.html**（2026-12-31 改版）：方向 B 暖紙編輯風，只喺呢一頁載入 `study-paper.css`（排喺 `style.css` 之後）。
-  同首頁一樣嘅 masthead（logo＋主頁目錄＋「更多」下拉＋手機選單）、hero 標語＋DSE 倒數剪報卡、
+  **masthead 左上角唔再放連返主頁嘅 logo，亦冇主頁各區導覽**（遊戲／近況／成就／願望／音樂／關於／更多全部已移除；
+  手機選單都只係「頁面」組：回到主頁、時間表）；淨返右邊「時間表 ↗」「← 回到主頁」＋選單掣。
+  hero 標語＋DSE 倒數剪報卡、
   01 專區 8 格等比例（可篩選學科／工具與休息）、02 考試日程、主頁式 `footer__inner`；
   唔再載入 `erosion-boot.js`。文字全部由 `data-study.js` 計出。
 - **專區子頁（`zone-paper.css`＋`zone-paper.js`）**：沿用同一套紙色、襯線標題、墨線框＋錯位陰影、
-  等寬字小標籤。子頁 masthead 只保留 logo＋「時間表 ↗」＋「← 回到溫習」同手機選單（**冇**主頁目錄導覽）；
+  等寬字小標籤。子頁 masthead **左上角係「← 回到溫習」快捷連結（`.back-study`，連去 `study.html`，手機都保持可見）**，
+  右邊只留「時間表 ↗」等該頁需要嘅專區快捷連結＋選單掣（**冇** logo、**冇**連返主頁嘅圖示／主頁目錄導覽）；
+  舊版右邊重複嘅「← 回到溫習」`.member-btn` 已移除（`custom-task` 原本「← 回到 Study Room」統一改為「← 回到溫習」，
+  `study-header.js` 嘅 `custom.backHref` 改 `study.html`，手機選單補返「回到溫習」）。
   hero 係全寬 issue 細線＋英文副標＋大標題＋描述＋按鈕（**冇**右邊索引卡）。
   - 筆記卡 `.books`：兩欄格仔卡（珊瑚色襯線編號、標題、等寬字備註／大小、圓形箭咀）；
     份數多（`books--dense`，例如 DSE 試卷庫）自動變三欄密排。
@@ -1904,7 +1909,7 @@ Cloudflare 對靜態資產的限制是**單檔 25 MiB**、**檔案數 20,000**�
 
 **`history/music/`** —— 從**歷史專區** hero 的「**🎵 歷史音樂 →**」按鈕進來。
 
-頁首用同其他專區一致的暖紙 masthead（`logo`＋「**歷史專區 ↗**」＋「**← 回到溫習**」＋手機選單），
+頁首用同其他專區一致的暖紙 masthead（左邊「**← 回到溫習**」＋右邊「**歷史專區 ↗**」＋手機選單），
 下面接 `zhead` hero：issue 細線「Zone 03 — Cold War Folk Music／Subject · 歷史專區番外／7 個國家 · 33 首」、
 標題、描述、按鈕（「打開地圖」錨點 `#sec-map`、「← 回到歷史專區」），再接 `01` 互動地圖區與 `footer__inner` 頁尾。
 

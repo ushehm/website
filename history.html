@@ -3,7 +3,7 @@
   history.html — 歷史專區（暖紙版面 sample）
   ---------------------------------------------------------------------------
   設計跟 study.html（方向 B「溫習手帖 / STUDY LOG」）嘅暖紙色：
-    masthead ：logo＋右邊「時間表 ↗」「← 回到溫習」；手機選單由 study-core.js 控制開關
+    masthead ：左邊「← 回到溫習」＋右邊「時間表 ↗」；手機選單由 study-core.js 控制開關
                （刻意唔放主頁目錄導覽同藏書索引卡，版面聚焦喺呢一科）
     zhead    ：標題／英文副標／描述／按鈕（issue 細線同份數由 zone-paper.js 按資料計）
     01 筆記  ：書單由 study-core.js renderList() 產生（分級別、筆記卡）
@@ -48,16 +48,12 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   </svg>
 
-  <!-- ── MASTHEAD（同 study.html 一致；右邊改為「時間表」＋「回到溫習」）── -->
+  <!-- ── MASTHEAD：左邊「← 回到溫習」＋右邊「時間表 ↗」 ── -->
   <header class="masthead" id="masthead">
     <div class="masthead__inner">
-      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
-        <span class="logo__mark">ciallo</span>
-        <span class="logo__sub">Playlog<br>遊戲手帖</span>
-      </a>
+      <a class="back-study" id="sub-back" href="study.html" aria-label="回到溫習專區">← 回到溫習</a>
       <div class="masthead__right">
         <a class="study" href="timetable.html" title="時間表（獨立頁面）">時間表 ↗</a>
-        <a class="member-btn" id="sub-back" href="study.html">← 回到溫習</a>
         <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
           <svg class="ico"><use href="#i-menu"/></svg>
         </button>

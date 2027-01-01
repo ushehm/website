@@ -7,7 +7,8 @@
   timetable）暫時仍然用 style.css 深色主題。
 
   版面：
-    masthead（同首頁一致，靜態；「更多」下拉與手機選單由 study-core.js 控制開關）
+    masthead（入咗溫習區唔顯示主頁各區導覽，左邊留空；右邊「時間表 ↗」「← 回到主頁」＋手機選單，
+             開關由 study-core.js 控制）
     hero     ：左邊標語（issue 細線、引言、meta、按鈕）＋右邊 DSE 倒數剪報卡
     01 專區  ：8 格等比例（4×2），由 study-core.js 的 renderHub() 依 data-study.js 產生
     02 日程  ：7 場考試一行／窄屏變 7 行，由 renderCountdown() 產生
@@ -66,31 +67,10 @@
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
   </svg>
 
-  <!-- ── MASTHEAD（同首頁同一套；導覽連返主頁各區）── -->
+  <!-- ── MASTHEAD：入咗溫習區就唔再顯示主頁各區導覽（遊戲／近況／成就…）；
+       只剩右邊「時間表 ↗」「← 回到主頁」同手機選單 ── -->
   <header class="masthead" id="masthead">
     <div class="masthead__inner">
-      <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
-        <span class="logo__mark">ciallo</span>
-        <span class="logo__sub">Playlog<br>遊戲手帖</span>
-      </a>
-      <nav id="section-nav" class="nav" aria-label="主導覽">
-        <a href="index.html#sec-favorites">遊戲</a>
-        <a href="index.html#sec-recent">近況</a>
-        <a href="index.html#sec-perfect">成就</a>
-        <a href="index.html#sec-wishlist">願望</a>
-        <a href="index.html#sec-music">音樂</a>
-        <a href="index.html#sec-about">關於</a>
-        <button class="nav__more" id="nav-more-btn" type="button" aria-expanded="false" aria-controls="nav-more">更多 <svg class="ico"><use href="#i-chev"/></svg></button>
-        <div class="nav__more-panel" id="nav-more" hidden>
-          <a href="index.html#sec-links"><span class="nav__more-num">01</span>其他連結</a>
-          <a href="index.html#sec-guestbook"><span class="nav__more-num">02</span>留言板</a>
-          <a href="index.html#sec-buywish"><span class="nav__more-num">03</span>購買清單</a>
-          <a href="index.html#sec-comic"><span class="nav__more-num">04</span>隨機漫畫</a>
-          <a href="index.html#sec-novel"><span class="nav__more-num">05</span>小說</a>
-          <a href="index.html#sec-ai"><span class="nav__more-num">06</span>AI 助手</a>
-          <a href="index.html#sec-thanks"><span class="nav__more-num">07</span>特別鳴謝</a>
-        </div>
-      </nav>
       <div class="masthead__right">
         <a class="study" href="timetable.html" title="時間表（獨立頁面）">時間表 ↗</a>
         <a class="member-btn" id="sub-back" href="index.html">← 回到主頁</a>
@@ -99,31 +79,8 @@
         </button>
       </div>
     </div>
-    <!-- 手機選單（靜態；開關由 study-core.js 的 initHubUi() 負責） -->
+    <!-- 手機選單（靜態；開關由 study-core.js 的 initHubUi() 負責；只留溫習區相關連結） -->
     <div class="mobile-menu" id="mobile-menu" hidden>
-      <div class="mnav__group">
-        <span class="mnav__label">目錄</span>
-        <div class="mnav__links">
-          <a class="mnav__link" href="index.html#sec-favorites">遊戲</a>
-          <a class="mnav__link" href="index.html#sec-recent">近況</a>
-          <a class="mnav__link" href="index.html#sec-perfect">成就</a>
-          <a class="mnav__link" href="index.html#sec-wishlist">願望</a>
-          <a class="mnav__link" href="index.html#sec-music">音樂</a>
-          <a class="mnav__link" href="index.html#sec-about">關於</a>
-        </div>
-      </div>
-      <div class="mnav__group">
-        <span class="mnav__label">更多</span>
-        <div class="mnav__links">
-          <a class="mnav__link" href="index.html#sec-links">其他連結</a>
-          <a class="mnav__link" href="index.html#sec-guestbook">留言板</a>
-          <a class="mnav__link" href="index.html#sec-buywish">購買清單</a>
-          <a class="mnav__link" href="index.html#sec-comic">隨機漫畫</a>
-          <a class="mnav__link" href="index.html#sec-novel">小說</a>
-          <a class="mnav__link" href="index.html#sec-ai">AI 助手</a>
-          <a class="mnav__link" href="index.html#sec-thanks">特別鳴謝</a>
-        </div>
-      </div>
       <div class="mnav__group">
         <span class="mnav__label">頁面</span>
         <div class="mnav__links">

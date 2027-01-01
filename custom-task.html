@@ -4,7 +4,7 @@
   ---------------------------------------------------------------------------
   極簡上傳頁（可選打字說明＋可選學習時間）＋文字紀錄時間線（custom-task.js）。
   同其他專區同一套暖紙骨架（study-paper.css／zone-paper.css）：
-    masthead ：logo＋「Study Room ↗」＋「時間表 ↗」＋「← 回到 Study Room」＋手機選單（下面 inline script 開關）
+    masthead ：左邊「← 回到溫習」＋右邊「Study Room ↗」「時間表 ↗」＋手機選單（下面 inline script 開關）
     zhead    ：issue 細線（Zone 06 — Custom Task）、副標、標題、描述、按鈕（上載相片／待 AI 辨識／文字紀錄）
     01/02/03 ：#custom-task-app 內三張 .ct-card（上載相片憑證／待 AI 辨識／文字紀錄）由 custom-task.js 產生，
                CSS counter 自動加編號
@@ -47,17 +47,13 @@
   <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
 </svg>
 
-<!-- ── MASTHEAD：logo＋「Study Room ↗」＋「時間表 ↗」＋「← 回到 Study Room」 ── -->
+<!-- ── MASTHEAD：左邊「← 回到溫習」＋右邊「Study Room ↗」「時間表 ↗」 ── -->
 <header class="masthead" id="masthead">
   <div class="masthead__inner">
-    <a class="logo" href="index.html" aria-label="ciallo 的遊戲手帖">
-      <span class="logo__mark">ciallo</span>
-      <span class="logo__sub">Playlog<br>遊戲手帖</span>
-    </a>
+    <a class="back-study" id="sub-back" href="study.html" aria-label="回到溫習專區">← 回到溫習</a>
     <div class="masthead__right">
       <a class="study" href="study-room.html" title="Study Room">Study Room ↗</a>
       <a class="study" href="timetable.html" title="時間表（獨立頁面）">時間表 ↗</a>
-      <a class="member-btn" id="sub-back" href="study-room.html">← 回到 Study Room</a>
       <button class="menu-btn" id="menu-btn" type="button" aria-label="開啟選單" aria-expanded="false" aria-controls="mobile-menu">
         <svg class="ico"><use href="#i-menu"/></svg>
       </button>
@@ -67,6 +63,7 @@
     <div class="mnav__group">
       <span class="mnav__label">溫習</span>
       <div class="mnav__links">
+        <a class="mnav__link mnav__link--page" href="study.html">回到溫習</a>
         <a class="mnav__link mnav__link--page" href="study-room.html">Study Room <small>↗</small></a>
         <a class="mnav__link mnav__link--page" href="timetable.html">時間表 <small>↗</small></a>
         <a class="mnav__link mnav__link--page" href="rest.html">休息區 <small>↗</small></a>

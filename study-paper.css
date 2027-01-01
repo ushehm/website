@@ -63,6 +63,10 @@ button{font-family:inherit;color:inherit}
 .study:hover{color:var(--coral);border-color:var(--coral)}
 .member-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;background:none;border:1px solid var(--ink);border-radius:2px;font-family:var(--mono);font-size:9px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink);cursor:pointer;transition:background .16s,color .16s}
 .member-btn:hover{background:var(--ink);color:var(--paper-3)}
+/* 子頁左上角「← 回到溫習」快捷連結（取代原本連返主頁嘅 logo；手機都保持可見） */
+.back-study{display:inline-flex;align-items:center;gap:5px;flex:none;font-family:var(--serif-cn);font-size:14px;font-weight:700;line-height:1.2;color:var(--ink);border-bottom:1px solid var(--ink);padding-bottom:3px;white-space:nowrap;transition:color .18s,border-color .18s}
+.back-study:hover{color:var(--coral);border-color:var(--coral)}
+.masthead__inner > .nav:first-child{margin-left:0}
 .menu-btn{display:none;width:38px;height:38px;flex:none;align-items:center;justify-content:center;background:transparent;border:1px solid var(--ink);border-radius:2px;cursor:pointer;transition:background .16s,color .16s}
 .menu-btn .ico{width:18px;height:18px}
 .menu-btn[aria-expanded="true"]{background:var(--ink);color:var(--paper-3)}
@@ -202,7 +206,7 @@ section[id]{scroll-margin-top:90px}
 .sched__item.is-done{opacity:.45}
 .sched__item.is-done .sched__left b{color:var(--ink-3)}
 .qc__pct #quest-pct{font:inherit}
-.zone:focus-visible,.text-tabs button:focus-visible,.nav > a:focus-visible,.nav__more:focus-visible,.member-btn:focus-visible,.study:focus-visible,.menu-btn:focus-visible{outline:2px solid var(--coral);outline-offset:3px}
+.zone:focus-visible,.text-tabs button:focus-visible,.nav > a:focus-visible,.nav__more:focus-visible,.member-btn:focus-visible,.study:focus-visible,.menu-btn:focus-visible,.back-study:focus-visible{outline:2px solid var(--coral);outline-offset:3px}
 
 /* ── RESPONSIVE ─────────────────────────────────────────── */
 @media (max-width:1080px){
@@ -249,6 +253,7 @@ section[id]{scroll-margin-top:90px}
   .mnav__link{font-size:16.5px}
   .logo__mark{font-size:27px}
   .logo__sub{font-size:7px}
+  .back-study{font-size:13px}
   .study{font-size:11.5px}
   .menu-btn{width:34px;height:34px}
   .hero{padding:20px 0 34px;gap:30px}
