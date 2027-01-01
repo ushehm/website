@@ -27,7 +27,7 @@ const HISTORY_MUSIC = {
   title: '冷戰時期・歷史音樂',
   subtitle: 'Cold War Folk Music',
   intro: '點地圖上的光點，聽那個國家的民俗音樂。',
-  // 導覽改用麵包屑，直接寫在 index.html 裡（主頁 / 溫習 / 歷史專區 / 這一頁）。
+  // 導覽改用暖紙 masthead（logo／歷史專區 ↗／回到溫習＋手機選單），直接寫在 index.html 裡。
   // 之前把返回連結的路徑放在這裡，結果寫成相對路徑 'history.html'，
   // 變成 /history/music/history.html —— 所以路徑這種東西留在 HTML 裡比較安全。
 
@@ -55,6 +55,7 @@ const HISTORY_MUSIC = {
     volume: '音量',
     progress: '播放進度',
     noTrack: '尚未選擇曲目',
+    pickHint: '點地圖上的光點，聽那個國家的民俗音樂。',
     loading: '載入中…',
     loadError: '這個音訊檔載入失敗（可能還沒放進 assets/audio/）',
     tracksTitle: '曲目',

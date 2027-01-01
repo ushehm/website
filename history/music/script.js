@@ -79,12 +79,19 @@
     document.getElementById('cw-title').textContent = D.title || '歷史音樂';
     document.getElementById('cw-sub').textContent = D.subtitle || '';
     document.getElementById('cw-intro').textContent = D.intro || '';
-    // 麵包屑最後一項就是這一頁，文字跟頁面標題一致
-    const here = $('cw-crumb-here');
-    if (here) here.textContent = D.title || '歷史音樂';
     document.title = (D.title || '歷史音樂') + ' — ciallo';
-    $('cw-tracks-title').textContent = UI.tracksTitle || '曲目';
-    $('cw-maphint').textContent = UI.hint || '';
+
+    /* hero issue 細線／目錄註腳：國家數同曲目數由 data.js 計 */
+    var totalTracks = COUNTRIES.reduce(function (sum, c) { return sum + ((c.tracks || []).length); }, 0);
+    var counts = document.getElementById('cw-count');
+    if (counts) counts.textContent = COUNTRIES.length + ' 個國家 · ' + totalTracks + ' 首';
+    var note = document.getElementById('cw-map-note');
+    if (note) note.textContent = COUNTRIES.length + ' 個國家 · ' + totalTracks + ' 首曲目';
+
+    var tt = $('cw-tracks-title');
+    if (tt) tt.textContent = UI.tracksTitle || '曲目';
+    var hint = $('cw-maphint');
+    if (hint) hint.textContent = UI.hint || '';
   }
 
   function renderMap() {
@@ -111,8 +118,8 @@
   }
 
   /* ── 光點 ─────────────────────────────────────────────────────────────── */
-  // 每個國家一個顏色（暗紅 / 琥珀 / 綠，冷戰地圖感）
-  const DOT_COLORS = ['#f0a441', '#7ddf8a', '#d9534f', '#66c0f4', '#c9a227', '#e07a5f', '#9ad0c2'];
+  // 每個國家一個顏色（暖紙色票：珊瑚／橄欖／金／石板藍／藍綠／梅紫／赭）
+  const DOT_COLORS = ['#DD5230', '#5F7A4B', '#BE882B', '#4A5F8A', '#2F7F7A', '#8A5A8E', '#8A5A3C'];
 
   function renderDots() {
     if (!dotsBox) return;
@@ -194,7 +201,7 @@
     const c = currentCountry();
     if (!c) {
       if (infoBox) infoBox.hidden = true;
-      if (emptyBox) { emptyBox.hidden = false; emptyBox.textContent = UI.noTrack || '請點地圖上的光點'; }
+      if (emptyBox) { emptyBox.hidden = false; emptyBox.textContent = UI.pickHint || '點地圖上的光點，聽那個國家的民俗音樂。'; }
       return;
     }
     if (emptyBox) emptyBox.hidden = true;

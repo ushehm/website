@@ -36,7 +36,8 @@ const PAGE_BUDGETS_KB = {
   'english.html': 90, /* v30 暖紙版面：+study-paper.css／english-paper.css；實測 83.3 */
   'dse.html': 88, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 83.9 */
   'chinese.html': 88, /* v30 實測 83.9 */
-  'history.html': 90, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 85.0 */
+  'history.html': 90, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 78.2 */
+  'history/music/index.html': 70, /* v31 暖紙版面：+style.css／study-paper.css／zone-paper.css＋本頁 3 個檔；實測 61.3 */
   'timetable.html': 54 /* v30 暖紙版面：+study-paper.css／zone-paper.css＋字體連結；實測 50.3 */
 };
 
@@ -94,7 +95,7 @@ for (const [page, budget] of Object.entries(PAGE_BUDGETS_KB)) {
   let raw = 0, gz = 0;
   const parts = [];
   for (const r of refs) {
-    const f = path.join(ROOT, r);
+    const f = path.resolve(path.dirname(file), r);
     if (!fs.existsSync(f)) {
       console.log(pad(page, 18) + '  缺少檔案：' + r);
       failed++;
