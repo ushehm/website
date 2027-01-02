@@ -2220,7 +2220,7 @@ node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科�
 目標：一個**極簡上傳頁**——用戶上傳／影一張相做完成憑證；可以揀**打幾句說明（可選，唔打都得）**，
 唔使填任務名同長篇復盤；AI 睇圖（＋有寫就參考說明）判斷「今次做咗咩工作／行為」，
 自動寫成純文字紀錄永久保存。
-相片只係暫存，辨識完即刻刪（R2 lifecycle 3 日後備清除），所以 R2 唔會爆。
+相片只係暫存，辨識完即刻刪（R2 lifecycle 15 日後備清除），所以 R2 唔會爆。
 
 **點樣入去**：`study.html` 專區卡「📷 自訂任務」或 `study-room.html` 標題列「📷 自訂任務 ↗」
 → `custom-task.html`（頁首／頁尾由 `study-header.js` `data-study-page="custom"` 產生）。
@@ -2284,7 +2284,7 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
 - **R2**（沿用 `study-room-sync` bucket，Worker binding `STUDY_DATA`）：
   - 暫存相片：`temp-proofs/YYYY-MM-DD/<HHmmss>-<proofId>.jpg`
   - 永久文字：`records/YYYY/MM/DD/<HHmmss>-<proofId>.json`（JSON，入面 `text` 係紀錄）
-  - R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，3 日後自動到期刪除。
+  - R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，15 日後自動到期刪除。
 - **Worker**（`api/worker.js`，`study-room-sync.ciall0.workers.dev`）新增端點：
   - `POST /proofs/upload`（raw 壓縮 JPEG，≤ 2 MB；可選 header `X-Proof-Note` 傳
     URL-encoded 打字說明 ≤200 字，存入 R2 `customMetadata.note`；可選 header

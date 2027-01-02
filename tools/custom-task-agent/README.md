@@ -12,7 +12,7 @@
 | R2 bucket | 沿用 `study-room-sync`（已有 binding `STUDY_DATA`，APAC，唔使開新 bucket） |
 | 暫存相片夾 | `temp-proofs/YYYY-MM-DD/<HHmmss>-<proofId>.jpg` |
 | 永久文字夾 | `records/YYYY/MM/DD/<HHmmss>-<proofId>.json`（JSON，入面 `text` 係純文字紀錄） |
-| 自動到期 | R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，**3 日後自動刪除**（後備；正常辨識完即刪） |
+| 自動到期 | R2 lifecycle 規則 `temp-proofs-expire`：prefix `temp-proofs/`，**15 日後自動刪除**（後備；正常辨識完即刪） |
 | Worker | `study-room-sync`（`api/worker.js`）已加 6 個自訂任務端點並部署 |
 | 網址 | `https://study-room-sync.ciall0.workers.dev`（同 Study Room 同步用緊嘅係同一個） |
 | Agent 認證 | 已設定 Worker secret `AGENT_TOKEN`（header `X-Agent-Token`），本機副本喺 `api/.dev.vars`（已 gitignore） |
@@ -36,7 +36,7 @@
         ▼
 study-room-sync Worker ← api/worker.js（已部署）
         │  R2 binding STUDY_DATA
-        ├─ temp-proofs/YYYY-MM-DD/<time>-<id>.jpg   ← 相片（即時辨識後刪 / 3 日 lifecycle）
+        ├─ temp-proofs/YYYY-MM-DD/<time>-<id>.jpg   ← 相片（即時辨識後刪 / 15 日 lifecycle）
         └─ records/YYYY/MM/DD/<time>-<id>.json       ← 永久文字紀錄
         ▲
         │  X-Agent-Token
@@ -225,8 +225,8 @@ node tools/custom-task-agent/submit.mjs --file tools/custom-task-agent/.work/res
 
 - Worker 目前只收 JPEG（前端壓縮後輸出 JPEG）；HEIC／PNG 由前端 canvas 轉 JPEG。
 - 紀錄列表每次最多回 500 條；將來多可以用 `date=YYYY-MM-DD` 篩選或加分頁。
-- 相片 3 日 lifecycle 係「最後防線」；正常流程 `recognize` 會即時刪除。如果相片一直未辨識
-  （例如 Agent 冇跑），3 日後 R2 會自動清走，唔會爆 storage。
+- 相片 15 日 lifecycle 係「最後防線」；正常流程 `recognize` 會即時刪除。如果相片一直未辨識
+  （例如 Agent 冇跑），15 日後 R2 會自動清走，唔會爆 storage。
 - 若用家想提早清走未辨識相片，可直接刪 R2 `temp-proofs/` object（或等 lifecycle）。
 - Worker 改動要 `cd "D:\My website\api" && npx wrangler deploy`；`AGENT_TOKEN` 要改就用
   `npx wrangler secret put AGENT_TOKEN` 並同步更新 `api/.dev.vars`。

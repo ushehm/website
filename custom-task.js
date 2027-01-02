@@ -439,7 +439,7 @@
       authBar.className = 'ct-auth is-ok';
       authBar.appendChild(el('span', { class: 'ct-auth__dot', 'aria-hidden': 'true', text: '●' }));
       authBar.appendChild(el('span', { class: 'ct-auth__text', text: '已登入同步' }));
-      authBar.appendChild(el('span', { class: 'ct-auth__hint', text: '相片上傳到雲端暫存（最多 3 日），AI 辨識完即刪。' }));
+      authBar.appendChild(el('span', { class: 'ct-auth__hint', text: '相片上傳到雲端暫存（最多 15 日），AI 辨識完即刪。' }));
     } else {
       authBar.className = 'ct-auth is-guest';
       authBar.appendChild(el('span', { class: 'ct-auth__dot', 'aria-hidden': 'true', text: '●' }));
@@ -584,7 +584,7 @@
     if (items.length > PENDING_SHOW) {
       pendingBody.appendChild(el('p', { class: 'ct-muted', text: '仲有 ' + (items.length - PENDING_SHOW) + ' 張未顯示。' }));
     }
-    pendingBody.appendChild(el('p', { class: 'ct-muted ct-muted--sm', text: 'AI 未跑時相片最多留 3 日，之後會自動刪除。' }));
+    pendingBody.appendChild(el('p', { class: 'ct-muted ct-muted--sm', text: 'AI 未跑時相片最多留 15 日，之後會自動刪除。' }));
   }
 
   /* ── 文字紀錄時間線 ───────────────────────────────────────────────────── */

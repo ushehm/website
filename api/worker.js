@@ -39,7 +39,7 @@ const FAIL_PREFIX = 'study-room/_fails/';
  * ----------------------------------------------------------------------------
  *  相片（暫存）：temp-proofs/YYYY-MM-DD/<HHmmss>-<proofId>.jpg
  *    - 上傳前前端已壓縮（Worker 只收 JPEG，最多 2 MB）
- *    - R2 lifecycle 規則「temp-proofs-expire」：3 日自動到期（後備）
+ *    - R2 lifecycle 規則「temp-proofs-expire」：15 日自動到期（後備）
  *    - 辨識成功後 Worker 即刻刪除
  *  紀錄（永久）：records/YYYY/MM/DD/<HHmmss>-<proofId>.json（純文字 JSON）
  *  認證：X-Agent-Token（掃描 Agent）或原有 Bearer token（已登入網頁）
