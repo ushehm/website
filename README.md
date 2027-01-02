@@ -1211,6 +1211,19 @@ targetISO: '2027-04-08T00:00:00+08:00'
 - 計時用「累計毫秒」計（`accumulated + Date.now() - startedAt`），
   唔係每秒 +1，所以背景分頁／電話鎖屏都唔會計錯。
 - 完成打卡會存一筆紀錄：日期時間、科目、時長。未滿 1 秒唔可以打卡。
+- **可選細項（2027-01-02）**：科目下面新增「細項（可選）」textarea（`#focus-detail`，最多 **200 字**，
+  即時字數 `N / 200`）。計時前或完成打卡後都可以填／修改，**一節最多一個、留空照計時**；
+  打卡後該節細項會留住（可再補填或改，時間線標籤即時跟住變；失焦／上載相片／開始下一節時儲存），
+  **開始下一節計時先清空，唔會帶到下一節**。有填就存喺該節 log 嘅 `label`，每日詳情時間線標籤顯示
+  **「手動計時 · 細項」**。
+- **可選相片憑證（完成打卡後才出現）**：按完「完成打卡」先顯示「📷 相片憑證（可選）」區塊；
+  可揀一張相上載（同自訂任務一樣前端 canvas 壓縮 JPEG、最長邊 ≤1600px、<2MB），
+  經 `StudySync.uploadProof()` POST `/proofs/upload`：header **`X-Proof-Source: manual-timer`**、
+  有細項就帶 `X-Proof-Note`（URL-encoded ≤200 字）。**唔會送 `X-Proof-Study-Minutes`** ——
+  時數已經由計時器計咗，避免重複加時／重複打卡；亦唔會加 XP／金幣。
+  未登入按上載會提示先登入同步；上載成功後該節鎖定「✓ 已上載相片」，開始下一節會收起重置。
+  相片存 `temp-proofs/`，辨識即刪／未辨識最多 15 日；AI 寫出嚟嘅紀錄 `source: 'manual-timer'`。
+- 順手修正：開始計時後 `tick()` 會更新「完成打卡」可用狀態（之前要按暫停再 `paint()` 先啟用）。
 - 如果計緊時唔小心㩒重新整理，瀏覽器會問你確認先離開。
 
 #### 打卡紀錄（山峰圖 + 連續環 + 每日詳情 v11）
@@ -1240,6 +1253,10 @@ targetISO: '2027-04-08T00:00:00+08:00'
     時間、活動（activity）、#tags、你嘅說明（userNote）、AI 文字（超過 220 字預設摺 4 行，
     可「展開全文／收起」）；有 `studyMinutes` 嘅紀錄會多個「⏱ N 分鐘」chip。未登入顯示「登入同步後…」提示；載入失敗有錯誤＋「重試」；
     結果按日快取，切返分頁時背景更新（保留舊資料直到有新結果），登出即刻收起。
+  - **⏱ 手動計時文字紀錄**（2027-01-02）：同自訂任務分開一個 section（`data-day-manual`）顯示
+    `source: 'manual-timer'` 嘅 AI 紀錄：標籤「⏱ 手動計時（· activity）」、珊瑚色左邊線
+    `.day-crec--manual`、細項 `userNote` 顯示為「你嘅細項：…」；「📷 自訂任務文字紀錄」section
+    只顯示非 manual-timer 嘅紀錄。兩者共用同一次 `/records?date=` 結果喺前端分流。
 - **🗂 每日列表**：列出有計時紀錄**或者**任務交付嘅日子（新至舊；最多 30 行，多過就有
   「顯示更多日子」）。每行：日期／星期、今日／昨日／前天標籤、科目 chips（最多 3 個＋`+N`）、
   「任務 N」、節數、總時長；撳一行會揀嗰日、捲返每日詳情並保留鍵盤焦點。
@@ -2222,6 +2239,10 @@ node question-framework/validate.mjs my-pack.json --allowed-topics "環境,科�
 自動寫成純文字紀錄永久保存。
 相片只係暫存，辨識完即刻刪（R2 lifecycle 15 日後備清除），所以 R2 唔會爆。
 
+> **2027-01-02 延伸**：Study Room 手動計時完成打卡後亦可選填「細項」＋可選上載一張相片憑證
+> （`X-Proof-Source: manual-timer`），走同一條 upload → pending → recognize 流程；Agent 照樣掃描，
+> 紀錄 `source` 標明 `manual-timer`，每日詳情另列「⏱ 手動計時文字紀錄」區（詳見「讀書計時」）。
+
 **點樣入去**：`study.html` 專區卡「📷 自訂任務」或 `study-room.html` 標題列「📷 自訂任務 ↗」
 → `custom-task.html`（頁首／頁尾由 `study-header.js` `data-study-page="custom"` 產生）。
 要先喺 Study Room 登入同步（token 存 `localStorage['ciallo:studySync:token']`）；未登入／
@@ -2298,6 +2319,13 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   - 認證：網頁用返 StudySync `Authorization: Bearer <token>`；
     掃描 Agent 用 `X-Agent-Token`（Worker secret `AGENT_TOKEN`，本機副本喺
     `api/.dev.vars`，已 gitignore）。原有 `/data`、`/store`（除新增白名單 key）、`/media` 行為唔受影響。
+  - **來源分流（2027-01-02）**：`POST /proofs/upload` 新增可選 header **`X-Proof-Source`**
+    （只接受 `manual-timer`，其餘當 `custom`）；相片 metadata／`GET /proofs/pending` 每項／
+    `POST /proofs/recognize` 生成紀錄都帶 `source`（舊相片／舊紀錄冇 source 一律當 `custom`）。
+    Study Room 手動計時嘅相片憑證用 `manual-timer` 上載（唔帶 `X-Proof-Study-Minutes`），
+    每日詳情分開「⏱ 手動計時文字紀錄」；`custom-task.js` 嘅待辨識／文字紀錄清單會過濾走
+    `manual-timer`（亦計啱 pending 張數），兩邊互不混淆。Worker 已重新 deploy
+    （version `8b6bcc90-6a2d-4593-aa5b-731f9c6c970b`，CORS `Access-Control-Allow-Headers` 已加 `X-Proof-Source`）。
   - 冇 Origin 嘅伺服器對伺服器請求而家有 token 就過（瀏覽器 Origin 白名單照舊）。
   - 2026-12-22 生產實測（Worker＋真 R2）：`POST /proofs/upload` 帶 `X-Proof-Note`
     → 201 note 回傳；pending 見到 `note`；`/proofs/recognize` 寫入 `userNote` 並即刪相；

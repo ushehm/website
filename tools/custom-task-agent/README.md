@@ -61,10 +61,10 @@ Base URL：`https://study-room-sync.ciall0.workers.dev`
 
 | Method | Path | Auth | 說明 |
 | :-- | :-- | :-- | :-- |
-| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）同 `X-Proof-Study-Minutes`（可選學習時間，1–600 分鐘整數，存入 `customMetadata.studyMinutes`；唔合格／超出範圍當冇填，唔會令上傳失敗）。回傳 `201 { ok, id, key, date, at, size, note, studyMinutes }`（冇填就 `null`） |
-| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note, studyMinutes }] }`（`note` 係用戶可選打字說明，冇就 `''`；`studyMinutes` 冇就 `0`） |
+| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）、`X-Proof-Study-Minutes`（可選學習時間，1–600 分鐘整數，存入 `customMetadata.studyMinutes`；唔合格／超出範圍當冇填，唔會令上傳失敗）、`X-Proof-Source`（`manual-timer`＝Study Room 手動計時相片憑證；其餘一律當 `custom` 自訂任務，存 `customMetadata.source`）。回傳 `201 { ok, id, key, date, at, size, note, studyMinutes, source }`（冇填就 `null`） |
+| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note, studyMinutes, source }] }`（`note` 係用戶可選打字說明，冇就 `''`；`studyMinutes` 冇就 `0`；`source` 係 `custom` 或 `manual-timer`）。Agent 掃描兩者都要照樣辨識；`custom-task.html` 只顯示 `custom` |
 | GET | `/proofs/image?key=<temp-proofs/...>` | 兩者皆可 | 取相片 bytes（`image/jpeg`，`Cache-Control: no-store`） |
-| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`、studyMinutes 寫成 `studyMinutes`，冇就 null）→ **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
+| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`、studyMinutes 寫成 `studyMinutes`（冇就 null）、source 寫成 `source`：`custom`／`manual-timer`）→ **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
 | GET | `/records?limit=100&date=YYYY-MM-DD` | 兩者皆可 | 文字紀錄，新至舊。`{ ok, count, records:[{...,"key":"records/..."}] }`（最多 500 條） |
 | DELETE | `/records?id=<recordId>` | 兩者皆可 | 刪除一條紀錄（recordId = record.id = proofId） |
 
@@ -104,6 +104,7 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
   "activity": "學習",
   "confidence": 0.85,
   "model": "hy4",
+  "source": "custom",
   "userNote": "今日做咗數學練習第 3 課（可選打字說明；冇就 null）",
   "studyMinutes": 30,
   "proofKey": "temp-proofs/2026-12-22/221708-pmxysfgw2ecb837.jpg",
@@ -115,6 +116,7 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
 - `text` 上限 4000 字（前端／Agent 應寫 30–120 字）。
 - `tags` 最多 10 個（每個 ≤ 24 字）；`activity` ≤ 40 字；`confidence` 0–1。
 - `studyMinutes` 係用戶上傳時可選填嘅學習時間（1–600 分鐘；冇填就 `null`）。上傳頁會喺成功上傳後即時將佢寫入 Study Room 打卡紀錄（`subject: "自訂任務"`、`source: "custom"`、`refId: "ct:<proofId>"`），AI／Agent 唔使處理。
+- `source`：`custom`＝自訂任務上傳頁；`manual-timer`＝Study Room 手動計時完成後嘅相片憑證（細項作 `X-Proof-Note`／`userNote`，唔會傳 `X-Proof-Study-Minutes`，時數由計時器本身計）。舊紀錄冇 `source` 一律當 `custom`。Agent 辨識規則兩者一樣，`userNote` 會自動帶落紀錄，唔使寫入 `text`。
 
 ---
 

@@ -8,6 +8,7 @@
  *    fetchLog()         → { ok, logs, error, updatedAt }
  *    saveLog(logs)      → { ok, error }
  *    fetchRecords(date) → { ok, records, error }（自訂任務文字紀錄，可選日期）
+ *    uploadProof(blob, opts) → POST /proofs/upload（相片憑證 raw JPEG，可選 note／source）
  *
  *  token 存 localStorage（只存 token，唔存密碼）。
  *  API base URL 由 data.js 的 studyRoom.syncApiUrl 設定。
@@ -52,7 +53,7 @@
     let data = null;
     try { data = await res.json(); } catch (e) { /* 忽略 */ }
     if (!res.ok) {
-      return { ok: false, error: (data && data.error) || ('HTTP ' + res.status) };
+      return { ok: false, error: (data && data.error) || ('HTTP ' + res.status), status: res.status };
     }
     return Object.assign({ ok: true }, data || {});
   }
@@ -96,6 +97,15 @@
       const r = await req('/records' + q, { method: 'GET' });
       if (!r.ok) return r;
       return { ok: true, records: Array.isArray(r.records) ? r.records : [] };
+    },
+
+    /* 相片憑證上傳（raw JPEG；opts.note 打字說明、opts.source 來源例如 manual-timer）*/
+    uploadProof: async function (blob, opts) {
+      opts = opts || {};
+      const headers = { 'Content-Type': 'image/jpeg' };
+      if (opts.note) headers['X-Proof-Note'] = encodeURIComponent(String(opts.note));
+      if (opts.source) headers['X-Proof-Source'] = String(opts.source);
+      return req('/proofs/upload', { method: 'POST', headers: headers, body: blob });
     },
 
     /* 通用 key-value 存取（白名單 key）*/

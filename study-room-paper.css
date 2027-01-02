@@ -121,6 +121,28 @@ main > .sync .sync__btn:disabled{opacity:.45;cursor:not-allowed}
   margin:14px 0 0;font-family:var(--mono);font-size:10px;letter-spacing:.04em;color:var(--ink-3);
 }
 
+/* 手動計時：可選細項輸入（最多 200 字） */
+#focus-timer .focus__detailbox{margin:10px auto 0;max-width:460px;text-align:left}
+#focus-timer .focus__detailhead{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:4px}
+#focus-timer .focus__detailcount{font-family:var(--mono);font-size:9px;letter-spacing:.04em;color:var(--ink-3)}
+#focus-timer .focus__detail{
+  display:block;width:100%;min-height:54px;resize:vertical;padding:8px 10px;
+  font-family:var(--sans);font-size:13px;line-height:1.6;color:var(--ink);
+  background:var(--paper);border:1px solid var(--ink);border-radius:2px;
+}
+#focus-timer .focus__detail::placeholder{color:var(--ink-3)}
+#focus-timer .focus__detail:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+
+/* 完成打卡後：可選相片憑證上載（來源 manual-timer） */
+#focus-timer .focus__proof{margin:14px auto 0;max-width:460px;padding-top:12px;border-top:1px dashed var(--line-2);text-align:center}
+#focus-timer .focus__proofhead{margin:0;font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.12em;color:var(--ink-2)}
+#focus-timer .focus__proofhint{margin:5px 0 10px;font-size:11.5px;line-height:1.65;color:var(--ink-2)}
+#focus-timer .focus__proofbtn{padding:8px 16px;font-size:12.5px;background:var(--paper);box-shadow:3px 3px 0 rgba(221,82,48,.55)}
+#focus-timer .focus__proofbtn:hover:not(:disabled){border-color:var(--coral);color:var(--coral)}
+#focus-timer .focus__proofstatus{margin:9px 0 0;min-height:1.2em;font-family:var(--mono);font-size:10px;line-height:1.6;letter-spacing:.02em;color:var(--ink-3)}
+#focus-timer .focus__proofstatus.is-ok{color:var(--olive)}
+#focus-timer .focus__proofstatus.is-err{color:var(--danger)}
+
 /* ── 02 任務欄：外觀（卡片、XP、懸賞槽）──────────────────────────── */
 #daily-tasks > .daily{margin:0}
 body[data-study-page="room"] #daily-tasks .daily__desc{
@@ -886,6 +908,10 @@ body[data-study-page="room"] .qb-pick__empty{
 #study-log .day-crec__note-k{color:var(--ink-3)}
 #study-log .day-crec__text{color:var(--ink);font-size:12.5px;line-height:1.8}
 #study-log .day-crec__more{color:var(--coral);font-size:11px;text-decoration-color:var(--coral)}
+#study-log .day-row .day-tag--timer{max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.5;text-align:left}
+/* 手動計時文字紀錄（source: manual-timer） */
+#study-log .day-crec--manual{border-left-color:var(--coral)}
+#study-log .day-crec--manual .day-crec__tag{color:var(--coral)}
 
 /* 每日列表 */
 #study-log .day-list{margin-top:18px}

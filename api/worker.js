@@ -11,6 +11,7 @@
  *  自訂任務（相片憑證 + AI 文字紀錄）：
  *    POST   /proofs/upload    raw JPEG body        → 存入 temp-proofs/（≤2MB）
  *           可選 header：X-Proof-Note（打字說明）、X-Proof-Study-Minutes（學習時間，分鐘）
+ *           X-Proof-Source（來源：custom 自訂任務／manual-timer 手動計時；預設 custom）
  *    GET    /proofs/pending                        → 未辨識相片清單
  *    GET    /proofs/image?key=temp-proofs/...      → 取相片 bytes
  *    POST   /proofs/recognize { proofKey, text, tags?, activity?, confidence?, model? }
@@ -49,6 +50,13 @@ const RECORD_PREFIX = 'records/';
 const MAX_PROOF_BYTES = 2 * 1024 * 1024;
 const MAX_PROOF_NOTE = 200; /* 可選打字說明（header X-Proof-Note，URL-encoded） */
 const MAX_PROOF_STUDY_MINUTES = 600; /* 可選學習時間（header X-Proof-Study-Minutes，1–600 分鐘） */
+
+/* 來源：custom（自訂任務，預設）／manual-timer（Study Room 手動計時相片憑證）
+   舊有相片冇呢個 metadata，一律當 custom。 */
+function parseProofSource(v) {
+  return String(v === null || v === undefined ? '' : v).trim().toLowerCase() === 'manual-timer'
+    ? 'manual-timer' : 'custom';
+}
 
 /* 學習時間：只接受 1–600 整數（字串或 number 都得）；唔合格當冇填，唔會令上傳失敗 */
 function parseStudyMinutes(v) {
@@ -147,6 +155,9 @@ async function handleProofUpload(request, env, cors) {
   /* 可選學習時間：header X-Proof-Study-Minutes 傳 1–600 分鐘整數；唔合格當冇填 */
   const studyMinutes = parseStudyMinutes(request.headers.get('X-Proof-Study-Minutes'));
 
+  /* 可選來源：header X-Proof-Source；只接受 manual-timer，其餘當 custom */
+  const source = parseProofSource(request.headers.get('X-Proof-Source'));
+
   const now = Date.now();
   const hk = hkParts(now);
   const proofId = 'p' + now.toString(36) + randomHex(3);
@@ -154,13 +165,14 @@ async function handleProofUpload(request, env, cors) {
   const meta = { proofId: proofId, uploadedAt: new Date(now).toISOString(), date: hk.date };
   if (note) meta.note = note;
   if (studyMinutes) meta.studyMinutes = String(studyMinutes);
+  if (source !== 'custom') meta.source = source;
   await env.STUDY_DATA.put(key, buf, {
     httpMetadata: { contentType: 'image/jpeg', cacheControl: 'no-store' },
     customMetadata: meta
   });
   return json({
     ok: true, id: proofId, key: key, date: hk.date, at: new Date(now).toISOString(), size: buf.byteLength,
-    note: note || null, studyMinutes: studyMinutes || null
+    note: note || null, studyMinutes: studyMinutes || null, source: source
   }, 201, cors);
 }
 
@@ -179,7 +191,8 @@ async function handleProofPending(env, cors, url) {
       uploadedAt: meta.uploadedAt || null,
       date: meta.date || null,
       note: meta.note || '',
-      studyMinutes: parseStudyMinutes(meta.studyMinutes) || 0
+      studyMinutes: parseStudyMinutes(meta.studyMinutes) || 0,
+      source: parseProofSource(meta.source)
     };
   });
   return json({ ok: true, count: items.length, total: objs.length, items: items }, 200, cors);
@@ -255,6 +268,7 @@ async function handleProofRecognize(request, env, cors) {
     activity: activity,
     confidence: confidence,
     model: model,
+    source: parseProofSource(meta.source),
     userNote: cleanText(meta.note, MAX_PROOF_NOTE) || null,
     studyMinutes: parseStudyMinutes(meta.studyMinutes) || null,
     proofKey: proofKey,
@@ -506,7 +520,7 @@ export default {
     const cors = {
       'Access-Control-Allow-Origin': allowOrigin,
       'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Token, X-Proof-Note, X-Proof-Study-Minutes',
+      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Agent-Token, X-Proof-Note, X-Proof-Study-Minutes, X-Proof-Source',
       'Access-Control-Max-Age': '86400',
       'Vary': 'Origin'
     };

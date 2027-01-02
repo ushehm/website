@@ -557,8 +557,11 @@
       pendingBody.appendChild(el('p', { class: 'ct-msg is-err', text: r.auth ? '登入已過期，請去 Study Room 重新登入。' : '載入待辨識清單失敗：' + r.error }));
       return;
     }
-    const items = Array.isArray(r.items) ? r.items : [];
-    const total = (typeof r.total === 'number') ? r.total : items.length;
+    /* 手動計時相片憑證（source: manual-timer）喺 Study Room 每日詳情另列，唔屬自訂任務清單 */
+    const allItems = Array.isArray(r.items) ? r.items : [];
+    const items = allItems.filter(function (it) { return !it || it.source !== 'manual-timer'; });
+    const hiddenManual = allItems.length - items.length;
+    const total = (typeof r.total === 'number') ? Math.max(0, r.total - hiddenManual) : items.length;
     pendingCountEl.textContent = total + ' 張';
     pendingBody.innerHTML = '';
     if (!items.length) {
@@ -665,7 +668,10 @@
       recordsBody.appendChild(el('p', { class: 'ct-msg is-err', text: r.auth ? '登入已過期，請去 Study Room 重新登入。' : '載入文字紀錄失敗：' + r.error }));
       return;
     }
-    const recs = Array.isArray(r.records) ? r.records : [];
+    /* 只顯示自訂任務紀錄；manual-timer（手動計時相片憑證）留返 Study Room 每日詳情顯示 */
+    const recs = (Array.isArray(r.records) ? r.records : []).filter(function (rec) {
+      return !rec || rec.source !== 'manual-timer';
+    });
     recordsMetaEl.textContent = recs.length ? ('最近 ' + recs.length + ' 條 · 相片已自動刪除') : '相片只作辨識用，已自動刪除';
     recordsBody.innerHTML = '';
     if (!recs.length) {

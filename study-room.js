@@ -133,6 +133,91 @@
     return h + ' 小時' + (m ? ' ' + m + ' 分' : '');
   }
 
+  /* ── 手動計時：可選細項 ＋ 可選相片憑證（source: manual-timer）──────────
+   *  細項最多 200 字，一節一個；完成打卡後可揀一張相上載（內容壓縮後 JPEG、
+   *  最長邊 ≤1600px、<2MB），Worker 存 temp-proofs/，AI 辨識完即刪（最多留 15 日）。
+   *  上載時唔會傳 X-Proof-Study-Minutes：時數已經由計時器計咗，避免重複加時。
+   * ──────────────────────────────────────────────────────────────────── */
+  const MANUAL_DETAIL_MAX = 200;
+  const PROOF_SOURCE_MANUAL = 'manual-timer';
+  const PROOF_MAX_UPLOAD = 2 * 1024 * 1024;
+  const PROOF_MAX_INPUT = 25 * 1024 * 1024;
+  const PROOF_MAX_SIDE = 1600;
+
+  function loadProofImgFallback(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
+      img.src = url;
+    });
+  }
+  async function decodeProofImage(file) {
+    if (typeof createImageBitmap === 'function') {
+      try { return await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { /* fallback */ }
+    }
+    try { return await loadProofImgFallback(file); } catch (e) { throw new Error('decode'); }
+  }
+  function proofCanvasBlob(canvas, quality) {
+    return new Promise(function (resolve) {
+      try { canvas.toBlob(function (b) { resolve(b); }, 'image/jpeg', quality); }
+      catch (e) { resolve(null); }
+    });
+  }
+  async function compressProofImage(file) {
+    if (!file) throw new Error('empty');
+    if (file.type && !/^image\//i.test(file.type)) throw new Error('type');
+    if (file.size > PROOF_MAX_INPUT) throw new Error('big');
+    const src = await decodeProofImage(file);
+    const sw = src.width || src.naturalWidth || 0;
+    const sh = src.height || src.naturalHeight || 0;
+    if (!sw || !sh) {
+      if (src && src.close) { try { src.close(); } catch (e) { /* ignore */ } }
+      throw new Error('decode');
+    }
+    const baseScale = Math.min(1, PROOF_MAX_SIDE / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * baseScale));
+    const h = Math.max(1, Math.round(sh * baseScale));
+    const attempts = [
+      { q: 0.72, s: 1 }, { q: 0.6, s: 1 }, { q: 0.5, s: 1 },
+      { q: 0.42, s: 0.85 }, { q: 0.36, s: 0.7 }
+    ];
+    let best = null;
+    try {
+      for (let i = 0; i < attempts.length; i++) {
+        const a = attempts[i];
+        const cw = Math.max(1, Math.round(w * a.s));
+        const ch = Math.max(1, Math.round(h * a.s));
+        const canvas = document.createElement('canvas');
+        canvas.width = cw;
+        canvas.height = ch;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('compress');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, cw, ch);
+        ctx.drawImage(src, 0, 0, cw, ch);
+        const blob = await proofCanvasBlob(canvas, a.q);
+        if (!blob) continue;
+        if (!best || blob.size < best.blob.size) best = { blob: blob, width: cw, height: ch, quality: a.q };
+        if (blob.size <= 600 * 1024) break;
+      }
+    } finally {
+      if (src && src.close) { try { src.close(); } catch (e) { /* ignore */ } }
+    }
+    if (!best || !best.blob || best.blob.size > PROOF_MAX_UPLOAD) throw new Error('compress');
+    return best;
+  }
+  function proofPhotoError(err) {
+    const m = err && err.message;
+    if (m === 'type') return '只接受相片檔案（JPG／PNG 等）。';
+    if (m === 'big') return '相片太大（上限 25MB），請揀細啲嘅相。';
+    if (m === 'decode') return '讀唔到呢張相（格式唔支援）。請試 JPG 或 PNG。';
+    if (m === 'compress') return '壓縮唔到相片（或者壓完仍然太大），請試另一張。';
+    if (m === 'empty') return '冇揀到相片。';
+    return '處理相片失敗，請再試。';
+  }
+
   /* ── 計時器 ─────────────────────────────────────────────────────────── */
   let accumulated = 0;   // 已暫停累計的毫秒
   let startedAt = 0;     // 目前这一段開始時間
@@ -144,6 +229,11 @@
   function renderTimer() {
     const box = document.getElementById('focus-timer');
     if (!box) return;
+
+    let lastSession = null;   /* 剛完成嘅一節（打卡後仍可改細項／上載相片，開始下一節先清）*/
+    let proofBusy = false;
+    let proofUploaded = false;
+    let detailDirty = false;
 
     const subjects = CFG.subjects || ['其他'];
     subject = subjects[0];
@@ -165,6 +255,33 @@
       el('span', { class: 'focus__label', text: '科目' }), select
     ]));
 
+    /* 可選細項（文字說明，最多 200 字；一節一個，留空照計時） */
+    const detailInput = el('textarea', {
+      class: 'focus__detail', id: 'focus-detail', rows: '2', maxlength: String(MANUAL_DETAIL_MAX),
+      placeholder: '例如：文言文第 3 課（可選，留空照計時）', 'aria-label': '細項（可選，最多 200 字）'
+    });
+    const detailCount = el('span', { class: 'focus__detailcount', 'aria-hidden': 'true', text: '0 / ' + MANUAL_DETAIL_MAX });
+    detailInput.addEventListener('input', function () {
+      detailCount.textContent = detailInput.value.length + ' / ' + MANUAL_DETAIL_MAX;
+      /* 打卡後仍然可以修改剛完成嗰節嘅細項（時間線 label 即時跟住變；失焦／上載／開始下一節時儲存）*/
+      if (lastSession && lastSession.rec && !running) {
+        const v = detailInput.value.trim().slice(0, MANUAL_DETAIL_MAX);
+        if (v !== lastSession.note) {
+          lastSession.note = v;
+          if (v) lastSession.rec.label = v; else delete lastSession.rec.label;
+          detailDirty = true;
+        }
+      }
+    });
+    detailInput.addEventListener('change', commitFinishedDetail);
+    wrap.appendChild(el('div', { class: 'focus__detailbox' }, [
+      el('div', { class: 'focus__detailhead' }, [
+        el('label', { class: 'focus__label', for: 'focus-detail', text: '細項（可選）' }),
+        detailCount
+      ]),
+      detailInput
+    ]));
+
     /* 時間顯示 */
     const clock = el('div', { class: 'focus__clock', role: 'timer', 'aria-live': 'off', text: '00:00' });
     wrap.appendChild(clock);
@@ -178,10 +295,115 @@
     wrap.appendChild(el('div', { class: 'focus__actions' }, [startBtn, pauseBtn, finishBtn, resetBtn]));
     wrap.appendChild(status);
 
+    /* 完成打卡後才出現：可選上載一張相片憑證（來源標明「手動計時」） */
+    const proofFile = el('input', {
+      type: 'file', accept: 'image/*', class: 'focus__prooffile', tabindex: '-1', 'aria-hidden': 'true'
+    });
+    proofFile.hidden = true;
+    const proofBtn = el('button', { type: 'button', class: 'focus__btn focus__proofbtn', text: '📷 加相片憑證' });
+    const proofStatus = el('p', { class: 'focus__proofstatus', role: 'status', 'aria-live': 'polite' });
+    const proofBox = el('div', { class: 'focus__proof', hidden: true }, [
+      el('p', { class: 'focus__proofhead', text: '📷 相片憑證（可選）' }),
+      el('p', { class: 'focus__proofhint', text: '完成打卡後可加一張相片，AI 會寫成「手動計時」文字紀錄；相片辨識後即刪，未辨識最多留 15 日。' }),
+      proofBtn,
+      proofFile,
+      proofStatus
+    ]);
+    wrap.appendChild(proofBox);
+
     /* card 未進文件，用 wrap.querySelector */
     const clockEl = wrap.querySelector('.focus__clock');
     const statusEl = wrap.querySelector('.focus__status');
     box.appendChild(wrap);
+
+    function resetProofUi() {
+      proofUploaded = false;
+      proofBusy = false;
+      proofBtn.disabled = false;
+      proofBtn.textContent = '📷 加相片憑證';
+      proofStatus.textContent = '';
+      proofStatus.className = 'focus__proofstatus';
+      proofFile.value = '';
+      proofBox.hidden = true;
+    }
+    function setProofStatus(kind, text) {
+      proofStatus.className = 'focus__proofstatus' + (kind ? ' is-' + kind : '');
+      proofStatus.textContent = text || '';
+    }
+    function openProofForSession(session) {
+      lastSession = session;
+      detailDirty = false;
+      resetProofUi();
+      proofBox.hidden = false;
+      if (!SYNC || typeof SYNC.uploadProof !== 'function') {
+        proofBtn.disabled = true;
+        setProofStatus('err', '同步模組未載入，暫時未能上載相片。');
+      } else if (typeof SYNC.isLoggedIn !== 'function' || !SYNC.isLoggedIn()) {
+        setProofStatus('', '上載相片前請先喺上方登入同步。');
+      }
+    }
+    function commitFinishedDetail() {
+      if (!detailDirty || !lastSession || !lastSession.log) return;
+      detailDirty = false;
+      const log = lastSession.log;
+      renderLog(log);
+      saveLog(log);
+    }
+    function clearDetailAfterSession() {
+      detailInput.value = '';
+      detailCount.textContent = '0 / ' + MANUAL_DETAIL_MAX;
+    }
+    async function handleProofFile(file) {
+      if (!file || !lastSession || proofBusy || proofUploaded) return;
+      commitFinishedDetail();
+      if (!SYNC || typeof SYNC.uploadProof !== 'function' || typeof SYNC.isLoggedIn !== 'function' || !SYNC.isLoggedIn()) {
+        setProofStatus('err', '請先喺上方登入同步，先可以上載相片憑證。');
+        return;
+      }
+      proofBusy = true;
+      proofBtn.disabled = true;
+      setProofStatus('loading', '處理緊相片…');
+      try {
+        const comp = await compressProofImage(file);
+        setProofStatus('loading', '上傳緊相片憑證…（' + Math.max(1, Math.round(comp.blob.size / 1024)) + ' KB）');
+        const r = await SYNC.uploadProof(comp.blob, { note: lastSession.note || '', source: PROOF_SOURCE_MANUAL });
+        if (!r || !r.ok) {
+          const st = r && r.status;
+          let msg = (r && r.error) || '未知錯誤';
+          if (st === 401) msg = '登入已過期，請重新登入同步。';
+          else if (st === 413) msg = '相片太大（伺服器上限 2MB）。';
+          else if (st === 415) msg = '伺服器只接受 JPEG 相片。';
+          else if (!st) msg = '連唔到雲端，請檢查網絡後再試。';
+          else msg = '上傳失敗：' + msg;
+          throw new Error(msg);
+        }
+        proofUploaded = true;
+        proofBtn.textContent = '✓ 已上載相片';
+        setProofStatus('ok', '已上載相片憑證！AI 會自動辨識，相片辨識後即刪。');
+      } catch (err) {
+        const known = /^(type|big|decode|compress|empty)$/.test(err && err.message);
+        setProofStatus('err', known ? proofPhotoError(err) : ('上傳失敗：' + ((err && err.message) || '未知錯誤')));
+        proofBtn.disabled = false;
+        proofBtn.textContent = '📷 再試一次';
+      } finally {
+        proofBusy = false;
+        proofFile.value = '';
+      }
+    }
+    proofBtn.addEventListener('click', function () {
+      if (!lastSession || proofBusy || proofUploaded) return;
+      commitFinishedDetail();
+      if (!SYNC || typeof SYNC.uploadProof !== 'function' || typeof SYNC.isLoggedIn !== 'function' || !SYNC.isLoggedIn()) {
+        setProofStatus('err', '請先喺上方登入同步，先可以上載相片憑證。');
+        return;
+      }
+      proofFile.value = '';
+      proofFile.click();
+    });
+    proofFile.addEventListener('change', function () {
+      const f = proofFile.files && proofFile.files[0];
+      if (f) handleProofFile(f);
+    });
 
     function paint() {
       clockEl.textContent = fmtDuration(elapsed());
@@ -193,10 +415,18 @@
       select.disabled = running || elapsed() >= 1000;
     }
 
-    function tick() { clockEl.textContent = fmtDuration(elapsed()); }
+    function tick() { clockEl.textContent = fmtDuration(elapsed()); finishBtn.disabled = elapsed() < 1000; }
 
     startBtn.addEventListener('click', function () {
       if (running) return;
+      if (lastSession) {
+        /* 上一節已打卡：先儲存細項修改，再清空細項欄（唔會帶到新一節）*/
+        commitFinishedDetail();
+        lastSession = null;
+        detailDirty = false;
+        clearDetailAfterSession();
+      }
+      resetProofUi();
       running = true;
       startedAt = Date.now();
       statusEl.textContent = '計時中 — ' + subject + '。全力以赴。';
@@ -217,14 +447,20 @@
       if (running) { accumulated += Date.now() - startedAt; running = false; clearInterval(ticker); }
       const ms = accumulated;
       if (ms < 1000) return;
+      const finishedAt = Date.now();
+      const detail = (detailInput.value || '').trim().slice(0, MANUAL_DETAIL_MAX);
+      const rec = { ts: finishedAt, subject: subject, ms: ms };
+      if (detail) rec.label = detail;   /* 細項（可選；每日詳情時間線顯示「手動計時 · 細項」）*/
       const log = currentLog().slice();
-      log.push({ ts: Date.now(), subject: subject, ms: ms });
+      log.push(rec);
       accumulated = 0;
       startedAt = 0;
       selectedDay = ymd(hkParts()); /* 打完卡跳返今日詳情 */
       renderLog(log); /* 即用新資料更新畫面 */
       statusEl.textContent = '打卡成功 — ' + subject + ' ' + fmtMinutes(ms) + '。';
       paint();
+      /* 打卡後細項欄留住（可再改），開始下一節先用 clearDetailAfterSession() 清空 */
+      openProofForSession({ note: detail, rec: rec, log: log, subject: subject, ms: ms, ts: finishedAt });
       const r = await saveLog(log);
       if (!r.ok) statusEl.textContent = '打卡已記錄，但上傳失敗：' + r.error;
     });
@@ -483,33 +719,37 @@
     });
   }
   function refreshCustom(day) {
-    const sec = document.querySelector('[data-day-custom]');
-    if (!sec || sec.getAttribute('data-day') !== day) return;
-    paintCustomInto(sec, day);
+    [['[data-day-custom]', 'custom'], ['[data-day-manual]', 'manual']].forEach(function (pair) {
+      const sec = document.querySelector(pair[0]);
+      if (!sec || sec.getAttribute('data-day') !== day) return;
+      paintRecordsInto(sec, day, pair[1]);
+    });
   }
-  function paintCustomInto(sec, day) {
+  function isManualRecord(rec) { return !!(rec && rec.source === 'manual-timer'); }
+  function paintRecordsInto(sec, day, kind) {
+    const isManual = kind === 'manual';
     sec.innerHTML = '';
     const st = customState(day);
-    const meta = st.state === 'ok'
-      ? ('AI 辨識 · ' + ((st.records && st.records.length) || 0) + ' 條')
-      : '';
+    const all = st.state === 'ok' && Array.isArray(st.records) ? st.records : [];
+    const recs = all.filter(function (rec) { return isManual ? isManualRecord(rec) : !isManualRecord(rec); });
+    const meta = st.state === 'ok' ? ('AI 辨識 · ' + recs.length + ' 條') : '';
     sec.appendChild(el('h4', { class: 'day-sec__title' }, [
-      el('span', { text: '📷 自訂任務文字紀錄' }),
+      el('span', { text: isManual ? '⏱ 手動計時文字紀錄' : '📷 自訂任務文字紀錄' }),
       el('span', { class: 'day-sec__meta', text: meta })
     ]));
     if (st.state === 'guest') {
-      sec.appendChild(el('p', { class: 'day-empty', text: '登入同步後，可以喺呢度睇每日嘅自訂任務文字紀錄。' }));
+      sec.appendChild(el('p', { class: 'day-empty', text: isManual ? '登入同步後，可以喺呢度睇每日嘅手動計時文字紀錄。' : '登入同步後，可以喺呢度睇每日嘅自訂任務文字紀錄。' }));
       return;
     }
     if (st.state === 'loading') {
-      sec.appendChild(el('p', { class: 'day-empty', text: '載入自訂任務紀錄中…' }));
+      sec.appendChild(el('p', { class: 'day-empty', text: isManual ? '載入手動計時紀錄中…' : '載入自訂任務紀錄中…' }));
       return;
     }
     if (st.state === 'err') {
       const retry = el('button', { type: 'button', class: 'day-retry', text: '重試' });
       retry.addEventListener('click', function () {
         invalidateCustom(day);
-        paintCustomInto(sec, day);
+        paintRecordsInto(sec, day, kind);
         ensureCustom(day);
       });
       sec.appendChild(el('div', { class: 'day-err' }, [
@@ -518,9 +758,8 @@
       ]));
       return;
     }
-    const recs = st.records || [];
     if (!recs.length) {
-      sec.appendChild(el('p', { class: 'day-empty', text: '當日未有自訂任務文字紀錄。' }));
+      sec.appendChild(el('p', { class: 'day-empty', text: isManual ? '當日未有手動計時文字紀錄。' : '當日未有自訂任務文字紀錄。' }));
       return;
     }
     const ul = el('ul', { class: 'day-crecs' });
@@ -532,9 +771,12 @@
         if (isFinite(ts)) t = hkTime(ts);
       }
       if (!t && rec.time) t = String(rec.time).slice(0, 5);
+      const tagText = isManual
+        ? ('⏱ 手動計時' + (rec.activity ? ' · ' + rec.activity : ''))
+        : (rec.activity ? ('📷 ' + rec.activity) : '📷 自訂任務');
       const head = el('div', { class: 'day-crec__head' }, [
         el('span', { class: 'day-crec__time', text: t || '—' }),
-        el('span', { class: 'day-crec__tag', text: rec.activity ? ('📷 ' + rec.activity) : '📷 自訂任務' }),
+        el('span', { class: 'day-crec__tag', text: tagText }),
         (Number(rec.studyMinutes) > 0)
           ? el('span', { class: 'day-chip', text: '⏱ ' + Number(rec.studyMinutes) + ' 分鐘' })
           : null
@@ -542,10 +784,10 @@
       (Array.isArray(rec.tags) ? rec.tags : []).slice(0, 6).forEach(function (tag) {
         if (typeof tag === 'string' && tag) head.appendChild(el('span', { class: 'day-chip', text: '#' + tag }));
       });
-      const li = el('li', { class: 'day-crec' }, [head]);
+      const li = el('li', { class: 'day-crec' + (isManual ? ' day-crec--manual' : '') }, [head]);
       if (rec.userNote) {
         li.appendChild(el('p', { class: 'day-crec__note' }, [
-          el('span', { class: 'day-crec__note-k', text: '你嘅說明：' }),
+          el('span', { class: 'day-crec__note-k', text: isManual ? '你嘅細項：' : '你嘅說明：' }),
           String(rec.userNote)
         ]));
       }
@@ -787,7 +1029,7 @@
         const tagCls = isTask ? 'day-tag--task' : (isCustom ? 'day-tag--custom' : 'day-tag--timer');
         const tagTxt = isTask
           ? ('任務' + (label ? ' · ' + label : ''))
-          : (isCustom ? ('自訂任務' + (label ? ' · ' + label : '')) : '手動計時');
+          : (isCustom ? ('自訂任務' + (label ? ' · ' + label : '')) : ('手動計時' + (label ? ' · ' + label : '')));
         rows.appendChild(el('li', { class: 'day-row' + (isTask ? ' is-task' : '') + (isCustom ? ' is-custom' : '') }, [
           el('span', { class: 'day-row__time', text: timeTxt }),
           el('span', { class: 'day-row__main' }, [
@@ -838,10 +1080,18 @@
     /* 3. 自訂任務文字紀錄 */
     const sec3 = el('section', {
       class: 'day-sec day-sec--custom', 'aria-label': '自訂任務文字紀錄',
-      dataset: { dayCustom: '1', day: day }
+      dataset: { dayCustom: '1', day: day, dayKind: 'custom' }
     });
-    paintCustomInto(sec3, day);
+    paintRecordsInto(sec3, day, 'custom');
     wrap.appendChild(sec3);
+
+    /* 4. 手動計時文字紀錄（手動計時完成後上載相片憑證，source: manual-timer）*/
+    const sec4 = el('section', {
+      class: 'day-sec day-sec--manual', 'aria-label': '手動計時文字紀錄',
+      dataset: { dayManual: '1', day: day, dayKind: 'manual' }
+    });
+    paintRecordsInto(sec4, day, 'manual');
+    wrap.appendChild(sec4);
 
     return wrap;
   }
