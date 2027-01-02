@@ -70,6 +70,7 @@ async function main() {
         uploadedAt: it.uploadedAt || it.uploaded || null,
         note: typeof it.note === 'string' ? it.note : '',
         studyMinutes: Number(it.studyMinutes) || 0,
+        source: it.source || 'custom',
         file: `.work/inbox/${file}`, absPath: abs
       };
       items.push(entry);

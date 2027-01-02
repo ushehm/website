@@ -1,29 +1,33 @@
 <!DOCTYPE html>
 <!--
-  timetable.html — 時間表（暖紙版面）
+  timetable.html — 時間表（暖紙版面；登入後可見）
   ---------------------------------------------------------------------------
-  由 study.html masthead 右邊「時間表 ↗」入嚟。
-  版面：masthead（左邊「← 回到溫習」＋右邊「時間表」＋手機選單）→ hero（issue 細線、標題、按鈕）
-        → 01 時間表全圖（墨線紙框＋原圖／下載掣）→ 同一套 footer__inner。
-  圖片放 images/timetable.webp（原始檔放 user provide image，已複製入 repo）。
-  唔使 study-core.js：頁面內容係靜態，只有手機選單一小段 inline script。
+  由 study.html masthead 右邊「時間表 ↗」入嚟；整頁需要 Study Room 同步登入。
+  版面：masthead（左邊「← 回到溫習」＋右邊「時間表」＋手機選單）→
+        loading → 登入閘（未登入）或 app（概覽／課表＋影相改日程）；
+        頁尾 footer__inner。
+  資料：sync-client.js（StudySync token）＋ /store?key=study/timetable.json；
+        本地預覽（localhost／127.0.0.1）用 localStorage 示範資料，方便未上載前睇 sample。
+  影相改日程：沿用 /proofs/upload（source: timetable）→ AI 辨識 → 確認清單 → 寫入；
+        同自訂任務一樣，辨識完即刪相；未辨識最多留 15 日。
+  JS：timetable-data.js（初始校曆＋舊時間表整理）、timetable.js（畫面同邏輯）。
 -->
-<html lang="zh-Hant">
+<html lang="zh-Hant" class="tt-booting">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>時間表 — ciallo</title>
-  <meta name="description" content="上課時間表：第 1 至第 6 日，上午 8:00 至下午 3:45。">
+  <meta name="description" content="個人時間表：Day 1–6 課堂、校曆、考試倒數與空檔；影相俾 AI 辨識，確認後更新日程。">
   <meta name="author" content="ciallo">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#F3EDE1">
+  <meta name="robots" content="noindex, nofollow">
   <link rel="canonical" href="https://website.ciall0.workers.dev/timetable">
 
   <link rel="icon" href="images/favicon.ico" sizes="any">
   <link rel="icon" href="images/favicon.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
-  <!-- 字體：非阻塞載入（同 study.html 一致） -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Manrope:wght@400;500;600;700;800&family=Noto+Serif+TC:wght@500;600;700;800;900&family=Noto+Sans+TC:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" media="print" onload="this.media='all'">
@@ -31,7 +35,7 @@
 
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="study-paper.css">
-  <link rel="stylesheet" href="zone-paper.css">
+  <link rel="stylesheet" href="timetable-paper.css">
 </head>
 <body>
 
@@ -64,80 +68,119 @@
     </div>
   </header>
 
-  <main class="wrap" id="top">
+  <main class="wrap tt-wrap" id="top">
 
-    <!-- ── HERO：全寬 issue 細線＋標題／描述／按鈕 ── -->
-    <header class="zhead" id="banner">
-      <div class="zhead__copy">
+    <div id="tt-boot" class="tt-boot" role="status">
+      <span class="tt-boot__dot" aria-hidden="true"></span>正在載入時間表…
+    </div>
+
+    <!-- ── 登入閘：整頁需要 Study Room 同步登入 ── -->
+    <section id="tt-gate" class="tt-gate" aria-labelledby="tt-gate-title" hidden>
+      <div class="tt-gate__card">
         <div class="issue-line">
           <span>Timetable — 時間表</span>
-          <span>Day 1 – Day 6</span>
-          <span>08:00 – 15:45</span>
+          <span>Private · 只限本人</span>
+          <span>登入後可見</span>
         </div>
-        <p class="zhead__kicker">Timetable</p>
-        <h1 class="zhead__title">時間表</h1>
-        <p class="zhead__desc">第 1 至第 6 日，上午 8:00 至下午 3:45。點圖片可以看原圖。</p>
-        <div class="zhead__actions">
-          <a class="btn-ink" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">查看原圖 <svg class="ico"><use href="#i-arrow"/></svg></a>
-          <a class="link-underline" href="images/timetable.webp" download="timetable.webp">下載圖片</a>
-        </div>
+        <p class="tt-gate__kicker">Members only</p>
+        <h1 class="tt-gate__title" id="tt-gate-title">時間表</h1>
+        <p class="tt-gate__desc">呢一頁只限本人。輸入 Study Room 同步密碼登入，先可以睇課表、校曆同影相改日程。</p>
+        <form id="tt-login-form" class="tt-gate__form" novalidate>
+          <label class="tt-field">
+            <span class="tt-field__label">同步密碼</span>
+            <input class="tt-input" id="tt-login-pwd" type="password" autocomplete="current-password" placeholder="輸入同步密碼" required>
+          </label>
+          <button class="btn-ink tt-gate__submit" id="tt-login-btn" type="submit">登入時間表</button>
+        </form>
+        <p class="tt-gate__status" id="tt-login-status" role="alert" hidden></p>
+        <p class="tt-gate__hint">登入狀態同 Study Room 同步（約 30 日內免再登入）。<a class="link-underline" href="study-room.html">去 Study Room</a></p>
       </div>
-    </header>
-
-    <!-- ── 01 時間表全圖 ── -->
-    <section class="section" id="sec-timetable">
-      <div class="sec-head">
-        <div class="sec-num">01</div>
-        <div class="sec-titles">
-          <span class="sec-label">Timetable / 上課時間表</span>
-          <h2>時間表全圖</h2>
-          <p class="sec-desc">列出每節的科目、老師和房間；點圖片可以直接開原圖，手機上可以雙指放大。</p>
-        </div>
-        <div class="sec-right"><span class="sec-note">1179 × 1761</span></div>
-      </div>
-
-      <figure class="tt">
-        <!-- 點圖片直接開原圖，手機上可以雙指放大看清楚 -->
-        <a class="tt__link" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">
-          <img class="tt__img"
-               src="images/timetable.webp"
-               alt="上課時間表：第 1 至第 6 日，由上午 8:00 至下午 3:45，列出每節的科目、老師和房間"
-               width="1179" height="1761"
-               loading="eager" decoding="async">
-        </a>
-        <figcaption class="tt__cap">
-          <span class="tt__hint">手機上看不清楚的話，按「查看原圖」再雙指放大。</span>
-          <span class="tt__btns">
-            <a class="btn-ink" href="images/timetable.webp" target="_blank" rel="noopener noreferrer">查看原圖 <svg class="ico"><use href="#i-arrow"/></svg></a>
-            <a class="link-underline" href="images/timetable.webp" download="timetable.webp">下載圖片</a>
-          </span>
-        </figcaption>
-      </figure>
     </section>
 
+    <!-- ── APP ── -->
+    <div id="tt-app" hidden>
+
+      <header class="tt-head">
+        <div class="issue-line">
+          <span>Timetable — 時間表</span>
+          <span id="tt-issue-mid">S6-6C · Day 1–6</span>
+          <span id="tt-issue-date">—</span>
+        </div>
+        <div class="tt-head__main">
+          <div class="tt-head__copy">
+            <p class="tt-head__kicker">Timetable — 溫習手帖</p>
+            <h1 class="tt-head__title">時間表</h1>
+            <p class="tt-head__desc">Day 1–6 循環課堂＋校曆；影相俾 AI 整理，確認後先寫入你嘅時間表。</p>
+          </div>
+          <div class="tt-head__actions">
+            <button id="tt-upload-btn" class="btn-ink" type="button">📷 影相改日程</button>
+            <button id="tt-add-btn" class="tt-btn" type="button">＋ 新增</button>
+          </div>
+        </div>
+      </header>
+
+      <div class="tt-bar">
+        <div class="tt-tabs" role="tablist" aria-label="時間表分頁">
+          <button class="tt-tab is-active" id="tt-tab-overview" role="tab" aria-selected="true" aria-controls="tt-panel-overview" data-tab="overview" type="button">概覽</button>
+          <button class="tt-tab" id="tt-tab-week" role="tab" aria-selected="false" aria-controls="tt-panel-week" data-tab="week" type="button">課表</button>
+        </div>
+        <div class="tt-bar__right">
+          <span class="tt-sync" id="tt-sync" aria-live="polite"></span>
+          <button class="tt-linkbtn" id="tt-logout" type="button">登出</button>
+        </div>
+      </div>
+
+      <div id="tt-pending" class="tt-notice" hidden></div>
+      <div id="tt-proposal-banner" class="tt-notice tt-notice--ai" hidden></div>
+
+      <section id="tt-panel-overview" role="tabpanel" aria-labelledby="tt-tab-overview"></section>
+      <section id="tt-panel-week" role="tabpanel" aria-labelledby="tt-tab-week" hidden></section>
+    </div>
+
+    <noscript>
+      <p class="noscript-note">這個頁面需要 JavaScript 才能使用時間表、影相改日程同登入功能。請開啟 JavaScript 後重新整理。</p>
+    </noscript>
   </main>
 
-  <!-- 頁尾：同 study.html 同一套 footer__inner -->
-  <footer class="footer">
+  <footer class="footer tt-footer" id="tt-footer" hidden>
     <div class="footer__inner">
       <div class="footer__brand">
         <b>ciallo</b>
         <span>Playlog<br>遊戲手帖</span>
       </div>
       <div class="footer__note">
-        <p>時間表僅供個人參考，如有調動以學校公布為準。</p>
-        <p>手機上看不清楚的話，按「查看原圖」再雙指放大。</p>
+        <p>時間表只限本人登入後查看；AI 辨識結果要經你確認先會寫入。如有調動以學校公布為準。</p>
+        <p>相片只作辨識用，辨識完即刪；未辨識最多保留 15 日。</p>
       </div>
       <div class="footer__meta">
-        <span>© 2026 ciallo</span>
+        <span>© 2027 ciallo</span>
         <a class="footer__link" href="index.html">回到主頁 ↗</a>
         <a class="footer__link" href="study.html">回到溫習</a>
       </div>
     </div>
   </footer>
 
-  <!-- 手機選單開關（同 study-core.js initHubUi 一樣嘅行為，慳返成個 study-core.js） -->
+  <!-- 彈窗／提示（由 timetable.js 填內容） -->
+  <div id="tt-modal" class="tt-modal" hidden>
+    <div class="tt-modal__backdrop" data-close="1"></div>
+    <div class="tt-modal__box" role="dialog" aria-modal="true" aria-labelledby="tt-modal-title" tabindex="-1">
+      <div class="tt-modal__head">
+        <h2 class="tt-modal__title" id="tt-modal-title"></h2>
+        <button class="tt-modal__close" id="tt-modal-close" type="button" aria-label="關閉">✕</button>
+      </div>
+      <div class="tt-modal__body" id="tt-modal-body"></div>
+    </div>
+  </div>
+  <div id="tt-toast" class="tt-toast" role="status" aria-live="polite" hidden></div>
+
   <script>
+    window.SITE_DATA = { studyRoom: { syncApiUrl: 'https://study-room-sync.ciall0.workers.dev' } };
+  </script>
+  <script src="sync-client.js"></script>
+  <script src="timetable-data.js"></script>
+  <script src="timetable.js"></script>
+  <script>
+    /* 手機選單開關（同 study-core.js initHubUi 一樣嘅行為） */
     (function () {
       var btn = document.getElementById('menu-btn');
       var menu = document.getElementById('mobile-menu');
@@ -146,16 +189,11 @@
         menu.hidden = !open;
         btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       }
-      btn.addEventListener('click', function (ev) {
-        ev.stopPropagation();
-        set(menu.hidden);
-      });
+      btn.addEventListener('click', function (ev) { ev.stopPropagation(); set(menu.hidden); });
       document.addEventListener('click', function (ev) {
         if (!menu.hidden && !menu.contains(ev.target) && !btn.contains(ev.target)) set(false);
       });
-      document.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Escape') set(false);
-      });
+      document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape') set(false); });
     })();
   </script>
 </body>

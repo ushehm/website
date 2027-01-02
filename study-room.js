@@ -726,12 +726,13 @@
     });
   }
   function isManualRecord(rec) { return !!(rec && rec.source === 'manual-timer'); }
+  function isTimetableRecord(rec) { return !!(rec && rec.source === 'timetable'); }
   function paintRecordsInto(sec, day, kind) {
     const isManual = kind === 'manual';
     sec.innerHTML = '';
     const st = customState(day);
     const all = st.state === 'ok' && Array.isArray(st.records) ? st.records : [];
-    const recs = all.filter(function (rec) { return isManual ? isManualRecord(rec) : !isManualRecord(rec); });
+    const recs = all.filter(function (rec) { return isManual ? isManualRecord(rec) : (!isManualRecord(rec) && !isTimetableRecord(rec)); });
     const meta = st.state === 'ok' ? ('AI 辨識 · ' + recs.length + ' 條') : '';
     sec.appendChild(el('h4', { class: 'day-sec__title' }, [
       el('span', { text: isManual ? '⏱ 手動計時文字紀錄' : '📷 自訂任務文字紀錄' }),

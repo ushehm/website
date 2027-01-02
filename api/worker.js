@@ -6,16 +6,17 @@
  *    GET  /data   Authorization: Bearer <token>  → 回傳 { logs: [...] }
  *    PUT  /data   Authorization: Bearer <token>, body { logs: [...] }
  *                                     → 寫入 R2
- *    GET/PUT /store?key=<白名單 key>   → 英文進度等
+ *    GET/PUT /store?key=<白名單 key>   → 英文進度、任務 store、時間表 timetable.json 等
  *    GET  /media/<album>/<file>        → 公開音樂／歌詞（支援 Range）
- *  自訂任務（相片憑證 + AI 文字紀錄）：
+ *  自訂任務（相片憑證 + AI 文字紀錄）＋ 時間表（影相改日程）：
  *    POST   /proofs/upload    raw JPEG body        → 存入 temp-proofs/（≤2MB）
  *           可選 header：X-Proof-Note（打字說明）、X-Proof-Study-Minutes（學習時間，分鐘）
- *           X-Proof-Source（來源：custom 自訂任務／manual-timer 手動計時；預設 custom）
+ *           X-Proof-Source（來源：custom 自訂任務／manual-timer 手動計時／timetable 時間表；預設 custom）
  *    GET    /proofs/pending                        → 未辨識相片清單
  *    GET    /proofs/image?key=temp-proofs/...      → 取相片 bytes
- *    POST   /proofs/recognize { proofKey, text, tags?, activity?, confidence?, model? }
+ *    POST   /proofs/recognize { proofKey, text, tags?, activity?, confidence?, model?, proposal? }
  *                                     → 寫 records/ 永久文字 + 即刻刪除相片
+ *                                     proposal 只限 source=timetable（建議改動 JSON，≤120KB）
  *    GET    /records?limit=&date=                  → 文字紀錄（新至舊）
  *    DELETE /records?id=<recordId>                 → 刪除一條紀錄
  *    認證：X-Agent-Token（掃描 Agent）或 Bearer token（已登入網頁）
@@ -52,10 +53,11 @@ const MAX_PROOF_NOTE = 200; /* 可選打字說明（header X-Proof-Note，URL-en
 const MAX_PROOF_STUDY_MINUTES = 600; /* 可選學習時間（header X-Proof-Study-Minutes，1–600 分鐘） */
 
 /* 來源：custom（自訂任務，預設）／manual-timer（Study Room 手動計時相片憑證）
-   舊有相片冇呢個 metadata，一律當 custom。 */
+   ／timetable（時間表：影相改日程）。舊有相片冇呢個 metadata，一律當 custom。 */
 function parseProofSource(v) {
-  return String(v === null || v === undefined ? '' : v).trim().toLowerCase() === 'manual-timer'
-    ? 'manual-timer' : 'custom';
+  const s = String(v === null || v === undefined ? '' : v).trim().toLowerCase();
+  if (s === 'manual-timer' || s === 'timetable') return s;
+  return 'custom';
 }
 
 /* 學習時間：只接受 1–600 整數（字串或 number 都得）；唔合格當冇填，唔會令上傳失敗 */
@@ -258,6 +260,16 @@ async function handleProofRecognize(request, env, cors) {
   const hk = hkParts(now);
   const recKey = RECORD_PREFIX + hk.date.replace(/-/g, '/') + '/' + hk.hm + '-' + proofId + '.json';
   const meta = head.customMetadata || {};
+  const source = parseProofSource(meta.source);
+  /* 時間表建議改動：只限 source=timetable；object JSON，最多 120KB，太大／壞咗當冇 */
+  let proposal = null;
+  if (source === 'timetable' && body.proposal && typeof body.proposal === 'object' && !Array.isArray(body.proposal)) {
+    let raw = '';
+    try { raw = JSON.stringify(body.proposal); } catch (e) { raw = ''; }
+    if (raw && raw.length <= 120000) {
+      try { proposal = JSON.parse(raw); } catch (e) { proposal = null; }
+    }
+  }
   const record = {
     id: proofId,
     at: new Date(now).toISOString(),
@@ -268,7 +280,7 @@ async function handleProofRecognize(request, env, cors) {
     activity: activity,
     confidence: confidence,
     model: model,
-    source: parseProofSource(meta.source),
+    source: source,
     userNote: cleanText(meta.note, MAX_PROOF_NOTE) || null,
     studyMinutes: parseStudyMinutes(meta.studyMinutes) || null,
     proofKey: proofKey,
@@ -279,6 +291,7 @@ async function handleProofRecognize(request, env, cors) {
     },
     imageDeletedAt: null
   };
+  if (proposal) record.proposal = proposal;
 
   await env.STUDY_DATA.put(recKey, JSON.stringify(record), {
     httpMetadata: { contentType: 'application/json; charset=utf-8' }
@@ -612,8 +625,8 @@ export default {
       return json({ ok: true, count: body.logs.length }, 200, cors);
     }
 
-    /* 通用 /store：只允許白名單 key（比英文專區存進度）*/
-    const ALLOWED_KEYS = ['english/progress.json', 'study/tasks.json'];
+    /* 通用 /store：只允許白名單 key（比英文專區存進度、任務 store、時間表）*/
+    const ALLOWED_KEYS = ['english/progress.json', 'study/tasks.json', 'study/timetable.json'];
     if (url.pathname === '/store') {
       const key = url.searchParams.get('key') || '';
       if (ALLOWED_KEYS.indexOf(key) === -1) {
@@ -630,7 +643,7 @@ export default {
         let body;
         try { body = await request.json(); } catch (e) { return json({ error: 'Bad request' }, 400, cors); }
         const text = JSON.stringify(body);
-        const maxLen = key === 'study/tasks.json' ? 5000000 : 1000000;
+        const maxLen = key === 'study/tasks.json' ? 5000000 : (key === 'study/timetable.json' ? 2000000 : 1000000);
         if (text.length > maxLen) return json({ error: 'Too large' }, 413, cors);
         await env.STUDY_DATA.put(key, text, { httpMetadata: { contentType: 'application/json' } });
         return json({ ok: true }, 200, cors);

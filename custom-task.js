@@ -557,11 +557,11 @@
       pendingBody.appendChild(el('p', { class: 'ct-msg is-err', text: r.auth ? '登入已過期，請去 Study Room 重新登入。' : '載入待辨識清單失敗：' + r.error }));
       return;
     }
-    /* 手動計時相片憑證（source: manual-timer）喺 Study Room 每日詳情另列，唔屬自訂任務清單 */
+    /* 手動計時相片憑證（manual-timer）同時間表相片（timetable）各有自己頁面，唔屬自訂任務清單 */
     const allItems = Array.isArray(r.items) ? r.items : [];
-    const items = allItems.filter(function (it) { return !it || it.source !== 'manual-timer'; });
-    const hiddenManual = allItems.length - items.length;
-    const total = (typeof r.total === 'number') ? Math.max(0, r.total - hiddenManual) : items.length;
+    const items = allItems.filter(function (it) { return !it || (it.source !== 'manual-timer' && it.source !== 'timetable'); });
+    const hiddenCount = allItems.length - items.length;
+    const total = (typeof r.total === 'number') ? Math.max(0, r.total - hiddenCount) : items.length;
     pendingCountEl.textContent = total + ' 張';
     pendingBody.innerHTML = '';
     if (!items.length) {
@@ -668,9 +668,9 @@
       recordsBody.appendChild(el('p', { class: 'ct-msg is-err', text: r.auth ? '登入已過期，請去 Study Room 重新登入。' : '載入文字紀錄失敗：' + r.error }));
       return;
     }
-    /* 只顯示自訂任務紀錄；manual-timer（手動計時相片憑證）留返 Study Room 每日詳情顯示 */
+    /* 只顯示自訂任務紀錄；manual-timer（手動計時）同 timetable（時間表建議）各自顯示 */
     const recs = (Array.isArray(r.records) ? r.records : []).filter(function (rec) {
-      return !rec || rec.source !== 'manual-timer';
+      return !rec || (rec.source !== 'manual-timer' && rec.source !== 'timetable');
     });
     recordsMetaEl.textContent = recs.length ? ('最近 ' + recs.length + ' 條 · 相片已自動刪除') : '相片只作辨識用，已自動刪除';
     recordsBody.innerHTML = '';

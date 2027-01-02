@@ -14,6 +14,7 @@
  *   [
  *     { "id": "p...", "text": "第一身紀錄文字…", "tags": ["學習"], "activity": "學習", "confidence": 0.8 },
  *     { "proofKey": "temp-proofs/...", "text": "..." }
+ *   source=timetable 嘅項目可以多個 "proposal"（時間表建議改動 JSON，格式見 README）。
  *   ]
  * ========================================================================== */
 import fs from 'node:fs';
@@ -97,6 +98,10 @@ async function submit(job) {
     confidence: typeof job.confidence === 'number' && Number.isFinite(job.confidence) ? job.confidence : undefined,
     model: job.model || 'workbuddy-agent'
   };
+  /* 時間表建議改動（只限 source=timetable；Worker 會自己檢查來源） */
+  if (job.proposal && typeof job.proposal === 'object' && !Array.isArray(job.proposal)) {
+    body.proposal = job.proposal;
+  }
   const res = await fetch(`${API}/proofs/recognize`, {
     method: 'POST',
     headers: { 'X-Agent-Token': TOKEN, 'Content-Type': 'application/json' },

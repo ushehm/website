@@ -38,7 +38,7 @@ const PAGE_BUDGETS_KB = {
   'chinese.html': 88, /* v30 實測 83.9 */
   'history.html': 90, /* v30 暖紙版面：+study-paper.css／zone-paper.css／zone-paper.js；實測 78.2 */
   'history/music/index.html': 70, /* v31 暖紙版面：+style.css／study-paper.css／zone-paper.css＋本頁 3 個檔；實測 61.3 */
-  'timetable.html': 54 /* v30 暖紙版面：+study-paper.css／zone-paper.css＋字體連結；實測 50.3 */
+  'timetable.html': 84 /* v31 時間表 app：study-paper.css＋zone-paper.css＋sync-client.js＋timetable-paper.css／data.js／js；實測 76.7 */
 };
 
 /* 關鍵圖片預算（KB，原檔大小）。

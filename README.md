@@ -1699,22 +1699,36 @@ targetISO: '2027-04-08T00:00:00+08:00'
 > 程式在 `study-core.js`（頁首／頁尾）＋`study-tasks.js`（任務欄，`PAGE === 'room'` 分支），
 > `study-room.html` 兩個都載入，沒有分叉。
 
-### 時間表（`timetable.html`）
+### 時間表（`timetable.html`，影相改日程）
 
-溫習專區**右上角**有一個「**📅 時間表 ↗**」按鈕，點進去是獨立分頁
-`timetable.html`，顯示整張上課時間表。
+溫習專區右上角「**📅 時間表 ↗**」或 Study Room 標題列「時間表 ↗」入去，係一個**登入後先見到**嘅暖紙 app
+（未登入只顯示登入閘；沿用 Study Room 同步嘅登入狀態，正式網域讀寫 Worker `/store?key=study/timetable.json`，R2 白名單 key，上限 2,000,000 字元）。
 
-- 圖片在 **`images/timetable.webp`**（1179 × 1761，128 KB；v15 由 254 KB JPEG 轉 WebP）
-- 原始檔係你提供嘅時間表圖片（`user provide image/WhatsApp Image 2026-10-19 at 4.49.23 PM.jpeg`，原素材已於 2027-01-01 清理）。
-  當時**必須複製進來**，因為 `user provide image/` 被 `.gitignore` 和 `.assetsignore`
-  擋著，放在那裡不會被上傳。
-- 頁面內容純 HTML + CSS（玩法、圖片同下載連結全部係靜態，唔使等 JS 載入）
-- 點圖片或「查看原圖 ↗」會開原圖，手機可以雙指放大
-- 圖片有明確 `width` / `height`，避免載入時版面跳動
+- 檔案：`timetable.html`、`timetable-paper.css`、`timetable-data.js`（預設課表＋校曆）、`timetable.js`、`sync-client.js`。
+- 本機示範：喺 localhost 會自動用示範帳戶登入，資料存 `localStorage['ciallo:timetable:demo:v1']`，唔會打真 API。
+- **概覽**：今日假期／Day、下個上課日首節、今日已上完／空檔、考試倒數、今日／明日日程、近期校曆。
+- **課表**：一週 7 日 × 8 節（課前集會、小息 ×2、午膳）；Day 1–6 循環按上課日計，假期／考試暫停，學期前唔計；
+  可左右滑動。只顯示**科目＋房間**，**唔顯示老師名**（資料同表單都冇老師欄）。
+- **手動編輯**：「＋ 新增」可加單次日程、Day 循環課堂、調課／取消；點課堂卡片可睇詳情／編輯／刪除；
+  調課只影響指定一日，唔會改原本 Day 循環課堂。
+- **影相改日程**：撳「📷 影相改日程」揀相／拖放，前端壓縮 JPEG（最長邊 ≤1600px、≤2MB）→
+  `POST /proofs/upload`（`X-Proof-Source: timetable`，可選 `X-Proof-Note` 打字說明 ≤200 字）→
+  相片入 `temp-proofs/` 等 AI 辨識（同自訂任務共用佇列；`custom-task`／Study Room 會過濾走 `timetable` 來源）。
+- **AI 建議**：掃描 Agent 用 `POST /proofs/recognize` 時多傳 `proposal`（只限 `source=timetable`，≤120KB；
+  `custom` 或過大嘅會被丟棄）。`proposal` 係 `{ summary?, warnings?, confidence?, actions: [...] }`，`actions` 支援：
+  - `add_event`：`{ type, title, start, end, kind: event|holiday|exam, time?, note? }`
+  - `delete_event`：`{ type, id? 或 title + date }`
+  - `override_day`：`{ type, date, start, end, action: replace|cancel|add, title?, room?, note? }`
+  - `replace_courses`：`{ type, courses: [{ day, start, end, entries: [{ subject, room }], note? }] }`
 
-> ⚠️ 這張時間表包含**班別（6C）、班主任姓名、主班房間**，而網站是公開的。
-> 貼上去之前請確認你接受這些資訊公開。要換圖直接覆蓋 `images/timetable.webp` 就好（如換成 JPEG，記得改 HTML 4 個引用），
-> 程式不用改。
+  頁面開頁／每 20 秒 `GET /records` 搵 `source === 'timetable' && proposal` 而未套用嘅建議，彈「有新建議」橫幅 →
+  確認視窗可逐項剔選、改日期／節次／標題／房間／類型；**確認先寫入**，寫入後 `appliedProposals` 記低 id 唔再彈。
+  唔啱可以取消，唔會改時間表。
+- **預設資料**（`timetable-data.js`）：個人 Day 1–6 課表（數學／公民／中文／英文／旅款／歷史／SBL 英文／SBL 中文／
+  SBL 數學／體育／LFED，只留科目＋房間）；eClass 校曆 2027-01 至 2027-03 假期／考試（anchor 2027-01-04 Day 1）。
+- 字體已放大（課表卡片 16px、房間 13px、日期 22px、時間 24px）；課表 grid 最小闊 1040px，手機左右滑動。
+- 舊時間表圖片 `images/timetable.webp`（1179 × 1761，128 KB；v15 由 254 KB JPEG 轉 WebP）仍保留，
+  課表底部「舊時間表原圖」可開。原始檔（`user provide image/WhatsApp Image 2026-10-19 at 4.49.23 PM.jpeg`）已於 2027-01-01 清理。
 
 ### 三個頁面
 
@@ -2319,13 +2333,18 @@ token 過期會顯示提示同「去 Study Room 登入 →」連結，上載掣�
   - 認證：網頁用返 StudySync `Authorization: Bearer <token>`；
     掃描 Agent 用 `X-Agent-Token`（Worker secret `AGENT_TOKEN`，本機副本喺
     `api/.dev.vars`，已 gitignore）。原有 `/data`、`/store`（除新增白名單 key）、`/media` 行為唔受影響。
-  - **來源分流（2027-01-02）**：`POST /proofs/upload` 新增可選 header **`X-Proof-Source`**
-    （只接受 `manual-timer`，其餘當 `custom`）；相片 metadata／`GET /proofs/pending` 每項／
+  - **來源分流（2027-01-02，v31 擴充）**：`POST /proofs/upload` 可選 header **`X-Proof-Source`**
+    （接受 `manual-timer`、`timetable`，其餘當 `custom`）；相片 metadata／`GET /proofs/pending` 每項／
     `POST /proofs/recognize` 生成紀錄都帶 `source`（舊相片／舊紀錄冇 source 一律當 `custom`）。
-    Study Room 手動計時嘅相片憑證用 `manual-timer` 上載（唔帶 `X-Proof-Study-Minutes`），
-    每日詳情分開「⏱ 手動計時文字紀錄」；`custom-task.js` 嘅待辨識／文字紀錄清單會過濾走
-    `manual-timer`（亦計啱 pending 張數），兩邊互不混淆。Worker 已重新 deploy
-    （version `8b6bcc90-6a2d-4593-aa5b-731f9c6c970b`，CORS `Access-Control-Allow-Headers` 已加 `X-Proof-Source`）。
+    Study Room 手動計時相片憑證用 `manual-timer`（唔帶 `X-Proof-Study-Minutes`），
+    每日詳情分開「⏱ 手動計時文字紀錄」；時間表影相用 `timetable`；`custom-task.js` 嘅待辨識／文字紀錄清單會過濾走
+    `manual-timer` 同 `timetable`（亦計啱 pending 張數），三邊互不混淆。
+    `/proofs/recognize` 新增可選 **`proposal`**：只限 `source=timetable`，object JSON ≤120,000 字元先寫入
+    `record.proposal`（其他來源／過大／壞掉一律丟棄）。`/store` 白名單加 **`study/timetable.json`**（上限 2,000,000 字元）。
+    `pull.mjs` manifest 加 `source`；`submit.mjs` results JSON 可帶 `proposal` 一併提交。
+    Worker 已重新 deploy（version `e7b5e4c5-55a7-4db7-a1cb-cd4416679165`，CORS `Access-Control-Allow-Headers` 已有 `X-Proof-Source`）。
+    2027-01-02 生產實測：`timetable` 上載 → pending `source=timetable` → recognize 帶 `proposal` 寫入完整物件、`userNote` 保留、即刪相；
+    `custom` 帶 `proposal` 被丟棄；過大 `proposal` 被丟棄；`GET /records` 見到 `proposal`；DELETE 清理後 pending 回 0。
   - 冇 Origin 嘅伺服器對伺服器請求而家有 token 就過（瀏覽器 Origin 白名單照舊）。
   - 2026-12-22 生產實測（Worker＋真 R2）：`POST /proofs/upload` 帶 `X-Proof-Note`
     → 201 note 回傳；pending 見到 `note`；`/proofs/recognize` 寫入 `userNote` 並即刪相；

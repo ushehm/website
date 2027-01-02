@@ -61,10 +61,10 @@ Base URL：`https://study-room-sync.ciall0.workers.dev`
 
 | Method | Path | Auth | 說明 |
 | :-- | :-- | :-- | :-- |
-| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）、`X-Proof-Study-Minutes`（可選學習時間，1–600 分鐘整數，存入 `customMetadata.studyMinutes`；唔合格／超出範圍當冇填，唔會令上傳失敗）、`X-Proof-Source`（`manual-timer`＝Study Room 手動計時相片憑證；其餘一律當 `custom` 自訂任務，存 `customMetadata.source`）。回傳 `201 { ok, id, key, date, at, size, note, studyMinutes, source }`（冇填就 `null`） |
-| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note, studyMinutes, source }] }`（`note` 係用戶可選打字說明，冇就 `''`；`studyMinutes` 冇就 `0`；`source` 係 `custom` 或 `manual-timer`）。Agent 掃描兩者都要照樣辨識；`custom-task.html` 只顯示 `custom` |
+| POST | `/proofs/upload` | 兩者皆可 | Body 係 raw 壓縮 JPEG（`Content-Type: image/jpeg`，≤ 2 MB，一定要真 JPEG magic `FF D8 FF`）。可選 header `X-Proof-Note`（URL-encoded UTF-8 打字說明 ≤200 字，存入 `customMetadata.note`）、`X-Proof-Study-Minutes`（可選學習時間，1–600 分鐘整數，存入 `customMetadata.studyMinutes`；唔合格／超出範圍當冇填，唔會令上傳失敗）、`X-Proof-Source`（`manual-timer`＝Study Room 手動計時相片憑證；`timetable`＝時間表影相改日程；其餘一律當 `custom` 自訂任務，存 `customMetadata.source`）。回傳 `201 { ok, id, key, date, at, size, note, studyMinutes, source }`（冇填就 `null`） |
+| GET | `/proofs/pending?limit=200` | 兩者皆可 | 未辨識相片清單（按 key 舊至新）。`{ ok, count, total, items:[{ id, key, size, uploaded, uploadedAt, date, note, studyMinutes, source }] }`（`note` 係用戶可選打字說明，冇就 `''`；`studyMinutes` 冇就 `0`；`source` 係 `custom`、`manual-timer` 或 `timetable`）。Agent 掃描三者都要照樣辨識；`timetable` 另要交 `proposal`（見下）；`custom-task.html` 只顯示 `custom` |
 | GET | `/proofs/image?key=<temp-proofs/...>` | 兩者皆可 | 取相片 bytes（`image/jpeg`，`Cache-Control: no-store`） |
-| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`、studyMinutes 寫成 `studyMinutes`（冇就 null）、source 寫成 `source`：`custom`／`manual-timer`）→ **即刻刪除 temp 相片**。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
+| POST | `/proofs/recognize` | 兩者皆可 | Body JSON `{ proofKey, text, tags?, activity?, confidence?, model?, proposal? }`。驗證 proofKey 存在 → 寫 `records/`（把 photo metadata 嘅 note 寫成 `userNote`、studyMinutes 寫成 `studyMinutes`（冇就 null）、source 寫成 `source`：`custom`／`manual-timer`／`timetable`）→ **即刻刪除 temp 相片**。可選 `proposal`（時間表建議改動，只限 `source=timetable`，JSON ≤120,000 字元；其他來源、過大或壞掉一律丟棄）寫入 `record.proposal`。回傳 `201 { ok, record, imageDeleted }`；同一 proofKey 重試會回 `200 { ok, duplicate:true, record }`（冪等） |
 | GET | `/records?limit=100&date=YYYY-MM-DD` | 兩者皆可 | 文字紀錄，新至舊。`{ ok, count, records:[{...,"key":"records/..."}] }`（最多 500 條） |
 | DELETE | `/records?id=<recordId>` | 兩者皆可 | 刪除一條紀錄（recordId = record.id = proofId） |
 
@@ -116,7 +116,26 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
 - `text` 上限 4000 字（前端／Agent 應寫 30–120 字）。
 - `tags` 最多 10 個（每個 ≤ 24 字）；`activity` ≤ 40 字；`confidence` 0–1。
 - `studyMinutes` 係用戶上傳時可選填嘅學習時間（1–600 分鐘；冇填就 `null`）。上傳頁會喺成功上傳後即時將佢寫入 Study Room 打卡紀錄（`subject: "自訂任務"`、`source: "custom"`、`refId: "ct:<proofId>"`），AI／Agent 唔使處理。
-- `source`：`custom`＝自訂任務上傳頁；`manual-timer`＝Study Room 手動計時完成後嘅相片憑證（細項作 `X-Proof-Note`／`userNote`，唔會傳 `X-Proof-Study-Minutes`，時數由計時器本身計）。舊紀錄冇 `source` 一律當 `custom`。Agent 辨識規則兩者一樣，`userNote` 會自動帶落紀錄，唔使寫入 `text`。
+- `source`：`custom`＝自訂任務上傳頁；`manual-timer`＝Study Room 手動計時完成後嘅相片憑證（細項作 `X-Proof-Note`／`userNote`，唔會傳 `X-Proof-Study-Minutes`，時數由計時器本身計）；`timetable`＝時間表「影相改日程」（可帶 `proposal`）。舊紀錄冇 `source` 一律當 `custom`。Agent 辨識規則一樣，`userNote` 會自動帶落紀錄，唔使寫入 `text`。
+- `proposal`（只限 `source=timetable`）：時間表頁面會顯示確認清單，用戶確認先寫入。格式：
+  ```json
+  {
+    "summary": "一句總結相片講咩改動",
+    "warnings": ["唔肯定嘅地方，例如『年份睇唔清』"],
+    "confidence": 0.9,
+    "actions": [
+      { "type": "add_event", "title": "中六升學講座", "start": "2027-01-15", "end": "2027-01-15", "kind": "event", "time": "14:25–15:45", "note": "禮堂" },
+      { "type": "delete_event", "title": "家長日", "date": "2027-03-06" },
+      { "type": "override_day", "date": "2027-01-12", "start": 3, "end": 4, "action": "replace", "title": "英文科口試測驗", "room": "RM301", "note": "原中文堂改為口試" },
+      { "type": "replace_courses", "courses": [ { "day": 1, "start": 1, "end": 1, "entries": [ { "subject": "數學", "room": "RM401" } ] } ] }
+    ]
+  }
+  ```
+  - `add_event`：`kind` 係 `event`（活動）／`holiday`（假期，暫停 Day 循環）／`exam`（考試，暫停 Day 循環）；`start`／`end` 係 `YYYY-MM-DD`，只一日就 `end = start`。
+  - `delete_event`：用 `id`（`cal-...`）或者 `title`（＋可選 `date`）配對現有校曆事件。
+  - `override_day`：`action` 係 `replace`（改為另一科）／`cancel`（取消該幾節）／`add`（加一堂）；`start`／`end` 係第 1–8 節；`cancel` 唔使 `title`。
+  - `replace_courses`：用相片入面嘅成張時間表重寫 Day 1–6 全部課堂；每項 `entries` 只寫 `subject`＋`room`，**唔好寫老師名**。
+  - 唔肯定嘅改動寧願唔寫落 `actions`，喺 `warnings` 講明；相片唔係時間表相關就 `actions: []`（或唔傳 `proposal`），照交普通文字紀錄。
 
 ---
 
@@ -126,8 +145,8 @@ curl -X DELETE -H "X-Agent-Token: $TOKEN" "https://study-room-sync.ciall0.worker
 | :-- | :-- |
 | `smoke-test.mjs` | 端到端驗證 API：上傳 → pending → 取圖 → 提交 → 相片刪除 → 讀紀錄 → 重試冪等 → 刪紀錄 → 確認 Agent token 唔可以讀 `/data`。**已跑過全 PASS** |
 | `scan.mjs` | 模式 B：一次過掃 pending、call OpenAI 兼容看圖模型、寫紀錄、刪相（會把 `pending[].note` 可選說明加入 prompt；`pending[].studyMinutes` 只作參考提示，唔使寫入 text）。支援 `--limit N`、`--dry-run`（只辨識唔提交）、`--mock`（假文字測試 pipeline） |
-| `pull.mjs` | 模式 A 第一步：清空 `.work/inbox/`，下載 pending 相片，寫 `.work/manifest.json`（`id`、`key`、`note` 可選說明、`studyMinutes` 可選學習分鐘、本機路徑） |
-| `submit.mjs` | 模式 A 第二步：用 `--file results.json` 批量提交，或 `--id ... --text ...` 單張提交；成功後刪本機暫存相 |
+| `pull.mjs` | 模式 A 第一步：清空 `.work/inbox/`，下載 pending 相片，寫 `.work/manifest.json`（`id`、`key`、`note` 可選說明、`studyMinutes` 可選學習分鐘、`source`、本機路徑） |
+| `submit.mjs` | 模式 A 第二步：用 `--file results.json` 批量提交，或 `--id ... --text ...` 單張提交；results JSON 每項可帶 `proposal`（`source=timetable` 用）；成功後刪本機暫存相 |
 | `.env.example` | 設定範本（`VISION_API_KEY`、`VISION_API_BASE`、`VISION_MODEL=hy4`、`SCAN_LIMIT` 等） |
 | `.env` | 本機實際設定（已 gitignore；`VISION_API_KEY` 留空，等用家填） |
 
