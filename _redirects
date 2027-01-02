@@ -1,0 +1,17 @@
+# ============================================================================
+#  _redirects — Cloudflare Workers Static Assets 重新導向規則
+# ----------------------------------------------------------------------------
+#  檔案本身唔會當靜態資產公開（Cloudflare 官方行為），會由 Workers 解析。
+#  規格：每行「來源 目的地 [狀態碼]」，支援外部連結；狀態碼預設 302。
+#
+#  購買願望清單管理頁喺獨立 Worker（wishlist.ciall0.workers.dev），
+#  呢度畀一個好記嘅主站短址，撳完直接跳去管理頁（登入頁／管理頁）。
+#    https://website.ciall0.workers.dev/wishlist-admin
+#    https://website.ciall0.workers.dev/wishlist
+#  兩個都連去同一個管理頁；未登入會先顯示密碼登入頁。
+# ============================================================================
+
+/wishlist-admin https://wishlist.ciall0.workers.dev/wishlist/admin 302
+/wishlist-admin/ https://wishlist.ciall0.workers.dev/wishlist/admin 302
+/wishlist https://wishlist.ciall0.workers.dev/wishlist/admin 302
+/wishlist/ https://wishlist.ciall0.workers.dev/wishlist/admin 302

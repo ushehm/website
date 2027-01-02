@@ -21,6 +21,7 @@ D:\My website\
 ├─ data-study.js           ← ★ 溫習相關資料（每日任務、英文、Study Room、DSE 試卷庫、書單；只溫習頁載入）
 ├─ data-rest.js            ← 休息區頁首文字（title／subtitle／description／hint；v25 由 data-study.js 抽出）
 ├─ _headers                ← Cloudflare Static Assets 自訂回應標頭（只畀音樂封面長快取；檔案本身唔會公開）
+├─ _redirects              ← Cloudflare Static Assets 重新導向（主站短址 /wishlist-admin、/wishlist → wishlist 管理頁）
 ├─ script.js               ← 主頁的程式（讀 data.js 生成卡片）
 ├─ link-gate.js            ← 首頁「受保護連結」入口（問答表單＋輪詢；零知識前端，不含目標連結）
 ├─ link-gate\              ← link-gate Worker 原始碼、wrangler.toml、測試同部署文件（獨立部署）
@@ -1018,6 +1019,14 @@ if (!allowedInput && (tag === 'INPUT' || tag === 'TEXTAREA' || ...)) return;
   卡片網格／精簡列表切換（只改顯示，記 localStorage）、新增／編輯彈窗、每張卡狀態下拉一鍵切換、已購入卡行內
   「實付 HK$」輸入、刪除（確認）、快速貼入（每行一項，後端解析，任何一行錯全部唔新增）、匯出 `wishlist.json`、
   匯入 JSON（白名單驗證＋備份）。深色高對比、手機 390px 無橫向溢出。
+- **管理入口（2027-01-02 加）**：
+  - 主站短址（記呢個就夠）：**`https://website.ciall0.workers.dev/wishlist-admin`**（別名 `/wishlist`，有冇尾斜線都得），
+    由根目錄 `_redirects` 302 去 `https://wishlist.ciall0.workers.dev/wishlist/admin`；未登入會先見密碼登入頁，
+    登入後 Cookie 7 日內有效。直接打開 `https://wishlist.ciall0.workers.dev/`（本身 302 去 `/wishlist/admin`）都得。
+  - 首頁「購買願望清單」區塊標題右邊加咗「**✎ 管理清單**」連結（`.sec-right` 內 `.link-underline`，新分頁開 `/wishlist-admin`）；
+    公開頁面仍然只有後端公開欄位，管理頁要密碼。
+  - `_redirects` 規則：`/wishlist-admin`、`/wishlist`（同尾斜線版本）→ `https://wishlist.ciall0.workers.dev/wishlist/admin` `302`。
+    `_redirects` 由 Cloudflare Workers Static Assets 解析、本身唔會公開；唔好加入 `.assetsignore`。
 - **API**：`GET /wishlist`（支援 `status`／`category`／`priority`／`cooling`／`q`／`sort`／`order`）、
   `POST /wishlist/items`、`PATCH /wishlist/items/:id`、`DELETE /wishlist/items/:id`、`POST /wishlist/quick-add`、
   `GET /wishlist/export`、`POST /wishlist/import`、`GET /wishlist/public`、`GET /wishlist/health`、
