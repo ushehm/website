@@ -546,6 +546,56 @@ body.tt-modal-open{overflow:hidden}
 }
 @keyframes ttToast{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 
+/* ── 手機版課表：每日 agenda（≤720px 取代週視圖 grid）────────────── */
+.tt-wklist{display:none}
+.tt-hint-mob{display:none}
+.tt-day{
+  background:var(--paper-3);border:1px solid var(--ink);
+  box-shadow:4px 4px 0 rgba(31,28,24,.16);
+}
+.tt-day.is-today{box-shadow:5px 5px 0 var(--coral)}
+.tt-day.is-off{background:var(--paper);border:1px dashed var(--line-2);box-shadow:none}
+.tt-day__head{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.tt-day.is-off .tt-day__head{border-bottom:0}
+.tt-day__when{display:flex;align-items:baseline;gap:6px;min-width:0}
+.tt-day__wd{font-family:var(--mono);font-size:11.5px;letter-spacing:.06em;color:var(--ink-3);white-space:nowrap}
+.tt-day.is-today .tt-day__wd{color:var(--coral);font-weight:700}
+.tt-day__date{font-family:var(--serif);font-weight:400;font-size:25px;line-height:1;letter-spacing:-.3px;color:var(--ink);white-space:nowrap}
+.tt-day__today{
+  display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:20px;flex:none;
+  background:var(--coral);color:var(--paper-3);
+  font-family:var(--mono);font-size:9.5px;font-weight:700;letter-spacing:.06em;
+}
+.tt-day__count{margin-left:auto;font-family:var(--mono);font-size:11px;letter-spacing:.02em;color:var(--ink-3);white-space:nowrap}
+.tt-day__add{
+  flex:none;width:36px;height:36px;display:grid;place-items:center;
+  background:var(--paper);border:1px solid var(--ink);border-radius:50%;
+  font-size:18px;line-height:1;color:var(--ink);cursor:pointer;
+  transition:background .16s,color .16s,box-shadow .16s;
+}
+.tt-day__add:hover,.tt-day__add:focus-visible{background:var(--ink);color:var(--paper-3);box-shadow:2px 2px 0 var(--coral);outline:none}
+.tt-day__off{margin:0;padding:10px 12px 12px;font-size:13px;line-height:1.6;color:var(--ink-3)}
+.tt-day__ev{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px 11px}
+.tt-day__ev b{font-family:var(--serif-cn);font-size:15.5px;font-weight:800;line-height:1.4;color:var(--ink)}
+.tt-day__ev > span:not(.tt-kind){font-size:12.5px;line-height:1.5;color:var(--ink-3)}
+.tt-dlist{list-style:none;margin:0;padding:0}
+.tt-drow{
+  display:grid;grid-template-columns:44px 4px minmax(0,1fr) auto;align-items:center;gap:10px;
+  min-height:52px;padding:8px 12px;border-top:1px solid var(--line);
+  cursor:pointer;transition:background .14s;
+}
+.tt-drow:first-child{border-top:0}
+.tt-drow:hover{background:var(--paper)}
+.tt-drow:focus-visible{outline:none;background:var(--paper);box-shadow:inset 0 0 0 2px var(--coral)}
+.tt-drow__time{display:grid;gap:1px;font-family:var(--mono);line-height:1.25}
+.tt-drow__time b{font-size:13px;font-weight:700;color:var(--ink)}
+.tt-drow__time span{font-size:11px;color:var(--ink-3)}
+.tt-drow__bar{width:4px;align-self:stretch;border-radius:1px;background:var(--c,var(--coral))}
+.tt-drow__body{display:grid;gap:1px;min-width:0}
+.tt-drow__title{font-family:var(--serif-cn);font-size:17px;font-weight:800;line-height:1.35;color:var(--ink);overflow-wrap:anywhere}
+.tt-drow__sub{font-size:12.5px;line-height:1.4;color:var(--ink-3);overflow-wrap:anywhere}
+.tt-drow__per{display:flex;flex-direction:column;align-items:flex-end;gap:3px;font-family:var(--mono);font-size:10.5px;letter-spacing:.02em;color:var(--ink-3);white-space:nowrap}
+
 /* ── 響應式 ─────────────────────────────────────────────────── */
 @media (max-width:960px){
   .tt-ov__grid,.tt-ov__grid--lower{grid-template-columns:minmax(0,1fr)}
@@ -553,17 +603,29 @@ body.tt-modal-open{overflow:hidden}
   .tt-weekbar__legend{order:3;width:100%}
 }
 @media (max-width:720px){
-  .tt-head{padding-top:22px}
-  .tt-head__main{flex-direction:column;align-items:stretch;gap:16px}
-  .tt-head__title{font-size:33px}
-  .tt-head__desc{font-size:13.5px}
-  .tt-head__actions{width:100%}
-  .tt-head__actions .btn-ink{flex:1;justify-content:center;height:44px;padding:0 14px}
-  .tt-head__actions .tt-btn{flex:none;height:44px}
-  .tt-bar{flex-wrap:wrap;gap:10px;margin-top:14px}
+  /* 手機：頁首收窄（拎走 kicker、縮細標題同間距），令內容早啲出現 */
+  .tt-head{padding:16px 0 2px}
+  .tt-head__kicker{display:none}
+  .tt-head__main{flex-direction:column;align-items:stretch;gap:12px;margin-top:10px}
+  .tt-head__title{margin-top:0;font-size:30px}
+  .tt-head__desc{margin-top:6px;font-size:13px;line-height:1.7}
+  .tt-head__actions{width:100%;gap:8px;padding-bottom:0}
+  .tt-head__actions .btn-ink{flex:1;justify-content:center;height:42px;padding:0 12px;font-size:13.5px}
+  .tt-head__actions .tt-btn{flex:none;height:42px;font-size:14px}
+  .tt-bar{flex-wrap:wrap;gap:8px;margin-top:10px;padding:9px 0}
   .tt-tabs{width:100%}
-  .tt-tab{flex:1;min-width:0;padding:9px 10px}
+  .tt-tab{flex:1;min-width:0;padding:7px 10px;font-size:16px}
   .tt-bar__right{width:100%;justify-content:space-between;margin-top:-2px}
+  .tt-ov{padding-top:14px}
+  #tt-panel-week{padding-top:14px}
+  .tt-weekbar{gap:10px;margin-bottom:12px}
+  .tt-weekbar__title h3{font-size:23px}
+  .tt-navbtn{min-width:44px;height:44px}
+  /* 課表：手機用每日 agenda 卡，唔使左右滑 */
+  .tt-gridscroll{display:none}
+  .tt-wklist{display:grid;gap:14px}
+  .tt-hint-desk{display:none}
+  .tt-hint-mob{display:inline}
   .tt-next{padding:15px 15px 15px;box-shadow:6px 6px 0 var(--ink)}
   .tt-next__title{font-size:25px}
   .tt-next__meta{font-size:12px}
@@ -599,9 +661,9 @@ body.tt-modal-open{overflow:hidden}
   .tt-choice{padding:12px 12px}
 }
 @media (max-width:380px){
-  .tt-head__title{font-size:31px}
-  .tt-head__actions{flex-wrap:wrap}
-  .tt-head__actions .btn-ink,.tt-head__actions .tt-btn{flex:1 1 100%}
+  .tt-head__title{font-size:27px}
+  .tt-head__actions .btn-ink{padding:0 9px;font-size:12.5px}
+  .tt-head__actions .tt-btn{padding:0 12px;font-size:13px}
   .tt-next__title{font-size:22px}
   .tt-stat__v{font-size:24px}
   .tt-srow{grid-template-columns:44px 3px minmax(0,1fr);row-gap:4px}

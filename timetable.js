@@ -823,6 +823,117 @@
     return card;
   }
 
+  /* ── 課表（手機版）：每日 agenda 卡（≤720px 用 CSS 顯示，取代要左右滑嘅週視圖 grid）── */
+  function weekListEl(days, today) {
+    const wrap = el('div', { class: 'tt-wklist', 'aria-label': '每日課表' });
+
+    days.forEach(function (d) {
+      const info = d.info;
+      const isToday = d.date === today;
+      const isOff = !info.school;
+      const tag = info.holiday ? '假期' : (info.exam ? '考試' : (info.weekend ? '週末' : (info.beforeTerm ? '學期前' : ('Day ' + info.day))));
+      const tagCls = info.holiday ? ' is-holiday' : (info.exam ? ' is-exam' : ((info.weekend || info.beforeTerm) ? ' is-weekend' : ''));
+      const cls = ['tt-day'];
+      if (isToday) cls.push('is-today');
+      if (isOff) cls.push('is-off');
+
+      const head = el('header', { class: 'tt-day__head' }, [
+        el('div', { class: 'tt-day__when' }, [
+          el('span', { class: 'tt-day__wd', text: fmtWeekday(d.date) }),
+          el('b', { class: 'tt-day__date', text: fmtSlash(d.date) })
+        ]),
+        el('span', { class: 'tt-ghead__tag' + tagCls, text: tag }),
+        isToday ? el('span', { class: 'tt-day__today', text: '今日' }) : null
+      ]);
+
+      if (!isOff) {
+        const totalP = countPeriods(d.blocks);
+        head.appendChild(el('span', {
+          class: 'tt-day__count',
+          text: d.blocks.length ? (d.blocks.length + ' 組 · ' + totalP + ' 節') : '未有課堂'
+        }));
+        const add = el('button', {
+          type: 'button', class: 'tt-day__add',
+          'aria-label': '在 ' + fmtWeekday(d.date) + '（Day ' + info.day + '）新增課堂', text: '＋'
+        });
+        add.addEventListener('click', function () {
+          /* 預設填入嗰日第一個未用嘅節次（冇就由第 1 節開始） */
+          const used = {};
+          d.blocks.forEach(function (b) { for (let n = b.start; n <= b.end; n++) used[n] = true; });
+          const all = allPeriodNumbers();
+          const free = all.find(function (n) { return !used[n]; }) || all[0] || 1;
+          openCourseModal(null, { day: info.day, start: free, end: free });
+        });
+        head.appendChild(add);
+      }
+
+      const sec = el('section', {
+        class: cls.join(' '),
+        'aria-label': fmtWeekday(d.date) + ' ' + fmtSlash(d.date) + ' ' + tag
+      }, [head]);
+
+      if (isOff) {
+        const evs = info.evs.filter(function (e) { return e.kind === 'holiday' || e.kind === 'exam' || e.kind === 'event'; });
+        if (evs.length) {
+          evs.forEach(function (ev) {
+            sec.appendChild(el('div', { class: 'tt-day__ev' }, [
+              el('span', { class: 'tt-kind tt-kind--' + ev.kind, text: KIND_LABEL[ev.kind] || ev.kind }),
+              el('b', { text: ev.title || KIND_LABEL[ev.kind] }),
+              ev.note ? el('span', { text: ev.note }) : null
+            ]));
+          });
+        } else {
+          sec.appendChild(el('p', {
+            class: 'tt-day__off',
+            text: info.weekend ? '週末，沒有課堂。' : (info.beforeTerm ? '學期前，未有課堂。' : '當日沒有課堂。')
+          }));
+        }
+        wrap.appendChild(sec);
+        return;
+      }
+
+      if (!d.blocks.length) {
+        sec.appendChild(el('p', { class: 'tt-day__off', text: '當日未有課堂，按右上角「＋」可以加入。' }));
+        wrap.appendChild(sec);
+        return;
+      }
+
+      const ul = el('ul', { class: 'tt-dlist' });
+      d.blocks.forEach(function (b) {
+        const color = b.color || { c: '#C24E32', bg: '#F7E3DA' };
+        const t = periodTime(b.start, b.end).split('–');
+        const li = el('li', {
+          class: 'tt-drow', role: 'button', tabindex: '0',
+          style: '--c:' + color.c + ';--cbg:' + color.bg + ';'
+        }, [
+          el('span', { class: 'tt-drow__time' }, [
+            el('b', { text: t[0] || '' }),
+            el('span', { text: t[1] || '' })
+          ]),
+          el('span', { class: 'tt-drow__bar', 'aria-hidden': 'true' }),
+          el('span', { class: 'tt-drow__body' }, [
+            el('b', { class: 'tt-drow__title', text: b.title }),
+            b.sub ? el('span', { class: 'tt-drow__sub', text: b.sub }) : null
+          ]),
+          el('span', { class: 'tt-drow__per' }, [
+            b.source === 'override' ? el('span', { class: 'tt-chip tt-chip--coral', text: '調課' }) : null,
+            el('span', { text: periodLabel(b.start, b.end) })
+          ])
+        ]);
+        li.setAttribute('aria-label', fmtWeekday(d.date) + ' ' + b.title + ' ' + periodLabel(b.start, b.end));
+        li.addEventListener('click', function () { openBlockDetail(b, d.date); });
+        li.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openBlockDetail(b, d.date); }
+        });
+        ul.appendChild(li);
+      });
+      sec.appendChild(ul);
+      wrap.appendChild(sec);
+    });
+
+    return wrap;
+  }
+
   /* ── 課表（週視圖）─────────────────────────────────────────────────── */
   function renderWeek() {
     const panel = $('tt-panel-week');
@@ -971,8 +1082,12 @@
 
     scroller.appendChild(grid);
     panel.appendChild(scroller);
+    panel.appendChild(weekListEl(days, today));   /* 手機版：每日 agenda（CSS ≤720px 才顯示） */
     panel.appendChild(el('div', { class: 'tt-gridfoot' }, [
-      el('p', { class: 'tt-gridhint', text: '點課堂睇詳情／刪除；點空白格可以喺嗰一節新增課堂。手機可以左右滑動。' }),
+      el('p', { class: 'tt-gridhint' }, [
+        el('span', { class: 'tt-hint-desk', text: '點課堂睇詳情／刪除；點空白格可以喺嗰一節新增課堂。' }),
+        el('span', { class: 'tt-hint-mob', text: '點課堂睇詳情／刪除；按每日右上角「＋」可以新增課堂。' })
+      ]),
       el('a', { class: 'tt-oldlink', href: 'images/timetable.webp', target: '_blank', rel: 'noopener noreferrer', text: '舊時間表原圖（S6-6C）↗' })
     ]));
 
