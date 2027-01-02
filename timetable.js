@@ -302,6 +302,7 @@
     }
     return !!(SYNC && SYNC.isLoggedIn());
   }
+  let pendingMigration = false; /* normalize() 補入 migration 事件時設 true；之後要存返 */
   function normalize(raw) {
     const out = clone(raw || {});
     out.v = 1;
@@ -313,6 +314,15 @@
     if (!Array.isArray(out.courses)) out.courses = [];
     if (!Array.isArray(out.overrides)) out.overrides = [];
     if (!Array.isArray(out.appliedProposals)) out.appliedProposals = [];
+    out.migrations = Array.isArray(out.migrations) ? out.migrations.slice() : [];
+    (window.TIMETABLE_SEED_MIGRATIONS || []).forEach(function (m) {
+      if (!m || !m.id || out.migrations.indexOf(m.id) !== -1) return;
+      const have = {};
+      out.calendar.events.forEach(function (e) { if (e && e.id) have[e.id] = true; });
+      (m.events || []).forEach(function (e) { if (e && e.id && !have[e.id]) out.calendar.events.push(clone(e)); });
+      out.migrations.push(m.id);
+      pendingMigration = true;
+    });
     return out;
   }
   function demoState() {
@@ -320,7 +330,15 @@
       const raw = localStorage.getItem(DEMO_KEY);
       if (raw) {
         const d = JSON.parse(raw);
-        if (d && d.v) return normalize(d);
+        if (d && d.v) {
+          pendingMigration = false;
+          const n = normalize(d);
+          if (pendingMigration) {
+            pendingMigration = false;
+            try { localStorage.setItem(DEMO_KEY, JSON.stringify(n)); } catch (e) { /* 忽略 */ }
+          }
+          return n;
+        }
       }
     } catch (e) { /* 忽略壞資料，重新 seed */ }
     const s = normalize(clone(SEED));
@@ -332,7 +350,15 @@
     if (!SYNC) return { ok: false, error: '同步模組未載入' };
     const r = await SYNC.fetchSpecific(STORE_KEY);
     if (!r.ok) return r;
-    if (r.data && r.data.v) return { ok: true, data: normalize(r.data) };
+    if (r.data && r.data.v) {
+      pendingMigration = false;
+      const n = normalize(r.data);
+      if (pendingMigration) {
+        pendingMigration = false;
+        await SYNC.saveSpecific(STORE_KEY, n); /* 舊 state 補入日程後即刻存返雲端 */
+      }
+      return { ok: true, data: n };
+    }
     /* 第一次：用 seed 建立，立即存返雲端 */
     const s = normalize(clone(SEED));
     const sv = await SYNC.saveSpecific(STORE_KEY, s);
@@ -766,7 +792,8 @@
       return card;
     }
     const list = el('ul', { class: 'tt-uplist' });
-    events.slice(0, 6).forEach(function (ev) {
+    const upLimit = 14;
+    events.slice(0, upLimit).forEach(function (ev) {
       const end = ev.end || ev.start;
       const ongoing = ev.start <= today && today <= end;
       const li = el('li', { class: 'tt-up' }, [
@@ -790,6 +817,9 @@
       list.appendChild(li);
     });
     card.appendChild(list);
+    if (events.length > upLimit) {
+      card.appendChild(el('p', { class: 'tt-empty', text: '仲有 ' + (events.length - upLimit) + ' 項未顯示。' }));
+    }
     return card;
   }
 

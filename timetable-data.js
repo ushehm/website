@@ -104,6 +104,20 @@
     });
   }
 
+  /* 中六模擬考試（2027-01-20 至 02-01）：只加入用戶自己會考嘅科（核心四科＋選修
+     旅遊與款待、世界歷史）；由用戶 2027-01-02 提供嘅 eClass 考試時間表截圖整理。
+     kind 用 exam（顯示「考試」chip；唔影響 Day 循環，因為 1/20–2/2 本來已經係考試期）。
+     用獨立 migration id，舊有雲端／本機 state 會自動補入一次。 */
+  var MOCK_EXAM_EVENTS = [
+    { id: 'mock-en-0120', start: '2027-01-20', end: '2027-01-20', title: '模擬考試 · 英文科', kind: 'exam', time: '閱讀理解 08:15–09:45｜寫作 10:15–12:15', note: '禮堂（小息 09:45–10:15）' },
+    { id: 'mock-chin-0121', start: '2027-01-21', end: '2027-01-21', title: '模擬考試 · 中文科', kind: 'exam', time: '閱讀理解 08:15–09:45｜寫作 10:15–12:30', note: '禮堂（小息 09:45–10:15）' },
+    { id: 'mock-math-0122', start: '2027-01-22', end: '2027-01-22', title: '模擬考試 · 數學', kind: 'exam', time: '卷一 08:15–10:30｜卷二 11:00–12:15', note: '禮堂（小息 10:30–11:00）' },
+    { id: 'mock-en-0127', start: '2027-01-27', end: '2027-01-27', title: '模擬考試 · 英文科（聆聽＋口試）', kind: 'exam', time: '聆聽 08:15–10:15｜口試 10:45–12:45', note: '禮堂／301室（小息 10:15–10:45；口試分組見附頁）' },
+    { id: 'mock-csd-0128', start: '2027-01-28', end: '2027-01-28', title: '模擬考試 · 公民與社會發展', kind: 'exam', time: '08:15–10:15', note: '502–505室' },
+    { id: 'mock-th-0129', start: '2027-01-29', end: '2027-01-29', title: '模擬考試 · 旅遊與款待', kind: 'exam', time: '卷一 08:15–09:45｜卷二 10:15–12:00', note: '504室（小息 09:45–10:15）' },
+    { id: 'mock-hist-0201', start: '2027-02-01', end: '2027-02-01', title: '模擬考試 · 世界歷史', kind: 'exam', time: '卷一 08:15–10:15｜卷二 10:45–12:15', note: '404室（小息 10:15–10:45）' }
+  ];
+
   /* 校曆：由用戶提供嘅 eClass 校曆表截圖整理（2027-01 至 2027-03）
      kind: holiday（假期，暫停 Day 循環）／exam（考試，暫停 Day 循環）／event（活動，唔影響循環） */
   var CAL_EVENTS = [
@@ -113,11 +127,17 @@
     { id: 'cal-parent', start: '2027-03-06', end: '2027-03-06', title: '家長日', kind: 'event', note: 'eClass 校曆表' },
     { id: 'cal-parenthol', start: '2027-03-08', end: '2027-03-08', title: '家長日補假', kind: 'holiday', note: 'eClass 校曆表' },
     { id: 'cal-easter', start: '2027-03-24', end: '2027-03-31', title: '復活節假期', kind: 'holiday', note: 'eClass 校曆表' }
+  ].concat(MOCK_EXAM_EVENTS);
+
+  /* 一次性 migration：舊 state 補入模擬考試日程（唔會重複加；用戶刪咗之後唔會再彈返） */
+  window.TIMETABLE_SEED_MIGRATIONS = [
+    { id: 'mock-exam-2027', events: MOCK_EXAM_EVENTS }
   ];
 
   window.TIMETABLE_SEED = {
     v: 1,
     updatedAt: '',
+    migrations: ['mock-exam-2027'],
     settings: {
       title: '時間表',
       className: 'S6-6C',
